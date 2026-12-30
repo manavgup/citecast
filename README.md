@@ -22,18 +22,18 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.2 | 1 |
-| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.2 | 1 |
-| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.2; correction 0.3 for approval | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.3 | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.3 | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.3 | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
 
 Read ES-02 first. The other two use its terms.
 
 ## What happens next
 
-1. Finish the proofs: phones, other browsers and listeners. See the [first results](docs/proofs/2026-12-30-first-run.md).
-2. Accept the proof results, or choose a fallback.
-3. Set up the project and its automatic checks (M2).
+1. Set up the project and its automatic checks (M2).
+2. Build the playlist engine, then the player (M3 to M6).
+3. Test the joining method on a locked iPhone before building screens on it (M5.5).
 
 ## Working rules
 

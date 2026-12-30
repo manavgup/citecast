@@ -63,7 +63,7 @@ Reviewed 2026-12-30: product spec (revision 112), ES-01 to ES-03 (0.1) and the 1
 
 | ID | Question | Proposed answer | Status |
 | --- | --- | --- | --- |
-| D-1 | Who speaks the listener's question when the episode is replayed? | Nobody. It is shown as text; the host restates it in the answer | Closed |
+| D-1 | Who speaks the listener's question when the episode is replayed? | First answer: nobody. Changed on 2026-12-30: a host says it aloud before the answer (D22) | Closed |
 | D-2 | When version 2 is published, what happens to a listener's version 1 copy? | **Decide.** They keep it and are offered version 2. Questions are not moved across | Closed |
 | D-3 | Is audio made before or after script approval? | **Decide.** Before, so the reviewer can listen. An edit renders only that line again | Closed |
 | D-4 | What if the Standard length is above a persona's maximum? Risk and control allows 11 minutes; Standard is 17 | Preselect the smaller one | Closed |

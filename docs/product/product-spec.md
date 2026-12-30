@@ -1,6 +1,6 @@
 # Interactive document podcast: prototype spec
 
-> Copy taken 2026-12-30 (revision 125). Edit the [original document](https://claude.ai/artifact/8Vr2YSXYARqStz6AhcJKPT), not this file.
+> Copy taken 2026-12-30 (revision 129). Edit the [original document](https://claude.ai/artifact/8Vr2YSXYARqStz6AhcJKPT), not this file.
 
 Dec 30, 2026 · Manav Gupta
 
@@ -121,7 +121,7 @@ A user can have many collections, and each collection can produce many podcasts.
 
 ## Live questions
 
-An acknowledgement, the answer and a bridge line are added to the playlist, so replaying the episode includes them. The question itself is shown as text and never spoken; the host restates it. The example shows a typed question.
+An acknowledgement, the answer and a bridge line are added to the playlist, so replaying the episode includes them. A host says the question aloud as part of the acknowledgement, live and on replay. The listener’s own words stay on screen as text. The example shows a typed question.
 
 ![A question splits one segment and the answer is inserted](images/live-question.png)
 
@@ -131,10 +131,10 @@ asked at 0:30\
 After, on this listener's branch · Segment 1 · 2, part 1 · Acknowledgement, answer, bridge · 2, part 2 · Segment 3 · 0:00 · 0:18 · 0:32 · 1:06 · 1:15 · 1:34
 
 1. **Interrupt.** A text question waits for the current sentence to end, and the split goes there. A voice question pauses at once, and the split goes at the start of the interrupted sentence, so that sentence plays in full afterwards.
-2. **Acknowledge.** The question appears in the transcript and a host plays a pre-recorded line, such as “Good question, let me check the documents.”
+2. **Acknowledge.** The question appears in the transcript. A host plays a pre-recorded opening line, then says the question aloud, such as “We have a question. What counts as a standard change?” The spoken version is one short sentence with the same meaning. It leaves out personal details.
 3. **Retrieve.** Search the passages behind the current segment first, then all the documents. Include the last two minutes of transcript so “what does that mean?” resolves correctly.
 4. **Decide.** Classify the question as answerable, partly covered, covered later, or not in the documents.
-5. **Answer.** Write 40 to 90 words with citations. The host restates the question in the first sentence.
+5. **Answer.** Write 40 to 90 words with citations. The question has just been said aloud, so the answer does not repeat it.
 6. **Verify.** Check each sentence against its cited passage. Drop or rewrite any that fail.
 7. **Speak and insert.** Stream the audio, insert the new segments and move the total time.
 8. **Resume.** A one-line bridge returns to the script. Later segments stay as they are; any overlap is logged for a later version.
@@ -440,7 +440,7 @@ Listeners can change either host’s voice at any time. Only the audio is regene
 - **Choose:** a small catalogue of about six stock voices with previews, one per host, plus a default pair for each persona.
 - **Change while listening:** the current segment finishes in the old voice. The next ones switch as soon as they are ready, and the rest render in the background.
 - **Keep your place:** the playhead, transcript and questions stay on the same word. The total time shifts slightly, because voices speak at different speeds.
-- **Inserted answers:** live answers use the chosen voices. Pre-record the acknowledgement lines in every voice.
+- **Inserted answers:** live answers use the chosen voices. Pre-record the opening and bridge lines in every voice. The question itself is spoken live.
 - **Cost:** changing voices on a 60-minute episode re-renders about 54,000 characters. Store the audio by segment and voice, so the next listener with that choice reuses it.
 - **Limits:** use licensed stock voices only, with no cloning of real people. Require two distinct voices so the hosts are easy to tell apart.
 

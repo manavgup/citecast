@@ -32,7 +32,15 @@ Order matters: finish a milestone's check before starting the next, unless it sa
 
 Can start once M0.1 is decided. Findings go in `docs/proofs/`; the code is not kept.
 
-First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md). M1.1 to M1.4 and M1.9 have partial results and stay open.
+First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md). Manav accepted the findings on 2026-12-30 without the remaining checks (D23). An unticked task was not completed; it moves as follows.
+
+| Not completed | Where it goes |
+| --- | --- |
+| M1.1 45-minute script, M1.7 ten listeners | Before the phase 1 gate |
+| M1.2 speed, M1.3 first audio | M4.4 and M4.9, on the machine used for real |
+| M1.4 word times inside a phrase | M4.5 |
+| M1.9 locked iPhone, Android, Safari, Edge and Firefox | M5.5, before any player screen |
+| M1.10 NotebookLM comparison | Before phase 2 |
 
 - [ ] **M1.1** Write a 45-minute, two-host script from public AIDLC material, with 50 listed acronyms.
 - [ ] **M1.2** Render it offline and record speed. *Pass:* at least 3 times faster than playback.
@@ -44,7 +52,7 @@ First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md)
 - [x] **M1.8** Build a bare page that plays five minutes of segments and inserts a canned answer at 0:30. *Pass:* the script resumes at the right sentence.
 - [ ] **M1.9** Try the split segment in a background tab, on a locked phone, and at four speeds in four browsers. *Done when:* the joining method and audio format are chosen (ES-01 3.2, ES-03 section 6).
 - [ ] **M1.10** Try the same documents and questions in NotebookLM. *Done when:* a one-page comparison says whether to continue.
-- [ ] **M1.11** Gate: Manav accepts the findings, or a fallback.
+- [x] **M1.11** Gate: Manav accepts the findings, or a fallback.
 
 ## M2. Project and data layer
 
@@ -77,7 +85,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
 - [ ] **M3.12** Save and return listening progress. *Check:* two devices; the latest save wins.
 - [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
-- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed.
+- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
 
 ## M4. Speech service
 
@@ -88,7 +96,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [ ] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [ ] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
-- [ ] **M4.8** Voice catalogue with previews, and ready-made acknowledgement lines. *Check:* T-SPK-10.
+- [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
 - [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
@@ -101,7 +109,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
 - [ ] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing.
 - [ ] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
-- [ ] **M5.5** Scheduler using the method chosen in M1.9. *Check:* T-PLY-07.
+- [ ] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
 - [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
 - [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.
 
@@ -116,7 +124,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
 - [ ] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.
 - [ ] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
-- [ ] **M6.8** Checking, cancelled and answered. *Check:* T-PLY-14.
+- [ ] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.
 - [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [ ] **M6.10** My questions tab, remove, and the follow-up warning.
 - [ ] **M6.11** Chapters tab.
