@@ -18,12 +18,21 @@ services:
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - db:/var/lib/postgresql/data
-      - ./database/local-roles.sql:/docker-entrypoint-initdb.d/local-roles.sql:ro
     healthcheck:
       # Over the network, so it stays unhealthy until the first-time setup has finished.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "citecast"]
       interval: 2s
       retries: 30
+
+  roles:
+    image: pgvector/pgvector:pg17
+    command: ["psql", "-h", "db", "-U", "citecast", "-v", "ON_ERROR_STOP=1", "-f", "/local-roles.sql"]
+    environment:
+      PGPASSWORD: citecast
+    volumes:
+      - ./api/migrations/local-roles.sql:/local-roles.sql:ro
+    depends_on:
+      db: { condition: service_healthy }
 
   migrate:
     <<: *python
@@ -31,7 +40,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://citecast:citecast@db:5432/citecast
     depends_on:
-      db: { condition: service_healthy }
+      roles: { condition: service_completed_successfully }
 
   api:
     <<: *python
@@ -46,11 +55,13 @@ services:
   worker-live:
     <<: *python
     command: ["python", "-m", "workers.main", "live"]
+    restart: on-failure
     depends_on: *after_migrate
 
   worker-background:
     <<: *python
     command: ["python", "-m", "workers.main", "background"]
+    restart: on-failure
     depends_on: *after_migrate
 
   web:

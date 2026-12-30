@@ -2,7 +2,7 @@
 
 An interactive document podcast that turns a set of documents into audio that says only what they support. Listeners can interrupt with a question, and the checked answer becomes part of their own copy.
 
-**Status:** specs only. There is no application code yet.
+**Status:** the project starts and its database is being built. There is nothing to play yet.
 
 ## Where things are
 
@@ -37,7 +37,7 @@ Read ES-02 first. The other two use its terms.
 
 ## Start it
 
-You need Docker.
+You need Docker with Compose 2, and `make`. On a Mac, `xcode-select --install` provides `make`. Ports 3000, 5432 and 8000 must be free.
 
 ```bash
 make start
@@ -50,14 +50,13 @@ This starts the web app at <http://localhost:3000>, the API at <http://localhost
 You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.
 
 ```bash
-docker compose up -d --wait
 make setup
-DATABASE_URL=postgresql+psycopg://citecast:citecast@localhost:5432/citecast make check
+make check
 ```
 
-The database test empties the local database. Without `DATABASE_URL` it is skipped.
+The tests use their own database, `citecast_test`, and empty it. They do not touch the one that `make start` uses.
 
-Every pull request runs the same checks, plus a security scan. "All checks" passes only when each of them does.
+Every pull request runs the same checks, plus a security scan and a clean start. "All checks" passes only when each of them does.
 
 ## Working rules
 
