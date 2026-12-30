@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Draft for approval |
+| Status | Approved by Manav Gupta, 2026-12-30 |
 | Version | 0.2, 2026-12-30 |
 | Requirement prefix | PLY |
 | Phase | 1 |

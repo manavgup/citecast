@@ -11,6 +11,7 @@ An interactive document podcast that turns a set of documents into audio that sa
 | [docs/specs](docs/specs) | Engineering specs. This repository is their home |
 | [specs/TASKS.md](specs/TASKS.md) | Step-by-step implementation checklist |
 | [specs/DISCREPANCIES.md](specs/DISCREPANCIES.md) | Where the specs and wireframes disagree, and what is missing |
+| [docs/proofs](docs/proofs) | Results of the two proofs |
 | [docs/decisions/log.md](docs/decisions/log.md) | Approved and open decisions |
 | [docs/product/product-spec.md](docs/product/product-spec.md) | Dated copy of the product spec |
 | [docs/product/implementation-plan.md](docs/product/implementation-plan.md) | Dated copy of the plan |
@@ -21,19 +22,18 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Draft 0.2, for approval | 1 |
-| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Draft 0.2, for approval | 1 |
-| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Draft 0.2, for approval | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.2 | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.2 | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.2; correction 0.3 for approval | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
 
 Read ES-02 first. The other two use its terms.
 
 ## What happens next
 
-1. Approve or correct the three specs.
-2. Settle decision D1: where the proofs run, and on what hardware.
-3. Run proof A (local speech) and proof B (live insertion) with throwaway code.
-4. Start phase 1 when the proof results and the specs are accepted.
+1. Finish the proofs: phones, other browsers and listeners. See the [first results](docs/proofs/2026-12-30-first-run.md).
+2. Accept the proof results, or choose a fallback.
+3. Set up the project and its automatic checks (M2).
 
 ## Working rules
 

@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Draft for approval |
-| Version | 0.2, 2026-12-30 |
+| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is for approval |
+| Version | 0.3, 2026-12-30. Corrects the pronunciation examples after proof A |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -133,13 +133,13 @@ Kokoro-FastAPI also changes text before speaking it. Turn its own normalization 
 ```yaml
 version: 3
 entries:
-  - { word: "AIDLC", say: "A I D L C" }
+  - { word: "AIDLC", say: "AI-DLC" }
   - { word: "CI/CD", say: "C I C D" }
   - { word: "YAML",  say: "yammel" }
   - { word: "OIDC",  say: "O I D C" }
 ```
 
-Match whole words, longest entry first. Entries use plain respelling so they work with any provider. An adapter may accept phonetic spelling as an extra, but nothing depends on it.
+Match whole words, longest entry first. Entries use plain respelling so they work with any provider. Do not write a separate capital A: Kokoro reads it as "uh". An adapter may accept phonetic spelling as an extra, but nothing depends on it.
 
 ### Timings file
 
@@ -279,6 +279,6 @@ Kokoro's licence and features here come from its published pages and have not be
 
 | Point | Default until decided |
 | --- | --- |
-| Hardware for the proofs (decision D1) | None; blocks proof A |
+| Hardware for production speech | The cloud machine used for the proofs (decision D1) is slightly too slow |
 | Word aligner, if needed | Chosen in proof A |
 | How long to keep audio nobody plays | Keep; review in ES-08 |

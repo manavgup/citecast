@@ -25,12 +25,12 @@ All approved by Manav Gupta on 2026-12-30.
 | D18 | A partly read document may be used once the creator confirms what is missing | Blocking it would lose good text; using it silently would hide a gap |
 | D19 | When a new version is published, listeners keep their copy and are offered the new one. Questions do not move across | Their answers were checked against the old version |
 | D20 | Audio is made before script approval | The reviewer can listen, and an edit renders one line |
+| D1 | The proofs run on Claude's cloud machine for now: 2 cores of an Intel Xeon at 2.30 GHz, 7 GB memory, no graphics card | Available at once. Speech speed must be measured again on the machine that will be used for real |
 | D21 | `main` changes only through a pull request, with no exceptions for the owner | Every change leaves a record that can be reviewed |
 
 ## Open
 
 | ID | Question | Blocks |
 | --- | --- | --- |
-| D1 | Where do the proofs run, and on what hardware? | Proof A, and all speed targets |
 | D2 | Which language model may be used for scripts and answers? | Phase 2 |
 | D3 | Who builds this, and who approves the first episode? | Dates; phase 2 review |

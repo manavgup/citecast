@@ -20,28 +20,28 @@ Order matters: finish a milestone's check before starting the next, unless it sa
 
 ## M0. Settle the specs and screens
 
-- [ ] **M0.1** Decide where the proofs run (D1). *Done when:* the machine, memory and processor are in the decision log.
+- [x] **M0.1** Decide where the proofs run (D1). *Done when:* the machine, memory and processor are in the decision log.
 - [x] **M0.2** Answer the five **Decide** items: A2, A3, C3, D-2, D-3. *Done when:* each has a log entry.
 - [x] **M0.3** Confirm decisions D13 to D15.
 - [x] **M0.4** Correct the specs for A4, A12, C2, C4, D-1, D-4 and E1 to E4. *Done when:* each of these is marked closed in DISCREPANCIES.md. C1 moved to ES-10, before phase 3.
 - [x] **M0.5** Correct the wireframes for A1 and A5 to A8, and keep pilot features off the phase 1 screens (A9, A10). The preview banner (A11) moved to phase 2.
 - [x] **M0.6** Draw the phase 1 screens that are missing: B5 to B9, B12 (sign-in), B16, B17, and a simple B4. They are on the "Phase 1 build set" page.
-- [ ] **M0.7** Approve ES-01, ES-02 and ES-03. *Done when:* each says "Approved" with a date.
+- [x] **M0.7** Approve ES-01, ES-02 and ES-03. *Done when:* each says "Approved" with a date.
 
 ## M1. Two proofs (throwaway code)
 
 Can start once M0.1 is decided. Findings go in `docs/proofs/`; the code is not kept.
 
-First reading, 2026-12-30: Claude's cloud machine (2 processor cores, no graphics card) rendered 45 seconds of two-host speech in 30 seconds, about 1.5 times faster than playback. A six-second line took 3.8 seconds. Both miss the targets in M1.2 and M1.3, so speed needs a stronger machine. This was one short run, using a community ONNX copy of Kokoro.
+First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md). M1.1 to M1.4 and M1.9 have partial results and stay open.
 
 - [ ] **M1.1** Write a 45-minute, two-host script from public AIDLC material, with 50 listed acronyms.
 - [ ] **M1.2** Render it offline and record speed. *Pass:* at least 3 times faster than playback.
 - [ ] **M1.3** Time a one-sentence answer on a warm model. *Pass:* audio within 1 second.
 - [ ] **M1.4** Measure word times against the audio. *Pass:* within 150 ms for 95% of samples. Decide whether an aligner is needed.
-- [ ] **M1.5** Transcribe 100 sentences back and compare. *Pass:* no fact lost or changed.
-- [ ] **M1.6** Check the 50 acronyms. *Pass:* 48 correct with a pronunciation list.
+- [x] **M1.5** Transcribe 100 sentences back and compare. *Pass:* no fact lost or changed.
+- [x] **M1.6** Check the 50 acronyms. *Pass:* 48 correct with a pronunciation list.
 - [ ] **M1.7** Ten people listen, and compare blind with one commercial voice. *Pass:* 7 would finish the episode.
-- [ ] **M1.8** Build a bare page that plays five minutes of segments and inserts a canned answer at 0:30. *Pass:* the script resumes at the right sentence.
+- [x] **M1.8** Build a bare page that plays five minutes of segments and inserts a canned answer at 0:30. *Pass:* the script resumes at the right sentence.
 - [ ] **M1.9** Try the split segment in a background tab, on a locked phone, and at four speeds in four browsers. *Done when:* the joining method and audio format are chosen (ES-01 3.2, ES-03 section 6).
 - [ ] **M1.10** Try the same documents and questions in NotebookLM. *Done when:* a one-page comparison says whether to continue.
 - [ ] **M1.11** Gate: Manav accepts the findings, or a fallback.
