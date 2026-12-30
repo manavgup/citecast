@@ -123,7 +123,21 @@ def test_finished_audio_has_a_file_and_never_changes(db: Connection) -> None:
         ),
         {"i": audio},
     )
-    for change in ("update audio_render set file_ref = 'b'", "delete from audio_render"):
+    changes = [
+        f"update audio_render set {column}"
+        for column in (
+            "file_ref = 'b'",
+            "timings_ref = 'b'",
+            "duration_ms = 1",
+            "checksum = 'b'",
+            "state = 'failed'",
+            "voice = 'b'",
+            "script_text = 'b'",
+            "spoken_text = 'b'",
+            "cache_key = 'b'",
+        )
+    ]
+    for change in [*changes, "delete from audio_render"]:
         with pytest.raises(IntegrityError, match="cannot be changed"), db.begin_nested():
             db.execute(text(f"{change} where id = :i"), {"i": audio})
     with pytest.raises(IntegrityError, match="one_render"), db.begin_nested():
@@ -140,3 +154,75 @@ def test_progress_is_kept_for_each_device(db: Connection) -> None:
         sample.insert(db, "listening_progress", **place, device_id=phone, word=0, percent=1)
     with pytest.raises(IntegrityError), db.begin_nested():
         sample.insert(db, "listening_progress", **place, device_id=uuid4(), word=0, percent=101)
+
+
+def test_item_rules_also_hold_for_changes(db: Connection) -> None:
+    rows = sample.episode(db, published=True)
+    for change in ("end_sentence = 4", "chapter = 9"):
+        with pytest.raises(IntegrityError), db.begin_nested():
+            db.execute(
+                text(f"update playlist_item set {change} where id = :i"), {"i": rows.copy_item}
+            )
+
+
+def test_a_chapter_of_another_episode_is_refused(db: Connection) -> None:
+    rows, other = sample.episode(db, published=True), sample.episode(db, published=False)
+    sample.insert(db, "chapter", episode_version_id=other.version, number=2, title="Two")
+    with pytest.raises(IntegrityError), db.begin_nested():
+        sample.item(db, rows.copy, rows.segment, order_key="z", chapter=2)
+    with pytest.raises(IntegrityError), db.begin_nested():
+        sample.item(
+            db, rows.copy, rows.segment, order_key="z", chapter=2, episode_version_id=other.version
+        )
+
+
+def test_a_chapter_in_use_cannot_be_removed(db: Connection) -> None:
+    rows = sample.episode(db, published=False)
+    for change in ("delete from chapter", "update chapter set number = 2"):
+        with pytest.raises(IntegrityError), db.begin_nested():
+            db.execute(text(f"{change} where episode_version_id = :i"), {"i": rows.version})
+
+
+def test_one_update_can_rewrite_every_order_key(db: Connection) -> None:
+    rows = sample.episode(db, published=True)
+    for key in ("n", "o"):
+        sample.item(db, rows.copy, rows.segment, order_key=key)
+    db.execute(
+        text("update playlist_item set order_key = chr(ascii(order_key) + 1) where branch_id = :b"),
+        {"b": rows.copy},
+    )
+
+
+@pytest.mark.parametrize("bad", [{"kind": "other"}, {"branch_version": 1}])
+def test_bad_events(db: Connection, bad: dict[str, Any]) -> None:
+    rows = sample.episode(db, published=True)
+    row: dict[str, Any] = {"branch_id": rows.copy, "branch_version": 2, "payload": {}}
+    row["kind"] = "insert"
+    with pytest.raises(IntegrityError), db.begin_nested():
+        sample.insert(db, "branch_event", **(row | bad))
+
+
+def test_a_master_has_no_questions_events_or_progress(db: Connection) -> None:
+    rows = sample.episode(db, published=True)
+    place = {"segment_version_id": rows.segment, "sentence_id": "s1", "word": 0, "percent": 1}
+    with pytest.raises(IntegrityError, match="no listener"), db.begin_nested():
+        sample.question(db, rows.master, rows.segment)
+    with pytest.raises(IntegrityError, match="no listener"), db.begin_nested():
+        sample.insert(
+            db, "branch_event", branch_id=rows.master, branch_version=2, kind="insert", payload={}
+        )
+    with pytest.raises(IntegrityError, match="no listener"), db.begin_nested():
+        sample.insert(db, "listening_progress", branch_id=rows.master, device_id=uuid4(), **place)
+
+
+def test_the_application_can_do_its_work(db: Connection) -> None:
+    """ES-02 section 7: insert, answer and remove, with the application's own rights."""
+    rows = sample.episode(db, published=True)
+    asked = sample.question(db, rows.copy, rows.segment)
+    db.execute(text("update question set state = 'inserted' where id = :i"), {"i": asked})
+    added = sample.item(db, rows.copy, rows.segment, order_key="z", question_id=asked)
+    sample.insert(
+        db, "branch_event", branch_id=rows.copy, branch_version=2, kind="insert", payload={}
+    )
+    db.execute(text("delete from playlist_item where id = :i"), {"i": added})
+    db.execute(text("delete from branch_event where branch_id = :i"), {"i": rows.copy})

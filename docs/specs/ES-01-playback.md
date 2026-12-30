@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.4, 2026-12-30. Defines the table that stores progress for each device |
+| Version | 0.4, 2026-12-30. Each device now keeps its own place. Before, the latest save won on every device |
 | Requirement prefix | PLY |
 | Phase | 1 |
 | Depends on | ES-02 Playlists and branches; the timings contract in ES-03 |
@@ -188,7 +188,12 @@ create table listening_progress (
 );
 ```
 
-Each device keeps its own row, so the listener can stay at this device's place or continue from the other one. On a device with no row, the latest save wins. If another device saved within the last hour, offer "Continue from the other device" and do not jump. Saving progress does not change the branch version.
+Each device keeps its own row.
+
+- A device that has a row resumes at its own place. If another device saved after it, and within the last hour, offer "Continue from the other device" and do not jump.
+- A device with no row starts at the latest save from any device.
+
+Saving progress does not change the branch version.
 
 If a saved sentence is gone because its answer was removed, resume at the script sentence that followed it.
 

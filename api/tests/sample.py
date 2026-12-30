@@ -41,8 +41,10 @@ def question(db: Connection, branch: UUID, anchor: UUID, **values: Any) -> UUID:
 
 
 def item(db: Connection, branch: UUID, segment_version: UUID, **values: Any) -> UUID:
+    version = "select episode_version_id from branch where id = :id"
     row = {
         "branch_id": branch,
+        "episode_version_id": db.execute(text(version), {"id": branch}).scalar_one(),
         "order_key": "m",
         "chapter": 1,
         "segment_version_id": segment_version,
