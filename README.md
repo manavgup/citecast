@@ -21,9 +21,9 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Draft for approval | 1 |
-| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Draft for approval | 1 |
-| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Draft for approval | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Draft 0.2, for approval | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Draft 0.2, for approval | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Draft 0.2, for approval | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
 
 Read ES-02 first. The other two use its terms.
@@ -38,6 +38,7 @@ Read ES-02 first. The other two use its terms.
 ## Working rules
 
 - Every requirement has an ID and a test. IDs are never reused.
+- `main` changes only through a pull request, including for the owner (D21).
 - Pull requests name the requirement IDs they meet.
 - A person approves every merge. An agent may write code but may not approve it.
 - Use public documents only, until models and hosting are approved for internal ones.

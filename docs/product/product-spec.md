@@ -1,6 +1,6 @@
 # Interactive document podcast: prototype spec
 
-> Copy taken 2026-12-30 (revision 112). Edit the [original document](https://claude.ai/artifact/8Vr2YSXYARqStz6AhcJKPT), not this file.
+> Copy taken 2026-12-30 (revision 125). Edit the [original document](https://claude.ai/artifact/8Vr2YSXYARqStz6AhcJKPT), not this file.
 
 Dec 30, 2026 · Manav Gupta
 
@@ -29,7 +29,7 @@ The episode is an ordered list of short segments, not one audio file. That singl
 
 ## Listener experience
 
-The [wireframes](https://claude.ai/artifact/Sw4t7oVk5N26WYVAVc7kf7) have two pages. Version 2 is the approved direction; version 1 is kept for comparison. Their text is example content.
+The [wireframes](https://claude.ai/artifact/Sw4t7oVk5N26WYVAVc7kf7) have three pages. “Phase 1 build set” is what gets built first, “Version 2” is the whole product, and version 1 is kept for comparison. Their text is example content.
 
 ### Areas and roles
 
@@ -39,7 +39,20 @@ The [wireframes](https://claude.ai/artifact/Sw4t7oVk5N26WYVAVc7kf7) have two pag
 | Studio | Collections, documents, creating and reviewing podcasts | Creators and reviewers |
 | Insights | Question themes, gaps in documents, fixes in progress | Program owners |
 
-A person can hold more than one role. Making a podcast, listening to it and approving it have separate statuses, and never share one progress bar.
+A person can hold more than one role. Making a podcast, approving it and listening to it have separate statuses, and never share one progress bar.
+
+### Statuses
+
+| Status of | Values |
+| --- | --- |
+| A document | Reading, ready, part read, not added |
+| Making a podcast | Draft, being made, needs you, stopped, failed, ready |
+| Approval | Not reviewed, outline approved, script in review, script approved, published, withdrawn |
+| Listening | Not started, in progress, finished |
+
+“Source updated” is a separate mark that can sit beside any of them.
+
+A document that is only part read can be used once the creator confirms what is missing. When a new version is published, listeners keep the copy they have and are offered the new one. Their questions do not move across, because the answers were checked against the old version.
 
 ### Create
 
@@ -58,6 +71,8 @@ A person can hold more than one role. Making a podcast, listening to it and appr
 
 The system records who gave each approval, when, and for which version. In the prototype one person may give the last two. Changing a listener’s voice resets nothing.
 
+Audio is made as soon as a line passes its automatic checks, before script approval, so the reviewer can listen. Only the creator and reviewers can hear it until publication. A preview is clearly marked “Preview, not approved”.
+
 ### Listen
 
 - Elapsed and total time, a draggable timeline with chapter marks, back and forward 15 seconds, and speeds from 0.75x to 2x.
@@ -67,7 +82,7 @@ The system records who gave each approval, when, and for which version. In the p
 ### Ask
 
 - **Text:** typing keeps the audio playing; sending the question interrupts it.
-- **Voice:** hold a button to talk. The audio pauses at once and the transcribed question appears on screen.
+- **Voice:** hold a button to talk. The audio pauses at once. The question appears as text after the listener stops, and they are asked to confirm it if recognition is unsure.
 - Each question becomes a marker on the timeline. The listener can replay, delete or rate its answer.
 - If the episode covers the topic later, the host gives a short answer and offers a jump to that point.
 
@@ -106,14 +121,14 @@ A user can have many collections, and each collection can produce many podcasts.
 
 ## Live questions
 
-The question, its answer and a bridge line are added to the playlist, so replaying the episode includes them. The example shows a typed question.
+An acknowledgement, the answer and a bridge line are added to the playlist, so replaying the episode includes them. The question itself is shown as text and never spoken; the host restates it. The example shows a typed question.
 
 ![A question splits one segment and the answer is inserted](images/live-question.png)
 
 Before · Segment 1 · Segment 2 · Segment 3 · 0:00 · 0:18 · 0:41 · 1:00\
 asked at 0:30\
 0:32\
-After, on this listener's branch · Segment 1 · 2, part 1 · Question, answer, bridge · 2, part 2 · Segment 3 · 0:00 · 0:18 · 0:32 · 1:06 · 1:15 · 1:34
+After, on this listener's branch · Segment 1 · 2, part 1 · Acknowledgement, answer, bridge · 2, part 2 · Segment 3 · 0:00 · 0:18 · 0:32 · 1:06 · 1:15 · 1:34
 
 1. **Interrupt.** A text question waits for the current sentence to end, and the split goes there. A voice question pauses at once, and the split goes at the start of the interrupted sentence, so that sentence plays in full afterwards.
 2. **Acknowledge.** The question appears in the transcript and a host plays a pre-recorded line, such as “Good question, let me check the documents.”
@@ -151,7 +166,7 @@ Commit an insert all at once. Store and check the audio first, then add the play
 
 ### Unreviewed answers
 
-Live answers pass the automatic checks but no expert has reviewed them. Label each one “AI-generated, not reviewed” in the player and the transcript. An owner can switch live questions off for an episode.
+Live answers pass the automatic checks but no expert has reviewed them. Label each one “Checked against sources by AI. Not expert-reviewed.” in the player and the transcript. An owner can switch live questions off for an episode.
 
 ### Latency targets
 
@@ -177,7 +192,7 @@ Stores · Postgres with pgvector for text, citations and playlists; object stora
 
 | Part | Prototype choice | Notes |
 | --- | --- | --- |
-| Web app | Next.js | Two alternating audio elements preload the next segment. This keeps pitch natural at 1.5x and hides the swap in a sentence pause. |
+| Web app | Next.js | Proof B chooses how segments are joined. ES-01 compares three ways. |
 | API and worker | Python, FastAPI, a Postgres-backed job queue | Server-sent events push progress and playlist changes. Voice questions are uploaded as short clips. |
 | Parsing | [Docling](https://pypi.org/pypi/docling) | MIT-licensed code; reads PDF, DOCX and PPTX, and runs locally. Check that PowerPoint speaker notes come through. |
 | Search | pgvector plus Postgres keyword search | Keyword search matters for acronyms and product names. |
@@ -191,7 +206,7 @@ If the text-to-speech engine returns no timings, run forced alignment on each se
 
 The product must run end to end with no commercial speech service. Changing provider is a configuration change, not a code change.
 
-- **One small interface:** text, voice and speed go in; audio and word timings come out. Each adapter also reports its request limit, voices and whether it returns timings.
+- **One small interface:** text and voice go in; audio and word timings come out. Audio is always made at normal speed, and the player changes it. Each adapter also reports its request limit, voices and whether it returns timings.
 - **Lowest common denominator:** render one host line at a time. Multi-speaker dialogue, emotion tags and other vendor features are optional extras that nothing depends on.
 - **Default:** Kokoro through [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI), which offers an OpenAI-compatible speech endpoint and runs on CPU or GPU.
 - **Alternatives:** any other OpenAI-compatible endpoint, a cloud provider your company has approved, or ElevenLabs.
@@ -217,7 +232,7 @@ A prompt that says “use only the documents” is not enough. The script is bui
 
 **Analogies** are the common leak, because hosts like to invent them. They are off by default. If switched on, the host must introduce them as an illustration that is not from the documents.
 
-**Conflicting documents:** the hosts state both versions and name each source. An owner can mark one document as taking precedence.
+**Conflicting documents:** the hosts state both versions and name each source. If the conflict affects a must-keep rule, the podcast waits for a person to resolve it. An owner can mark one document as taking precedence.
 
 **Instructions inside documents** are treated as content. Neither they nor a custom prompt can switch off the grounding rules.
 
@@ -235,7 +250,7 @@ These checks reduce unsupported statements but do not guarantee zero. A subject 
 | Segment | id, version, chapter, speaker, sentences with IDs, line kind, claim or chunk ids, check result |
 | Audio render | segment, voice, provider, model version, audio file, word timings |
 | Branch | id, branch version, episode version, listener, voice for each speaker |
-| Playlist item | id, branch, order key, segment version, first sentence, end sentence, origin (script, question, answer, bridge) |
+| Playlist item | id, branch, order key, segment version, first sentence, end sentence, origin (script, acknowledgement, answer, bridge) |
 | Question | id, request ID, branch, segment version, sentence ID, word position, text, input type, addressed to, state, answer segments, rating |
 | Link | id, address, title, origin (chunk or owner), approval status, must-do flag, last check |
 | Link mention | link, segment, word position |
@@ -243,7 +258,7 @@ These checks reduce unsupported statements but do not guarantee zero. A subject 
 | Listening progress | branch, segment version, sentence ID, word position, percent complete, last played |
 | Approval | episode version, kind (outline, script, publication), approver, time, result |
 
-Use fractional order keys so an insert touches no other rows. The published master is a branch with no listener.
+Use fractional order keys so an insert touches no other rows. The published master is a branch with no listener. The calls below are an outline. For playlists, questions and events, engineering spec ES-02 has the exact addresses and messages, and it wins where they differ.
 
 | Call | Purpose |
 | --- | --- |
@@ -270,7 +285,7 @@ A playlist change event looks like this:
   "branch_version": 7,
   "split": { "item": "pi_12", "after_sentence": "s2" },
   "insert": [
-    { "id": "pi_12a", "segment": "seg_q1", "origin": "question" },
+    { "id": "pi_12a", "segment": "seg_k1", "origin": "acknowledgement" },
     { "id": "pi_12b", "segment": "seg_a1", "origin": "answer" },
     { "id": "pi_12c", "segment": "seg_b1", "origin": "bridge" }
   ],
@@ -307,7 +322,7 @@ Use extracted words, not page count. Slides vary most: at 75 words each, 40 slid
 
 ### What the user sees
 
-1. After parsing, a slider runs from Brief to the estimated maximum, with Standard preselected.
+1. After parsing, a slider runs from Brief to the estimated maximum. Standard is preselected, or the maximum if that is shorter.
 2. After claims are extracted, the maximum is confirmed. If it drops below the chosen length, the user is told why before approving the outline.
 3. A request above the maximum is not padded. The user can accept the maximum or add documents.
 4. Anything over 60 minutes becomes a series of episodes, split at chapter boundaries. The 60-minute limit is a setting.
@@ -318,7 +333,7 @@ Time added by listener questions does not count towards the maximum.
 
 - **Chapters.** Plan the whole episode first, then write chapters of 5 to 8 minutes. One long script call tends to drift and repeat.
 - **A claim ledger.** Assign each claim to one chapter and record when it is used. Later chapters may refer back but not explain it again.
-- **Early playback.** Start once chapter 1 is verified, and generate the rest while the listener plays it.
+- **Early playback.** The creator can preview chapter 1 once it is verified, while the rest is made. Listeners wait for publication.
 - **Speech requests in batches.** A 60-minute script is about 9,000 words, or 54,000 characters. Split it by segment and to fit the request limit each speech provider reports.
 
 ### Calibrate it

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft for approval |
-| Version | 0.1, 2026-12-30 |
+| Version | 0.2, 2026-12-30 |
 | Requirement prefix | PLY |
 | Phase | 1 |
 | Depends on | ES-02 Playlists and branches; the timings contract in ES-03 |
@@ -13,7 +13,7 @@
 
 The player turns a playlist into continuous audio with a synced transcript. It keeps the listener's place through seeking, questions, voice changes, refreshes and failures.
 
-The approved layout is version 2 of the wireframes: screens 2 to 8, and the phone screens.
+Build from the "Phase 1 build set" page of the wireframes. The "Version 2" page shows the whole product, including pilot features this spec leaves out.
 
 ### Not covered
 
@@ -47,6 +47,8 @@ The approved layout is version 2 of the wireframes: screens 2 to 8, and the phon
 | PLY-017 | Every live answer shows "Checked against sources by AI. Not expert-reviewed." In phase 1, canned answers show "Example answer". |
 | PLY-018 | Playback continues in a background tab, and on a locked phone where the browser allows it. Known limits are written down. |
 | PLY-019 | Selecting a citation shows the source passage without stopping the audio. |
+| PLY-020 | The player, episode list and first spoken line say that the episode is AI-generated. |
+| PLY-021 | When a newer version is published, the listener keeps their copy and is offered the new one. The offer says that questions do not move across. |
 
 ## 3. How audio plays
 
@@ -125,6 +127,7 @@ stateDiagram-v2
 | Waiting | Stopped | "Waiting for the next part" |
 | Capturing | Stopped | Recording time, stop and cancel |
 | Finishing | Current sentence | The question, "after this sentence" |
+| Confirming (phase 3) | Stopped | "Is this what you asked?", with editable text |
 | Asking | Acknowledgement line, then silence | The question, progress, cancel |
 | Ended | None | Replay, ask, questions asked |
 | Error | None | Plain reason and "Try again" |
@@ -139,6 +142,10 @@ stateDiagram-v2
 6. A late answer appears as a notice with "Play it" and "Later". "Play it" plays the answer without its bridge, then returns to the saved position.
 7. A question asked during an answer is a follow-up. The rest of the answer plays while the follow-up is prepared.
 8. Only one question is prepared at a time. A second waits, and its notice says so.
+9. A spoken question appears as text only after the listener stops talking. Nothing is shown word by word (decision D16).
+10. Confirming appears only when recognition is unsure. ES-10 sets the threshold. The question is not sent until the listener accepts the text.
+11. "Edit question" cancels the pending question and puts its text back in the box. Sending it again uses a new request ID.
+12. The listener's question is shown as text and never spoken. The host restates it in the answer.
 
 ## 5. Voice changes
 
@@ -218,6 +225,8 @@ Target: WCAG 2.2 level AA. This is a goal until tested.
 | T-PLY-14 | 017 | Every inserted answer shows its label, on screen and to a screen reader |
 | T-PLY-15 | 018 | Hidden tab and locked phone for 10 minutes, across at least one split segment |
 | T-PLY-16 | 019 | Open a citation while playing; audio continues |
+| T-PLY-18 | 020 | Check the label on the list, the player and in the first line of audio |
+| T-PLY-19 | 021 | Publish version 2 while a listener has a copy with two questions; the copy is unchanged and the offer appears once |
 | T-PLY-17 | Gate | Five developers ask a question and return to the episode without help |
 
 ## 11. Open points

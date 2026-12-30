@@ -21,11 +21,11 @@ Order matters: finish a milestone's check before starting the next, unless it sa
 ## M0. Settle the specs and screens
 
 - [ ] **M0.1** Decide where the proofs run (D1). *Done when:* the machine, memory and processor are in the decision log.
-- [ ] **M0.2** Answer the five **Decide** items: A2, A3, C3, D-2, D-3. *Done when:* each has a log entry.
-- [ ] **M0.3** Confirm decisions D13 to D15.
-- [ ] **M0.4** Correct the specs for A4, A12, C1, C2, C4, D-1, D-4 and E1 to E4. *Done when:* each of these is marked closed in DISCREPANCIES.md.
-- [ ] **M0.5** Correct the wireframes for A1, A5 to A8 and A11, and mark pilot features (A9, A10).
-- [ ] **M0.6** Draw the phase 1 screens that are missing: B5 to B9, B12 (sign-in), B16, B17, and a simple B4.
+- [x] **M0.2** Answer the five **Decide** items: A2, A3, C3, D-2, D-3. *Done when:* each has a log entry.
+- [x] **M0.3** Confirm decisions D13 to D15.
+- [x] **M0.4** Correct the specs for A4, A12, C2, C4, D-1, D-4 and E1 to E4. *Done when:* each of these is marked closed in DISCREPANCIES.md. C1 moved to ES-10, before phase 3.
+- [x] **M0.5** Correct the wireframes for A1 and A5 to A8, and keep pilot features off the phase 1 screens (A9, A10). The preview banner (A11) moved to phase 2.
+- [x] **M0.6** Draw the phase 1 screens that are missing: B5 to B9, B12 (sign-in), B16, B17, and a simple B4. They are on the "Phase 1 build set" page.
 - [ ] **M0.7** Approve ES-01, ES-02 and ES-03. *Done when:* each says "Approved" with a date.
 
 ## M1. Two proofs (throwaway code)
@@ -76,7 +76,8 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
 - [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
 - [ ] **M3.12** Save and return listening progress. *Check:* two devices; the latest save wins.
-- [ ] **M3.13** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed.
+- [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
+- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed.
 
 ## M4. Speech service
 
@@ -106,7 +107,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 
 ## M6. Player screens, one at a time
 
-Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, against its approved wireframe. Leave out pilot features: links, search, saved, ratings, "Go deeper", "Explain it simpler" and the panel.
+Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, against its wireframe on the "Phase 1 build set" page. Leave out pilot features: links, search, saved, ratings, "Go deeper", "Explain it simpler" and the panel.
 
 - [ ] **M6.1** Colours, type and shared controls. *Check:* contrast at least 4.5:1; every control works by keyboard.
 - [ ] **M6.2** Sign-in and a simple list of sample episodes with "Resume". The full library comes in M10.
@@ -116,15 +117,16 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.
 - [ ] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
 - [ ] **M6.8** Checking, cancelled and answered. *Check:* T-PLY-14.
-- [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.13 shows the right screen, and T-PLY-10.
+- [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [ ] **M6.10** My questions tab, remove, and the follow-up warning.
 - [ ] **M6.11** Chapters tab.
 - [ ] **M6.12** Voices panel with previews.
 - [ ] **M6.13** "Hear the original" and "Back to my copy".
 - [ ] **M6.14** Problems: waiting, part failed, access removed, sound blocked, microphone refused, services down. *Check:* T-PLY-05.
 - [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
-- [ ] **M6.16** Phone layouts for M6.3 to M6.15. *Check:* on a real iPhone and a real Android phone.
-- [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer".
+- [ ] **M6.16** Phone layouts for M6.3 to M6.15, M6.17 and M6.18. *Check:* on a real iPhone and a real Android phone.
+- [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer". *Check:* T-PLY-18.
+- [ ] **M6.18** Offer a new version once, and keep the listener's copy. *Check:* T-PLY-19.
 
 ## M7. Phase 1 gate
 

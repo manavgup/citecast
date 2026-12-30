@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft for approval |
-| Version | 0.1, 2026-12-30 |
+| Version | 0.2, 2026-12-30 |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -53,6 +53,7 @@ Phase 1 uses hand-written segments and canned answers. ES-10 adds real answers l
 | BRN-013 | A branch can be read and changed only by its listener. To anyone else it does not exist. |
 | BRN-014 | Creating a branch copies references, never audio or segments. |
 | BRN-015 | A branch allows one to four speakers, each with its own voice. |
+| BRN-016 | Publishing a new version never changes, moves or deletes copies of an earlier version. Questions are not copied to the new one. |
 
 ## 4. Data
 
@@ -72,7 +73,7 @@ create table segment_version (
   segment_id          uuid not null,
   number              int  not null,
   speaker_id          text not null,      -- 'host_a', 'moderator', ...
-  origin              text not null check (origin in ('script','question','answer','bridge')),
+  origin              text not null check (origin in ('script','acknowledgement','answer','bridge')),
   sentences           jsonb not null,     -- see 4.1
   created_at          timestamptz not null default now(),
   unique (segment_id, number)
@@ -182,6 +183,8 @@ A cancel that arrives after the insert commits returns `inserted`. The player th
 
 The first time a listener opens an episode version, copy the master's items to a new branch with new item IDs. Two devices opening at once get the same branch, through the unique index.
 
+A listener who already has a copy of an earlier version keeps it. Opening the new version makes a second copy with no questions (decision D19).
+
 ### 7.2 Ask
 
 1. Check that the listener owns the branch.
@@ -194,7 +197,7 @@ The player keeps the question text until the server confirms it. After `stale_br
 
 ### 7.3 Insert
 
-The server runs this when an answer is ready. It takes the question and an ordered list of new segment versions: question or acknowledgement, answer, bridge. A follow-up has no bridge of its own.
+The server runs this when an answer is ready. It takes the question and an ordered list of new segment versions: acknowledgement, answer, bridge. The listener's own question is stored as text on the question record and has no audio. A follow-up has no bridge of its own.
 
 **Before the transaction**
 
@@ -226,7 +229,7 @@ The insert does not compare branch versions, because the anchor is stable. Two a
 
 ```text
 before:  [seg 2: s1-s4]
-after:   [seg 2: s1-s2] [question] [answer] [bridge] [seg 2: s3-s4]
+after:   [seg 2: s1-s2] [acknowledgement] [answer] [bridge] [seg 2: s3-s4]
 ```
 
 If the question had been spoken, the split would fall before `s2`, so `s2` plays in full afterwards.
@@ -366,6 +369,7 @@ Changes to a question's state are sent on the same stream as `question` messages
 | T-BRN-11 | 013 | Another signed-in user calls every endpoint with a known branch ID; every call returns 404 |
 | T-BRN-12 | 014 | Open 100 branches of one episode; no new segments or audio are stored |
 | T-BRN-13 | 015 | Run T-BRN-02 with four speakers |
+| T-BRN-15 | 016 | Publish version 2; every item, question and saved position in a version 1 copy is unchanged |
 | T-BRN-14 | Gate | Twenty questions in a row with retries and one restart; one answer each, episode plays to the end |
 
 ## 11. Open points
