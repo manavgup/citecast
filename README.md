@@ -35,6 +35,20 @@ Read ES-02 first. The other two use its terms.
 2. Build the playlist engine, then the player (M3 to M6).
 3. Test the joining method on a locked iPhone before building screens on it (M5.5).
 
+## Run the checks
+
+You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.
+
+```bash
+docker compose up -d --wait
+make setup
+DATABASE_URL=postgresql+psycopg://citecast:citecast@localhost:5432/citecast make check
+```
+
+The database test empties the local database. Without `DATABASE_URL` it is skipped.
+
+Every pull request runs the same checks, plus a security scan. "All checks" passes only when each of them does.
+
 ## Working rules
 
 - Every requirement has an ID and a test. IDs are never reused.
