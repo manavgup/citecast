@@ -29,6 +29,7 @@ All approved by Manav Gupta on 2026-12-30.
 | D21 | `main` changes only through a pull request, with no exceptions for the owner | Every change leaves a record that can be reviewed |
 | D22 | A host says the listener's question aloud before answering it. The host may paraphrase, with no word limit. This replaces the earlier rule that the question is only shown as text | A listener who is not looking at the screen knows what is being answered, live and on replay |
 | D23 | The proofs are accepted on 2026-12-30 with some checks not run. Audio is joined with one file for each chapter | Live insertion works, and speech is accurate. The checks not run move into the build, listed in `specs/TASKS.md` |
+| D24 | Every pull request shows a proof table and gets an independent AI review. A finished task needs a passing test | Green checks prove only what the tests cover, and one author could misread a requirement in both code and tests |
 
 ## Open
 

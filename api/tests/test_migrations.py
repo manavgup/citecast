@@ -1,5 +1,6 @@
 """Every database change must run forwards, back, and forwards again."""
 
+import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -38,6 +39,7 @@ def snapshot(url: str) -> list[tuple[str, ...]]:
         engine.dispose()
 
 
+@pytest.mark.proves("M2.3")
 def test_each_migration_runs_forwards_and_back(database_url: str) -> None:
     config = Config("alembic.ini")
     scripts = ScriptDirectory.from_config(config)

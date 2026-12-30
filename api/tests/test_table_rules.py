@@ -9,6 +9,9 @@ from sqlalchemy.exc import IntegrityError
 
 from api.tests import sample
 
+M24 = pytest.mark.proves("M2.4")
+M25 = pytest.mark.proves("M2.5")
+
 
 @pytest.mark.parametrize(
     "bad",
@@ -23,6 +26,7 @@ from api.tests import sample
         {"segment_version_id": uuid4()},
     ],
 )
+@M24
 def test_bad_playlist_items(db: Connection, bad: dict[str, Any]) -> None:
     rows = sample.episode(db, published=True)
     with pytest.raises(IntegrityError), db.begin_nested():
@@ -30,6 +34,7 @@ def test_bad_playlist_items(db: Connection, bad: dict[str, Any]) -> None:
     sample.item(db, rows.copy, rows.segment, order_key="z")
 
 
+@M24
 def test_order_keys_sort_by_byte(db: Connection) -> None:
     rows = sample.episode(db, published=True)
     for key in ("b", "a", "Z"):
@@ -38,6 +43,7 @@ def test_order_keys_sort_by_byte(db: Connection) -> None:
     assert list(db.execute(text(query), {"b": rows.copy}).scalars()) == ["Z", "a", "b", "m"]
 
 
+@M24
 def test_one_master_and_one_copy_for_each_listener(db: Connection) -> None:
     rows = sample.episode(db, published=False)
     listener = uuid4()
@@ -50,6 +56,7 @@ def test_one_master_and_one_copy_for_each_listener(db: Connection) -> None:
 
 
 @pytest.mark.parametrize("speakers", [0, 1, 4, 5])
+@M24
 def test_one_to_four_speakers(db: Connection, speakers: int) -> None:
     rows = sample.episode(db, published=True)
     voices = {f"host_{n}": f"voice_{n}" for n in range(speakers)}
@@ -61,6 +68,7 @@ def test_one_to_four_speakers(db: Connection, speakers: int) -> None:
             sample.insert(db, "branch", **row, voices=voices)
 
 
+@M24
 def test_a_request_id_is_used_once_on_a_branch(db: Connection) -> None:
     rows = sample.episode(db, published=True)
     request = uuid4()
@@ -69,6 +77,7 @@ def test_a_request_id_is_used_once_on_a_branch(db: Connection) -> None:
         sample.question(db, rows.copy, rows.segment, request_id=request)
 
 
+@M24
 def test_questions_stay_inside_their_branch(db: Connection) -> None:
     rows, other = sample.episode(db, published=True), sample.episode(db, published=True)
     question = sample.question(db, rows.copy, rows.segment)
@@ -81,6 +90,7 @@ def test_questions_stay_inside_their_branch(db: Connection) -> None:
 
 
 @pytest.mark.parametrize("bad", [{"state": "lost"}, {"input": "fax"}, {"anchor_word": -1}])
+@M24
 def test_bad_questions(db: Connection, bad: dict[str, Any]) -> None:
     rows = sample.episode(db, published=True)
     with pytest.raises(IntegrityError), db.begin_nested():
@@ -88,11 +98,13 @@ def test_bad_questions(db: Connection, bad: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize("bad", [{"sentences": []}, {"sentences": {"id": "s1"}}, {"origin": "ad"}])
+@M24
 def test_bad_segments(db: Connection, bad: dict[str, Any]) -> None:
     with pytest.raises(IntegrityError), db.begin_nested():
         sample.segment(db, **bad)
 
 
+@M24
 def test_one_event_for_each_branch_version(db: Connection) -> None:
     rows = sample.episode(db, published=True)
     row: dict[str, Any] = {"branch_id": rows.copy, "branch_version": 2, "payload": {}}
@@ -109,6 +121,7 @@ def render(db: Connection, segment: Any, **values: Any) -> Any:
     )
 
 
+@M25
 def test_finished_audio_has_a_file_and_never_changes(db: Connection) -> None:
     line = sample.segment(db)
     done = {"file_ref": "a", "timings_ref": "t", "duration_ms": 900, "checksum": "c"}
@@ -130,6 +143,7 @@ def test_finished_audio_has_a_file_and_never_changes(db: Connection) -> None:
         render(db, line)
 
 
+@M25
 def test_progress_is_kept_for_each_device(db: Connection) -> None:
     rows = sample.episode(db, published=True)
     place = {"branch_id": rows.copy, "segment_version_id": rows.segment, "sentence_id": "s1"}

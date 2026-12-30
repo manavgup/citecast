@@ -8,6 +8,8 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from api.tests import sample
 
+pytestmark = pytest.mark.proves("T-BRN-01")
+
 
 def refused(db: Connection, statement: str, **values: object) -> None:
     with pytest.raises(IntegrityError, match="cannot be changed"), db.begin_nested():

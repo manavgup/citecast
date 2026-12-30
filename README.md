@@ -64,7 +64,7 @@ Every pull request runs the same checks, plus a security scan. "All checks" pass
 - Every requirement has an ID and a test. IDs are never reused.
 - The version of a spec on `main` is the approved one.
 - `main` changes only through a pull request, including for the owner (D21).
-- Pull requests name the requirement IDs they meet.
+- Pull requests name the requirement IDs they meet, and are [proved and reviewed](docs/review.md) before a merge.
 - A person approves every merge. An agent may write code but may not approve it.
 - Use public documents only, until models and hosting are approved for internal ones.
 - Numbers for speed and quality are targets until a test in this repository measures them.

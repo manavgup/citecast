@@ -14,7 +14,7 @@ check:
 	uv run ruff format --check .
 	uv run ruff check .
 	uv run pyright
-	uv run pytest
+	uv run pytest --junitxml=reports/python.xml
 	python3 -m tools.check_specs
 	uv run pip-audit
 	npm --prefix web audit --audit-level=moderate
@@ -22,5 +22,6 @@ check:
 	npm --prefix web run format
 	npm --prefix web run lint
 	npm --prefix web run types
-	npm --prefix web test
+	npm --prefix web test -- --reporter=default --reporter=junit --outputFile.junit=../reports/web.xml
+	uv run python -m tools.proof reports/python.xml reports/web.xml
 	npm --prefix web run build
