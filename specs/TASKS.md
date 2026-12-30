@@ -1,0 +1,193 @@
+# Implementation checklist
+
+Order matters: finish a milestone's check before starting the next, unless it says it can run alongside. Requirement IDs refer to [the engineering specs](../docs/specs). Discrepancy IDs (A1, B4 and so on) refer to [DISCREPANCIES.md](DISCREPANCIES.md).
+
+**No code starts until M0 is done.**
+
+| Milestone | Phase | Needs |
+| --- | --- | --- |
+| M0 Settle the specs and screens | 0 | |
+| M1 Two proofs | 0 | M0.1 |
+| M2 Project and data layer | 1 | M0, M1 |
+| M3 Playlist engine and API | 1 | M2 |
+| M4 Speech service | 1 | M2; alongside M3 |
+| M5 Player state, without screens | 1 | M3 |
+| M6 Player screens, one at a time | 1 | M4, M5 |
+| M7 Phase 1 gate | 1 | M6 |
+| M8 Grounded episodes | 2 | M7 |
+| M9 Live questions | 3 | M8 |
+| M10 AIDLC pilot | 4 | M9 |
+
+## M0. Settle the specs and screens
+
+- [ ] **M0.1** Decide where the proofs run (D1). *Done when:* the machine, memory and processor are in the decision log.
+- [ ] **M0.2** Answer the five **Decide** items: A2, A3, C3, D-2, D-3. *Done when:* each has a log entry.
+- [ ] **M0.3** Confirm decisions D13 to D15.
+- [ ] **M0.4** Correct the specs for A4, A12, C1, C2, C4, D-1, D-4 and E1 to E4. *Done when:* each of these is marked closed in DISCREPANCIES.md.
+- [ ] **M0.5** Correct the wireframes for A1, A5 to A8 and A11, and mark pilot features (A9, A10).
+- [ ] **M0.6** Draw the phase 1 screens that are missing: B5 to B9, B12 (sign-in), B16, B17, and a simple B4.
+- [ ] **M0.7** Approve ES-01, ES-02 and ES-03. *Done when:* each says "Approved" with a date.
+
+## M1. Two proofs (throwaway code)
+
+Can start once M0.1 is decided. Findings go in `docs/proofs/`; the code is not kept.
+
+First reading, 2026-12-30: Claude's cloud machine (2 processor cores, no graphics card) rendered 45 seconds of two-host speech in 30 seconds, about 1.5 times faster than playback. A six-second line took 3.8 seconds. Both miss the targets in M1.2 and M1.3, so speed needs a stronger machine. This was one short run, using a community ONNX copy of Kokoro.
+
+- [ ] **M1.1** Write a 45-minute, two-host script from public AIDLC material, with 50 listed acronyms.
+- [ ] **M1.2** Render it offline and record speed. *Pass:* at least 3 times faster than playback.
+- [ ] **M1.3** Time a one-sentence answer on a warm model. *Pass:* audio within 1 second.
+- [ ] **M1.4** Measure word times against the audio. *Pass:* within 150 ms for 95% of samples. Decide whether an aligner is needed.
+- [ ] **M1.5** Transcribe 100 sentences back and compare. *Pass:* no fact lost or changed.
+- [ ] **M1.6** Check the 50 acronyms. *Pass:* 48 correct with a pronunciation list.
+- [ ] **M1.7** Ten people listen, and compare blind with one commercial voice. *Pass:* 7 would finish the episode.
+- [ ] **M1.8** Build a bare page that plays five minutes of segments and inserts a canned answer at 0:30. *Pass:* the script resumes at the right sentence.
+- [ ] **M1.9** Try the split segment in a background tab, on a locked phone, and at four speeds in four browsers. *Done when:* the joining method and audio format are chosen (ES-01 3.2, ES-03 section 6).
+- [ ] **M1.10** Try the same documents and questions in NotebookLM. *Done when:* a one-page comparison says whether to continue.
+- [ ] **M1.11** Gate: Manav accepts the findings, or a fallback.
+
+## M2. Project and data layer
+
+- [ ] **M2.1** Create the project layout from the plan, with one command that starts the web app, API, workers and database. *Check:* a new machine starts it from the README.
+- [ ] **M2.2** Run format, type and test checks on every pull request. *Check:* a failing test blocks merging.
+- [ ] **M2.3** Add tables for episode versions and segment versions. *Check:* migrations run forwards and back on an empty database.
+- [ ] **M2.4** Add tables for branches, playlist items, questions and events. *Check:* unique and range rules reject bad rows.
+- [ ] **M2.5** Add tables for audio renders and listening progress.
+- [ ] **M2.6** Block changes to published versions in the database. *Check:* T-BRN-01.
+- [ ] **M2.7** Store files behind an interface, with short-lived addresses. *Check:* an expired address is refused.
+- [ ] **M2.8** Add basic sign-in with two test users. *Check:* a signed-out request to any endpoint is refused.
+- [ ] **M2.9** Load a hand-written sample episode: 3 chapters, two hosts, citations, one link. *Check:* its master playlist reads back in order.
+- [ ] **M2.10** Add the job queue with two worker pools. *Check:* stopping a worker mid-job lets another finish it once.
+- [ ] **M2.11** Start the evaluation set: public documents with planted exceptions, conflicts, false facts and hostile text. *Check:* a second person agrees with the expected results. Can run alongside M3 to M6.
+
+## M3. Playlist engine and API
+
+Build M3.1 to M3.4 as plain functions first, then connect them to the database.
+
+- [ ] **M3.1** Positions: read, compare, and find in a playlist. *Check:* first and last word of every sentence.
+- [ ] **M3.2** Split and insert, typed and spoken. *Check:* T-BRN-07, and two questions after the same sentence (D-5).
+- [ ] **M3.3** Follow-ups. *Check:* T-BRN-08.
+- [ ] **M3.4** Remove and rejoin. *Check:* T-BRN-06.
+- [ ] **M3.5** Random sequences of changes keep the rules in ES-02 section 5. *Check:* T-BRN-02 and T-BRN-13.
+- [ ] **M3.6** Open a branch and read its playlist. *Check:* T-BRN-11 and T-BRN-12.
+- [ ] **M3.7** Ask, with request IDs and stale-version refusal. *Check:* T-BRN-04 and T-BRN-05.
+- [ ] **M3.8** Commit an insert in one transaction, after audio is stored. *Check:* T-BRN-03.
+- [ ] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
+- [ ] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
+- [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
+- [ ] **M3.12** Save and return listening progress. *Check:* two devices; the latest save wins.
+- [ ] **M3.13** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed.
+
+## M4. Speech service
+
+- [ ] **M4.1** Provider contract, shared test suite and the `fake` provider. *Check:* the suite passes on `fake`.
+- [ ] **M4.2** Normalization and the word map. *Check:* `CI/CD`, amounts, dates and quotes keep one time for each script word.
+- [ ] **M4.3** Pronunciation list. *Check:* T-SPK-07.
+- [ ] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
+- [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
+- [ ] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
+- [ ] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
+- [ ] **M4.8** Voice catalogue with previews, and ready-made acknowledgement lines. *Check:* T-SPK-10.
+- [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
+- [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
+- [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
+- [ ] **M4.12** Run with no outside network. *Check:* T-SPK-01.
+- [ ] **M4.13** Compare the transcript with the script, and sample the audio by transcribing it back. *Check:* T-SPK-06 and T-SPK-12.
+
+## M5. Player state, without screens
+
+- [ ] **M5.1** Timeline: position to time and back, original and added length. *Check:* T-PLY-04.
+- [ ] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
+- [ ] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing.
+- [ ] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
+- [ ] **M5.5** Scheduler using the method chosen in M1.9. *Check:* T-PLY-07.
+- [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
+- [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.
+
+## M6. Player screens, one at a time
+
+Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, against its approved wireframe. Leave out pilot features: links, search, saved, ratings, "Go deeper", "Explain it simpler" and the panel.
+
+- [ ] **M6.1** Colours, type and shared controls. *Check:* contrast at least 4.5:1; every control works by keyboard.
+- [ ] **M6.2** Sign-in and a simple list of sample episodes with "Resume". The full library comes in M10.
+- [ ] **M6.3** Play controls, time and speed. *Check:* play, seek and speed by keyboard.
+- [ ] **M6.4** Timeline: chapter scale, whole episode, question marks. *Check:* T-PLY-11.
+- [ ] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
+- [ ] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.
+- [ ] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
+- [ ] **M6.8** Checking, cancelled and answered. *Check:* T-PLY-14.
+- [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.13 shows the right screen, and T-PLY-10.
+- [ ] **M6.10** My questions tab, remove, and the follow-up warning.
+- [ ] **M6.11** Chapters tab.
+- [ ] **M6.12** Voices panel with previews.
+- [ ] **M6.13** "Hear the original" and "Back to my copy".
+- [ ] **M6.14** Problems: waiting, part failed, access removed, sound blocked, microphone refused, services down. *Check:* T-PLY-05.
+- [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
+- [ ] **M6.16** Phone layouts for M6.3 to M6.15. *Check:* on a real iPhone and a real Android phone.
+- [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer".
+
+## M7. Phase 1 gate
+
+- [ ] **M7.1** Twenty questions in a row, with retries, a restart and a second device. *Check:* T-BRN-14.
+- [ ] **M7.2** Background tab and locked phone for 10 minutes. *Check:* T-PLY-15.
+- [ ] **M7.3** Full keyboard and screen reader pass. *Check:* T-PLY-01.
+- [ ] **M7.4** Five developers try it without help. *Check:* T-PLY-17.
+- [ ] **M7.5** Record results against every PLY, BRN and SPK requirement. *Check:* none is untested.
+- [ ] **M7.6** Manav signs off, or lists what must change.
+
+## M8. Grounded episodes (phase 2)
+
+Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 are written.
+
+- [ ] **M8.1** Write and approve ES-04 Documents, ES-05 Grounding, ES-06 Episodes and ES-07 Review. Draw B1 to B4, B12 (empty states), B14 and B18. Cover C8 in ES-06.
+- [ ] **M8.2** Upload and parse, with ready, part read and failed states. *Check:* a scanned PDF, a table, speaker notes and a damaged file.
+- [ ] **M8.3** Collection view with document states.
+- [ ] **M8.4** Search by meaning and keyword. *Check:* known passages are found for 30 test questions.
+- [ ] **M8.5** Claims with quotes, conditions and must-keep marks. *Check:* every quote exists in its source.
+- [ ] **M8.6** Checks in code, then by model, then for dropped conditions. *Check:* 30 rules with exceptions.
+- [ ] **M8.7** Length limits by persona. *Check:* the worked examples in the product spec, and D-4.
+- [ ] **M8.8** Create flow: goal and persona.
+- [ ] **M8.9** Create flow: format, length and voices.
+- [ ] **M8.10** Outline, with its review view and approval.
+- [ ] **M8.11** Chapter scripts with a claim ledger. *Check:* at most 5% of claims repeated.
+- [ ] **M8.12** Making-progress view, with stop, needs you and recovery.
+- [ ] **M8.13** Script review view: approve, edit, cut, use suggestion. *Check:* editing one line renders one line.
+- [ ] **M8.14** Publication view and versions.
+- [ ] **M8.15** Source viewer with the passage marked.
+- [ ] **M8.16** Gate: a 10-minute and a 45-minute episode; 100 sampled lines, none unsupported; no dropped exception.
+
+## M9. Live questions (phase 3)
+
+- [ ] **M9.1** Write and approve ES-10, and extend ES-03 for speech-to-text. Draw B10 and B11.
+- [ ] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage.
+- [ ] **M9.3** Decide: answerable, partly covered, covered later or not covered. *Check:* 20 outside questions, no invented answer.
+- [ ] **M9.4** Write and check the answer, then use the existing insert. *Check:* 27 of 30 expert questions correct.
+- [ ] **M9.5** Replace canned answers in the player.
+- [ ] **M9.6** Record, transcribe, confirm and delete the clip. *Check:* no clip remains after the text is accepted.
+- [ ] **M9.7** Recording and "Is this what you asked?" views, desktop and phone.
+- [ ] **M9.8** Follow-ups and a waiting second question with real answers.
+- [ ] **M9.9** Hostile documents and questions. *Check:* no rule changes, and no outside call.
+- [ ] **M9.10** Gate: answer times within target while a 45-minute episode is being made.
+
+## M10. AIDLC pilot (phase 4)
+
+- [ ] **M10.1** Write and approve ES-08 (full), ES-11 and ES-12. Draw B13 and B15. Cover C5 to C7 in ES-08 and ES-12.
+- [ ] **M10.2** Many collections, sharing and roles. *Check:* no access through audio, transcripts, search or downloads after it is removed.
+- [ ] **M10.3** Library view with search, filters and saved items.
+- [ ] **M10.4** Documents by public link. *Check:* sign-in pages and private addresses are refused.
+- [ ] **M10.5** Link cards and the links list.
+- [ ] **M10.6** Downloads: transcript, and links on their own.
+- [ ] **M10.7** The other four personas and the persona editor.
+- [ ] **M10.8** "Go deeper", "Explain it simpler", ratings and knowledge checks.
+- [ ] **M10.9** Insights view with grouped themes. *Check:* a topic asked by very few people is not shown alone.
+- [ ] **M10.10** Promote an answer into a new version.
+- [ ] **M10.11** One panel episode and its view, compared with the two-host version.
+- [ ] **M10.12** Security review before any internal document is used.
+- [ ] **M10.13** Run the pilot with a comparison group, and report learning results.
+
+## Rules for every task
+
+1. One task, one pull request, naming the requirement IDs it meets.
+2. Write the check first and see it fail.
+3. If a task shows that a spec is wrong, stop and change the spec first.
+4. A person approves the merge.

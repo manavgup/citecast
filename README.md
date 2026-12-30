@@ -9,6 +9,8 @@ An interactive document podcast that turns a set of documents into audio that sa
 | Path | What it holds |
 | --- | --- |
 | [docs/specs](docs/specs) | Engineering specs. This repository is their home |
+| [specs/TASKS.md](specs/TASKS.md) | Step-by-step implementation checklist |
+| [specs/DISCREPANCIES.md](specs/DISCREPANCIES.md) | Where the specs and wireframes disagree, and what is missing |
 | [docs/decisions/log.md](docs/decisions/log.md) | Approved and open decisions |
 | [docs/product/product-spec.md](docs/product/product-spec.md) | Dated copy of the product spec |
 | [docs/product/implementation-plan.md](docs/product/implementation-plan.md) | Dated copy of the plan |
