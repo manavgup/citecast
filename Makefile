@@ -1,4 +1,10 @@
-.PHONY: setup check
+.PHONY: start stop setup check
+start:
+	docker compose up --build --wait
+
+stop:
+	docker compose down
+
 setup:
 	uv sync
 	npm --prefix web ci

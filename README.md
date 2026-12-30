@@ -35,6 +35,16 @@ Read ES-02 first. The other two use its terms.
 2. Build the playlist engine, then the player (M3 to M6).
 3. Test the joining method on a locked iPhone before building screens on it (M5.5).
 
+## Start it
+
+You need Docker.
+
+```bash
+make start
+```
+
+This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. There is nothing to play yet. `make stop` stops everything and keeps the data.
+
 ## Run the checks
 
 You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.

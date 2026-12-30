@@ -56,7 +56,7 @@ First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md)
 
 ## M2. Project and data layer
 
-- [ ] **M2.1** Create the project layout from the plan, with one command that starts the web app, API, workers and database. *Check:* a new machine starts it from the README.
+- [x] **M2.1** Create the project layout from the plan, with one command that starts the web app, API, workers and database. *Check:* a new machine starts it from the README.
 - [ ] **M2.2** Run format, type and test checks on every pull request. *Check:* a failing test blocks merging.
 - [x] **M2.3** Add tables for episode versions and segment versions. *Check:* migrations run forwards and back on an empty database.
 - [x] **M2.4** Add tables for branches, playlist items, questions and events. *Check:* unique and range rules reject bad rows.
