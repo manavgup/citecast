@@ -1,6 +1,6 @@
 # Interactive document podcast: prototype spec
 
-> Copy taken 2026-12-30 (revision 129). Edit the [original document](https://claude.ai/artifact/8Vr2YSXYARqStz6AhcJKPT), not this file.
+> Copy taken 2026-12-30 (revision 131). Edit the [original document](https://claude.ai/artifact/8Vr2YSXYARqStz6AhcJKPT), not this file.
 
 Dec 30, 2026 · Manav Gupta
 
@@ -131,7 +131,7 @@ asked at 0:30\
 After, on this listener's branch · Segment 1 · 2, part 1 · Acknowledgement, answer, bridge · 2, part 2 · Segment 3 · 0:00 · 0:18 · 0:32 · 1:06 · 1:15 · 1:34
 
 1. **Interrupt.** A text question waits for the current sentence to end, and the split goes there. A voice question pauses at once, and the split goes at the start of the interrupted sentence, so that sentence plays in full afterwards.
-2. **Acknowledge.** The question appears in the transcript. A host plays a pre-recorded opening line, then says the question aloud, such as “We have a question. What counts as a standard change?” The spoken version is one short sentence with the same meaning. It leaves out personal details.
+2. **Acknowledge.** The question appears in the transcript. A host plays a pre-recorded opening line, then says the question aloud, such as “We have a question. What counts as a standard change?” The host may paraphrase a long or rambling question, but keeps its meaning. There is no word limit. The spoken version leaves out personal details.
 3. **Retrieve.** Search the passages behind the current segment first, then all the documents. Include the last two minutes of transcript so “what does that mean?” resolves correctly.
 4. **Decide.** Classify the question as answerable, partly covered, covered later, or not in the documents.
 5. **Answer.** Write 40 to 90 words with citations. The question has just been said aloud, so the answer does not repeat it.

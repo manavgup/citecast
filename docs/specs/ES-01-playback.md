@@ -149,7 +149,7 @@ stateDiagram-v2
 10. Confirming appears only when recognition is unsure. ES-10 sets the threshold. The question is not sent until the listener accepts the text.
 11. "Edit question" cancels the pending question and puts its text back in the box. Sending it again uses a new request ID.
 12. The listener's question is shown exactly as they typed it, or as it was recognised. A host also says it aloud before the answer (PLY-022), so the answer does not repeat it. The listener's own recording is never played.
-13. The host's version is one sentence of at most 20 words, with the same meaning. It may correct typing, shorten a long question, leave out personal details such as names and account numbers, and replace offensive words. If that version cannot be made or spoken, play only the opening line. The question stays on screen.
+13. The host may paraphrase a long or rambling question, but keeps its meaning. There is no word limit. The host's version may correct typing, leave out personal details such as names and account numbers, and replace offensive words. If that version cannot be made or spoken, play only the opening line. The question stays on screen.
 
 ## 5. Voice changes
 

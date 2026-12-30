@@ -27,7 +27,7 @@ All approved by Manav Gupta on 2026-12-30.
 | D20 | Audio is made before script approval | The reviewer can listen, and an edit renders one line |
 | D1 | The proofs run on Claude's cloud machine for now: 2 cores of an Intel Xeon at 2.30 GHz, 7 GB memory, no graphics card | Available at once. Speech speed must be measured again on the machine that will be used for real |
 | D21 | `main` changes only through a pull request, with no exceptions for the owner | Every change leaves a record that can be reviewed |
-| D22 | A host says the listener's question aloud before answering it. This replaces the earlier rule that the question is only shown as text | A listener who is not looking at the screen knows what is being answered, live and on replay |
+| D22 | A host says the listener's question aloud before answering it. The host may paraphrase, with no word limit. This replaces the earlier rule that the question is only shown as text | A listener who is not looking at the screen knows what is being answered, live and on replay |
 | D23 | The proofs are accepted on 2026-12-30 with some checks not run. Audio is joined with one file for each chapter | Live insertion works, and speech is accurate. The checks not run move into the build, listed in `specs/TASKS.md` |
 
 ## Open
