@@ -57,7 +57,8 @@ create table branch (
                                   then jsonb_array_length(
                                          jsonb_path_query_array(voices, '$.keyvalue()')
                                        ) between 1 and 4
-                                  else false end)
+                                  else false end),
+  unique (id, episode_version_id)
 );
 create unique index one_master on branch (episode_version_id) where listener_id is null;
 create unique index one_per_listener on branch (episode_version_id, listener_id)
@@ -87,7 +88,8 @@ create index question_parent on question (parent_question_id);
 
 create table playlist_item (
   id                  uuid primary key,
-  branch_id           uuid not null references branch(id),
+  branch_id           uuid not null,
+  episode_version_id  uuid not null,
   order_key           text not null collate "C" check (order_key <> ''),
   chapter             int  not null check (chapter > 0),
   segment_version_id  uuid not null references segment_version(id),
@@ -95,7 +97,10 @@ create table playlist_item (
   end_sentence        int  not null,
   question_id         uuid,
   check (first_sentence < end_sentence),
-  unique (branch_id, order_key),
+  -- Checked at the end of each statement, so one update can rewrite all the keys of a branch.
+  unique (branch_id, order_key) deferrable initially immediate,
+  foreign key (branch_id, episode_version_id) references branch (id, episode_version_id),
+  foreign key (episode_version_id, chapter) references chapter (episode_version_id, number),
   foreign key (question_id, branch_id) references question (id, branch_id)
 );
 create index playlist_item_question on playlist_item (question_id);
@@ -109,7 +114,10 @@ create table branch_event (
   primary key (branch_id, branch_version)
 );
 
-create function check_playlist_item() returns trigger language plpgsql as $$
+-- Every function fixes its search path. Without that, a temporary table with the same name as a
+-- real one would be read instead.
+create function check_playlist_item() returns trigger language plpgsql
+set search_path = public, pg_temp as $$
 declare
   sentence_count int;
 begin
@@ -119,18 +127,24 @@ begin
     raise exception 'end_sentence % is past the last sentence (%)', new.end_sentence, sentence_count
       using errcode = 'check_violation';
   end if;
-  if not exists (
-    select 1 from branch b
-    join chapter c on c.episode_version_id = b.episode_version_id
-    where b.id = new.branch_id and c.number = new.chapter
-  ) then
-    raise exception 'chapter % is not in this episode version', new.chapter
-      using errcode = 'foreign_key_violation';
-  end if;
   return new;
 end $$;
 create trigger check_playlist_item before insert or update on playlist_item
   for each row execute function check_playlist_item();
+
+create function check_has_listener() returns trigger language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  if exists (select 1 from branch where id = new.branch_id and listener_id is null) then
+    raise exception 'A master has no listener, so it has no questions, events or progress'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger check_has_listener before insert or update on question
+  for each row execute function check_has_listener();
+create trigger check_has_listener before insert or update on branch_event
+  for each row execute function check_has_listener();
 """)
 
 
@@ -138,3 +152,4 @@ def downgrade() -> None:
     for table in TABLES:
         op.execute(f"drop table {table}")
     op.execute("drop function check_playlist_item()")
+    op.execute("drop function check_has_listener()")

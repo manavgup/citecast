@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.4, 2026-12-30. Stores the episode title and chapters, which section 8 returns but section 4 had left out |
+| Version | 0.4, 2026-12-30. Stores the episode title and chapters and returns them with the playlist. Section 8 gave each item a chapter that nothing stored |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -38,7 +38,7 @@ Phase 1 uses hand-written segments and canned answers. ES-10 adds real answers l
 
 | ID | Requirement |
 | --- | --- |
-| BRN-001 | A published episode version, its segment versions and its master playlist cannot be changed or deleted by the application. Promoting an answer creates a new episode version. |
+| BRN-001 | A published episode version, its chapters, segment versions and its master playlist cannot be changed or deleted by the application. Promoting an answer creates a new episode version. |
 | BRN-002 | A position is a segment version, sentence ID and word index. It resolves to the same word after any insert, removal or voice change, as long as that sentence is still in the branch. |
 | BRN-003 | An insert commits completely or not at all. No committed item lacks finished audio. |
 | BRN-004 | Sending the same request ID again returns the first result. It never creates a second question or answer. |
@@ -92,7 +92,8 @@ create table branch (
   episode_version_id  uuid not null references episode_version(id),
   listener_id         uuid,               -- null = master
   version             int  not null default 1,
-  voices              jsonb not null      -- {"host_a": "warm", "host_b": "bright"}
+  voices              jsonb not null,      -- {"host_a": "warm", "host_b": "bright"}
+  unique (id, episode_version_id)
 );
 create unique index one_master      on branch (episode_version_id) where listener_id is null;
 create unique index one_per_listener on branch (episode_version_id, listener_id) where listener_id is not null;
@@ -117,7 +118,8 @@ create table question (
 
 create table playlist_item (
   id                  uuid primary key,
-  branch_id           uuid not null references branch(id),
+  branch_id           uuid not null,
+  episode_version_id  uuid not null,
   order_key           text not null collate "C",
   chapter             int  not null,      -- inserted items take the chapter they land in
   segment_version_id  uuid not null references segment_version(id),
@@ -125,7 +127,9 @@ create table playlist_item (
   end_sentence        int  not null,      -- not included
   question_id         uuid,               -- on the same branch
   check (first_sentence < end_sentence),
-  unique (branch_id, order_key),
+  unique (branch_id, order_key) deferrable initially immediate,  -- so one update can rewrite keys
+  foreign key (branch_id, episode_version_id) references branch (id, episode_version_id),
+  foreign key (episode_version_id, chapter) references chapter (episode_version_id, number),
   foreign key (question_id, branch_id) references question (id, branch_id)
 );
 
@@ -139,9 +143,15 @@ create table branch_event (
 );
 ```
 
-The database also refuses a sentence range that goes past the end of its segment, a chapter that the episode version does not have, and a branch without one to four speakers.
+The database also refuses:
 
-A database trigger rejects updates and deletes on `segment_version`, on a published `episode_version` and its chapters, and on the items and row of its master branch. Nothing can be added to a published master either. The application connects with a role that does not own the tables, so it cannot switch the triggers off. This enforces BRN-001 even if application code is wrong. Permanent deletion for legal or retention reasons uses a separate administrative path, defined in ES-08.
+- a sentence range that goes past the end of its segment
+- a chapter that the episode version does not have, or removing one that items use
+- a branch without one to four speakers
+- questions, events or listening progress on a master, which has no listener
+- publishing an episode version whose master has no items, because it could never be repaired
+
+A database trigger rejects updates and deletes on `segment_version`, on a published `episode_version` and its chapters, and on the items and row of its master branch. No item or chapter can be added to a published version either. The application connects with a role that does not own the tables, so it cannot switch the triggers off. This enforces BRN-001 even if application code is wrong. Permanent deletion for legal or retention reasons uses a separate administrative path, defined in ES-08.
 
 ### 4.1 Sentences
 
@@ -308,6 +318,8 @@ Returns `202` with `{ "question_id": "...", "state": "captured" }`.
   "branch_id": "...",
   "version": 7,
   "episode_version_id": "...",
+  "title": "Your first change, from spec to pull request",
+  "chapters": [{ "number": 1, "title": "Write the spec" }],
   "voices": { "host_a": "warm", "host_b": "bright" },
   "items": [
     {

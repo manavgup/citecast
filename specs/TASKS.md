@@ -83,7 +83,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
 - [ ] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
 - [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
-- [ ] **M3.12** Save and return listening progress. *Check:* two devices; the latest save wins.
+- [ ] **M3.12** Save and return listening progress. *Check:* two devices each keep their place; a third starts at the latest save.
 - [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
 - [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
 

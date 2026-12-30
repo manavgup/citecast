@@ -20,7 +20,12 @@ union all select 'constraint', conrelid::regclass::text || '.' || conname,
   where connamespace = 'public'::regnamespace and conrelid::regclass::text <> 'alembic_version'
 union all select 'index', indexname, indexdef from pg_indexes
   where schemaname = 'public' and tablename <> 'alembic_version'
-union all select 'trigger', tgname, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
+union all select 'right', table_name || '.' || privilege_type, grantee
+  from information_schema.role_table_grants
+  where table_schema = 'public' and grantee = 'citecast_app'
+union all select 'trigger', tgrelid::regclass || '.' || tgname,
+    pg_get_triggerdef(oid)
+  from pg_trigger where not tgisinternal
 union all select 'function', p.oid::regprocedure::text, p.prosrc from pg_proc p
   where p.pronamespace = 'public'::regnamespace
   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')

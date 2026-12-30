@@ -40,6 +40,8 @@ create table listening_progress (
   saved_at            timestamptz not null default now(),
   primary key (branch_id, device_id)
 );
+create trigger check_has_listener before insert or update on listening_progress
+  for each row execute function check_has_listener();
 """)
 
 
