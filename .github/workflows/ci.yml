@@ -109,6 +109,36 @@ jobs:
       - name: Licences
         run: uv run python -m tools.check_licences
 
+  start:
+    name: Starts with one command
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make start
+      - name: The web app, API and both workers respond
+        run: |
+          curl -fsS http://localhost:3000 | grep -q Citecast
+          curl -fsS http://localhost:8000/ready
+          docker compose logs worker-live | grep "live worker is ready"
+          docker compose logs worker-background | grep "background worker is ready"
+      - name: The API does not own the tables
+        run: |
+          docker compose exec -T api python -c "
+          from sqlalchemy import text
+          from api.database import engine
+          with engine().connect() as c:
+              user = c.execute(text('select current_user')).scalar()
+              owned = c.execute(text('select count(*) from pg_tables where tableowner = current_user')).scalar()
+          print(user, 'owns', owned, 'tables')
+          assert user == 'citecast_api' and owned == 0"
+      - name: Stops and starts again
+        run: make stop && make start
+      - if: failure()
+        run: docker compose ps -a && docker compose logs
+
   security:
     name: Security
     uses: ./.github/workflows/security.yml
@@ -120,7 +150,7 @@ jobs:
     name: All checks
     # The only check that the rule on main needs to require.
     if: always()
-    needs: [python, web, specs, packages, security]
+    needs: [python, web, specs, packages, start, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
