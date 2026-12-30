@@ -35,6 +35,20 @@ Read ES-02 first. The other two use its terms.
 3. Run proof A (local speech) and proof B (live insertion) with throwaway code.
 4. Start phase 1 when the proof results and the specs are accepted.
 
+## Run the checks
+
+You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.
+
+```bash
+docker compose up -d --wait
+make setup
+DATABASE_URL=postgresql+psycopg://citecast:citecast@localhost:5432/citecast make check
+```
+
+The database test empties the local database. Without `DATABASE_URL` it is skipped.
+
+Every pull request runs the same checks, plus a security scan and a check of new packages and their licences. "All checks" passes only when each of them does.
+
 ## Working rules
 
 - Every requirement has an ID and a test. IDs are never reused.

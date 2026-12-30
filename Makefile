@@ -1,0 +1,17 @@
+.PHONY: setup check
+setup:
+	uv sync
+	npm --prefix web ci
+
+# The same checks that run on a pull request, apart from the security scan.
+check:
+	uv run ruff format --check .
+	uv run ruff check .
+	uv run pyright
+	uv run pytest
+	python3 -m tools.check_specs
+	npm --prefix web run format
+	npm --prefix web run lint
+	npm --prefix web run types
+	npm --prefix web test
+	npm --prefix web run build

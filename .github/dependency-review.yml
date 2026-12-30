@@ -1,0 +1,14 @@
+# Blocks a pull request that adds a package with a known weakness, or a licence that could
+# require us to publish our own code. A person must approve any exception here.
+fail-on-severity: moderate
+deny-licenses:
+  - AGPL-1.0-only
+  - AGPL-1.0-or-later
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - GPL-2.0-only
+  - GPL-2.0-or-later
+  - GPL-3.0-only
+  - GPL-3.0-or-later
+  - SSPL-1.0
+  - BUSL-1.1
