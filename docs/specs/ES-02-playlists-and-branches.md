@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Draft for approval |
-| Version | 0.2, 2026-12-30 |
+| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is approved when pull request 2 is merged |
+| Version | 0.3, 2026-12-30. The acknowledgement includes the question, said by a host (D22) |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -197,7 +197,7 @@ The player keeps the question text until the server confirms it. After `stale_br
 
 ### 7.3 Insert
 
-The server runs this when an answer is ready. It takes the question and an ordered list of new segment versions: acknowledgement, answer, bridge. The listener's own question is stored as text on the question record and has no audio. A follow-up has no bridge of its own.
+The server runs this when an answer is ready. It takes the question and an ordered list of new segment versions: acknowledgement, answer, bridge. The acknowledgement is two segment versions: a ready-made opening line, such as "We have a question", and the question as a host says it. If the second could not be made, the acknowledgement is the opening line alone. The listener's original words are stored as text on the question record and have no audio. A follow-up has no bridge of its own.
 
 **Before the transaction**
 

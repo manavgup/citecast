@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Draft for approval |
-| Version | 0.2, 2026-12-30 |
+| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is approved when pull request 2 is merged |
+| Version | 0.3, 2026-12-30. Corrects the pronunciation examples after proof A; opening lines are ready-made, questions are spoken live (D22) |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -35,7 +35,7 @@ Turn a checked line into audio with a time for every word. The product must do t
 | SPK-009 | Finished audio is never changed. The same inputs return the stored file. |
 | SPK-010 | Live lines never wait behind bulk rendering. |
 | SPK-011 | If a provider fails during a chapter, all speakers in the unfinished part move to the fallback together. |
-| SPK-012 | Acknowledgement and bridge lines are ready in every offered voice before that voice can be chosen. |
+| SPK-012 | Opening and bridge lines are ready in every offered voice before that voice can be chosen. |
 | SPK-013 | Only listed, licensed stock voices can be used. Speakers in one episode have different voices. |
 | SPK-014 | Every file meets the audio format in section 6. |
 | SPK-015 | A line whose audio drops or changes words is caught by a sampled check and reported. |
@@ -133,13 +133,13 @@ Kokoro-FastAPI also changes text before speaking it. Turn its own normalization 
 ```yaml
 version: 3
 entries:
-  - { word: "AIDLC", say: "A I D L C" }
+  - { word: "AIDLC", say: "AI-DLC" }
   - { word: "CI/CD", say: "C I C D" }
   - { word: "YAML",  say: "yammel" }
   - { word: "OIDC",  say: "O I D C" }
 ```
 
-Match whole words, longest entry first. Entries use plain respelling so they work with any provider. An adapter may accept phonetic spelling as an extra, but nothing depends on it.
+Match whole words, longest entry first. Entries use plain respelling so they work with any provider. Do not write a separate capital A: Kokoro reads it as "uh". An adapter may accept phonetic spelling as an extra, but nothing depends on it.
 
 ### Timings file
 
@@ -279,6 +279,6 @@ Kokoro's licence and features here come from its published pages and have not be
 
 | Point | Default until decided |
 | --- | --- |
-| Hardware for the proofs (decision D1) | None; blocks proof A |
+| Hardware for production speech | The cloud machine used for the proofs (decision D1) is slightly too slow |
 | Word aligner, if needed | Chosen in proof A |
 | How long to keep audio nobody plays | Keep; review in ES-08 |

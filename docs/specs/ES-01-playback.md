@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Draft for approval |
-| Version | 0.2, 2026-12-30 |
+| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is approved when pull request 2 is merged |
+| Version | 0.3, 2026-12-30. A host says the question aloud (D22); one file for each chapter (D23) |
 | Requirement prefix | PLY |
 | Phase | 1 |
 | Depends on | ES-02 Playlists and branches; the timings contract in ES-03 |
@@ -49,6 +49,7 @@ Build from the "Phase 1 build set" page of the wireframes. The "Version 2" page 
 | PLY-019 | Selecting a citation shows the source passage without stopping the audio. |
 | PLY-020 | The player, episode list and first spoken line say that the episode is AI-generated. |
 | PLY-021 | When a newer version is published, the listener keeps their copy and is offered the new one. The offer says that questions do not move across. |
+| PLY-022 | A host says the listener's question aloud before the answer, live and on replay. |
 
 ## 3. How audio plays
 
@@ -66,7 +67,7 @@ The timeline and session are plain functions with no browser calls, so most rule
 
 ### 3.2 Joining segments
 
-Proof B chooses between three methods. The scheduler hides the choice, so nothing else depends on it.
+The first proof run chose method A with one audio file for each chapter (decision D23). The scheduler hides the choice, so nothing else depends on it.
 
 | Method | For | Against |
 | --- | --- | --- |
@@ -74,9 +75,11 @@ Proof B chooses between three methods. The scheduler hides the choice, so nothin
 | B. Web Audio clock | Exact joins and stops | Changing speed changes pitch unless extra processing is added; phone lock behaviour must be tested |
 | C. One stream built by the server | Exact joins; works well in the background | An insert must rebuild the stream ahead of the listener |
 
-**The risk to test first is the split segment.** After a question, playback must stop partway through an audio file. If method A overshoots in a background tab, store one file per sentence, so that every stop is the natural end of a file. ES-02 needs no change for that, because splits fall between sentences.
+**One file for each chapter.** Each chapter's script is one file in the chosen voices. The player leaves it only to play an answer, then returns to the same place. Playlist items still point to segments, and each segment has a start time inside the chapter file. ES-02 needs no change. Until a chapter file is ready, for example after a voice change, the player uses segment files. It moves to the chapter file at the next segment.
 
-Start with method A. Move to C before B if A fails, because C also helps on locked phones.
+**Why not one file for each sentence.** On an iPhone that added about half a second at every join, compared with about 10 ms in Chromium on a computer.
+
+**Still a risk.** This method passed in Chromium, but no iPhone result has been recorded for it. Test it on a locked iPhone first (M5.5). If it fails, move to method C before B, because C also helps on locked phones.
 
 ### 3.3 Loading
 
@@ -128,7 +131,7 @@ stateDiagram-v2
 | Capturing | Stopped | Recording time, stop and cancel |
 | Finishing | Current sentence | The question, "after this sentence" |
 | Confirming (phase 3) | Stopped | "Is this what you asked?", with editable text |
-| Asking | Acknowledgement line, then silence | The question, progress, cancel |
+| Asking | A host says there is a question and reads it out, then silence | The question, progress, cancel |
 | Ended | None | Replay, ask, questions asked |
 | Error | None | Plain reason and "Try again" |
 
@@ -145,7 +148,8 @@ stateDiagram-v2
 9. A spoken question appears as text only after the listener stops talking. Nothing is shown word by word (decision D16).
 10. Confirming appears only when recognition is unsure. ES-10 sets the threshold. The question is not sent until the listener accepts the text.
 11. "Edit question" cancels the pending question and puts its text back in the box. Sending it again uses a new request ID.
-12. The listener's question is shown as text and never spoken. The host restates it in the answer.
+12. The listener's question is shown exactly as they typed it, or as it was recognised. A host also says it aloud before the answer (PLY-022), so the answer does not repeat it. The listener's own recording is never played.
+13. The host may paraphrase a long or rambling question, but keeps its meaning. There is no word limit. The host's version may correct typing, leave out personal details such as names and account numbers, and replace offensive words. If that version cannot be made or spoken, play only the opening line. The question stays on screen.
 
 ## 5. Voice changes
 
@@ -227,13 +231,14 @@ Target: WCAG 2.2 level AA. This is a goal until tested.
 | T-PLY-16 | 019 | Open a citation while playing; audio continues |
 | T-PLY-18 | 020 | Check the label on the list, the player and in the first line of audio |
 | T-PLY-19 | 021 | Publish version 2 while a listener has a copy with two questions; the copy is unchanged and the offer appears once |
+| T-PLY-20 | 022 | Ask a short, a long and a misspelled question, and one with a name in it; a host says each aloud once, before the answer and again on replay, and the screen shows the original text |
 | T-PLY-17 | Gate | Five developers ask a question and return to the episode without help |
 
 ## 11. Open points
 
 | Point | Default until decided |
 | --- | --- |
-| Joining method | A, decided by proof B |
+| Joining method | A, with one file for each chapter (D23). Confirm on a locked iPhone in M5.5 |
 | Speeds offered | 0.75x, 1x, 1.25x, 1.5x, 2x |
 | Oldest browsers supported | Current and previous major version |
 | Whether 8 seconds is the right wait | Keep 8; review after the phase 3 load test |

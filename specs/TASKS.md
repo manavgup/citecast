@@ -20,31 +20,39 @@ Order matters: finish a milestone's check before starting the next, unless it sa
 
 ## M0. Settle the specs and screens
 
-- [ ] **M0.1** Decide where the proofs run (D1). *Done when:* the machine, memory and processor are in the decision log.
+- [x] **M0.1** Decide where the proofs run (D1). *Done when:* the machine, memory and processor are in the decision log.
 - [x] **M0.2** Answer the five **Decide** items: A2, A3, C3, D-2, D-3. *Done when:* each has a log entry.
 - [x] **M0.3** Confirm decisions D13 to D15.
 - [x] **M0.4** Correct the specs for A4, A12, C2, C4, D-1, D-4 and E1 to E4. *Done when:* each of these is marked closed in DISCREPANCIES.md. C1 moved to ES-10, before phase 3.
 - [x] **M0.5** Correct the wireframes for A1 and A5 to A8, and keep pilot features off the phase 1 screens (A9, A10). The preview banner (A11) moved to phase 2.
 - [x] **M0.6** Draw the phase 1 screens that are missing: B5 to B9, B12 (sign-in), B16, B17, and a simple B4. They are on the "Phase 1 build set" page.
-- [ ] **M0.7** Approve ES-01, ES-02 and ES-03. *Done when:* each says "Approved" with a date.
+- [x] **M0.7** Approve ES-01, ES-02 and ES-03. *Done when:* each says "Approved" with a date.
 
 ## M1. Two proofs (throwaway code)
 
 Can start once M0.1 is decided. Findings go in `docs/proofs/`; the code is not kept.
 
-First reading, 2026-12-30: Claude's cloud machine (2 processor cores, no graphics card) rendered 45 seconds of two-host speech in 30 seconds, about 1.5 times faster than playback. A six-second line took 3.8 seconds. Both miss the targets in M1.2 and M1.3, so speed needs a stronger machine. This was one short run, using a community ONNX copy of Kokoro.
+First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md). Manav accepted the findings on 2026-12-30 without the remaining checks (D23). An unticked task was not completed; it moves as follows.
+
+| Not completed | Where it goes |
+| --- | --- |
+| M1.1 45-minute script, M1.7 ten listeners | Before the phase 1 gate |
+| M1.2 speed, M1.3 first audio | M4.4 and M4.9, on the machine used for real |
+| M1.4 word times inside a phrase | M4.5 |
+| M1.9 locked iPhone, Android, Safari, Edge and Firefox | M5.5, before any player screen |
+| M1.10 NotebookLM comparison | Before phase 2 |
 
 - [ ] **M1.1** Write a 45-minute, two-host script from public AIDLC material, with 50 listed acronyms.
 - [ ] **M1.2** Render it offline and record speed. *Pass:* at least 3 times faster than playback.
 - [ ] **M1.3** Time a one-sentence answer on a warm model. *Pass:* audio within 1 second.
 - [ ] **M1.4** Measure word times against the audio. *Pass:* within 150 ms for 95% of samples. Decide whether an aligner is needed.
-- [ ] **M1.5** Transcribe 100 sentences back and compare. *Pass:* no fact lost or changed.
-- [ ] **M1.6** Check the 50 acronyms. *Pass:* 48 correct with a pronunciation list.
+- [x] **M1.5** Transcribe 100 sentences back and compare. *Pass:* no fact lost or changed.
+- [x] **M1.6** Check the 50 acronyms. *Pass:* 48 correct with a pronunciation list.
 - [ ] **M1.7** Ten people listen, and compare blind with one commercial voice. *Pass:* 7 would finish the episode.
-- [ ] **M1.8** Build a bare page that plays five minutes of segments and inserts a canned answer at 0:30. *Pass:* the script resumes at the right sentence.
+- [x] **M1.8** Build a bare page that plays five minutes of segments and inserts a canned answer at 0:30. *Pass:* the script resumes at the right sentence.
 - [ ] **M1.9** Try the split segment in a background tab, on a locked phone, and at four speeds in four browsers. *Done when:* the joining method and audio format are chosen (ES-01 3.2, ES-03 section 6).
 - [ ] **M1.10** Try the same documents and questions in NotebookLM. *Done when:* a one-page comparison says whether to continue.
-- [ ] **M1.11** Gate: Manav accepts the findings, or a fallback.
+- [x] **M1.11** Gate: Manav accepts the findings, or a fallback.
 
 ## M2. Project and data layer
 
@@ -77,7 +85,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
 - [ ] **M3.12** Save and return listening progress. *Check:* two devices; the latest save wins.
 - [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
-- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed.
+- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
 
 ## M4. Speech service
 
@@ -88,7 +96,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [ ] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [ ] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
-- [ ] **M4.8** Voice catalogue with previews, and ready-made acknowledgement lines. *Check:* T-SPK-10.
+- [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
 - [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
@@ -101,7 +109,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
 - [ ] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing.
 - [ ] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
-- [ ] **M5.5** Scheduler using the method chosen in M1.9. *Check:* T-PLY-07.
+- [ ] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
 - [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
 - [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.
 
@@ -116,7 +124,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
 - [ ] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.
 - [ ] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
-- [ ] **M6.8** Checking, cancelled and answered. *Check:* T-PLY-14.
+- [ ] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.
 - [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [ ] **M6.10** My questions tab, remove, and the follow-up warning.
 - [ ] **M6.11** Chapters tab.
