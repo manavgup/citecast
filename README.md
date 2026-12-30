@@ -47,7 +47,7 @@ DATABASE_URL=postgresql+psycopg://citecast:citecast@localhost:5432/citecast make
 
 The database test empties the local database. Without `DATABASE_URL` it is skipped.
 
-Every pull request runs the same checks, plus a security scan and a check of new packages and their licences. "All checks" passes only when each of them does.
+Every pull request runs the same checks, plus a security scan. "All checks" passes only when each of them does.
 
 ## Working rules
 

@@ -6,7 +6,13 @@ requires-python = ">=3.13,<3.14"
 dependencies = ["alembic", "fastapi", "psycopg[binary]", "sqlalchemy"]
 
 [dependency-groups]
-dev = ["httpx2", "pyright", "pytest", "ruff"]
+dev = [
+    "httpx2",
+    "pip-audit>=2.10.1",
+    "pyright",
+    "pytest",
+    "ruff",
+]
 
 [tool.uv]
 package = false

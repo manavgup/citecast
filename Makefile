@@ -10,6 +10,9 @@ check:
 	uv run pyright
 	uv run pytest
 	python3 -m tools.check_specs
+	uv run pip-audit
+	npm --prefix web audit --audit-level=moderate
+	uv run python -m tools.check_licences
 	npm --prefix web run format
 	npm --prefix web run lint
 	npm --prefix web run types
