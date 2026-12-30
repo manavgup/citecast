@@ -1,0 +1,282 @@
+# ES-03: Speech providers
+
+| | |
+| --- | --- |
+| Status | Draft for approval |
+| Version | 0.1, 2026-12-30 |
+| Requirement prefix | SPK |
+| Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
+| Depends on | Nothing |
+| Used by | ES-01 Playback, ES-02 Playlists, ES-06 Episodes, ES-10 Live questions |
+
+## 1. Purpose
+
+Turn an approved line into audio with a time for every word. The product must do this on its own servers, and changing the speech engine must be a configuration change.
+
+### Not covered
+
+- Writing or checking scripts
+- Cloning real voices, which the product forbids
+- Languages other than English
+- Emotion tags or any feature only one provider has
+
+## 2. Requirements
+
+| ID | Requirement |
+| --- | --- |
+| SPK-001 | Rendering works with no commercial speech key and no outside network. |
+| SPK-002 | Every provider returns audio, a time for each word, the text it spoke, its model version and a checksum. |
+| SPK-003 | Changing one speaker's voice renders only that speaker's lines. |
+| SPK-004 | The system never switches to a commercial provider by itself. |
+| SPK-005 | Changing provider needs configuration only. No code outside the adapter names a provider. |
+| SPK-006 | Every word in the script has a start and end time. Times never go backwards. |
+| SPK-007 | The displayed transcript is the approved script. The text sent to the engine is stored beside it. |
+| SPK-008 | A pronunciation list applies to every voice and provider. Changing an entry re-renders only the lines that contain it. |
+| SPK-009 | Finished audio is never changed. The same inputs return the stored file. |
+| SPK-010 | Live lines never wait behind bulk rendering. |
+| SPK-011 | If a provider fails during a chapter, all speakers in the unfinished part move to the fallback together. |
+| SPK-012 | Acknowledgement and bridge lines are ready in every offered voice before that voice can be chosen. |
+| SPK-013 | Only listed, licensed stock voices can be used. Speakers in one episode have different voices. |
+| SPK-014 | Every file meets the audio format in section 6. |
+| SPK-015 | A line whose audio drops or changes words is caught by a sampled check and reported. |
+
+## 3. Provider contract
+
+```python
+class SpeechProvider(Protocol):
+    def capabilities(self) -> Capabilities: ...
+    def synthesize(self, request: SpeechRequest) -> SpeechResult: ...
+
+@dataclass(frozen=True)
+class Capabilities:
+    provider: str                 # "kokoro"
+    model_version: str            # exact pinned version
+    commercial: bool              # true if text leaves our servers to a paid service
+    max_characters: int
+    word_timings: bool
+    voices: tuple[str, ...]       # the provider's own voice names
+
+@dataclass(frozen=True)
+class SpeechRequest:
+    spoken_text: str              # after normalization
+    voice: str                    # the provider's own voice name
+    deadline_ms: int
+
+@dataclass(frozen=True)
+class SpeechResult:
+    audio: bytes                  # WAV
+    sample_rate_hz: int
+    duration_ms: int
+    tokens: tuple[Token, ...] | None   # spoken token, start_ms, end_ms
+    provider: str
+    model_version: str
+```
+
+- One request holds one speaker's text. No adapter receives a whole dialogue.
+- Speed is always normal. The player changes speed.
+- An adapter does not retry, cache or choose a fallback. The render service does.
+
+### Errors
+
+| Error | Retry | Example |
+| --- | --- | --- |
+| `Unavailable` | Yes | Service down or timed out |
+| `Rejected` | No | Unknown voice, text too long |
+| `BadOutput` | Once | Empty audio, times that go backwards |
+
+### Adapters in phase 1
+
+| Adapter | Use |
+| --- | --- |
+| `kokoro` | Default, through a self-hosted Kokoro-FastAPI service |
+| `openai_compatible` | Any other server with the same style of endpoint; proves the contract |
+| `fake` | Tests: predictable tones and exact timings |
+
+ElevenLabs or a cloud provider can be added later as adapters. None is needed for any gate.
+
+## 4. Rendering a segment
+
+```mermaid
+flowchart TD
+  A[Approved segment version] --> B[Normalize and apply pronunciations]
+  B --> C{Stored already?}
+  C -- Yes --> H[Return stored render]
+  C -- No --> D[Provider adapter]
+  D --> E[Word times: from provider or aligner]
+  E --> F[Set loudness, silence and format]
+  F --> G[Check, store, mark finished]
+  G --> H
+```
+
+1. Split text longer than `max_characters` between sentences, and join the audio before step E.
+2. If the provider gives no word times, run a local aligner on the audio and spoken text.
+3. Mark a render finished only after its file is stored and its checksum is read back. ES-02 depends on this.
+
+## 5. Text, words and times
+
+One script word can become several spoken ones.
+
+| Script word | Sent to the engine | Time for the script word |
+| --- | --- | --- |
+| `CI/CD` | "C I C D" | Start of "C" to end of the last "D" |
+| `$1.2M` | "one point two million dollars" | The whole phrase |
+| `don't` | "don't" | Itself |
+
+Normalization returns the spoken text and a map from each script word to its spoken tokens. If a token cannot be matched, share the time between its neighbours and record a warning. More than 2% of unmatched words in a segment is `BadOutput`.
+
+Kokoro-FastAPI also changes text before speaking it. Turn its own normalization off if it allows that. Otherwise, compare the text it reports with the text we sent. Proof A must settle which.
+
+### Pronunciation list
+
+```yaml
+version: 3
+entries:
+  - { word: "AIDLC", say: "A I D L C" }
+  - { word: "CI/CD", say: "C I C D" }
+  - { word: "YAML",  say: "yammel" }
+  - { word: "OIDC",  say: "O I D C" }
+```
+
+Match whole words, longest entry first. Entries use plain respelling so they work with any provider. An adapter may accept phonetic spelling as an extra, but nothing depends on it.
+
+### Timings file
+
+```json
+{
+  "render_id": "...",
+  "duration_ms": 18400,
+  "sentences": [
+    { "id": "s1", "start_ms": 40, "words": [[40, 180], [180, 520], [520, 930]] }
+  ]
+}
+```
+
+Words appear in script order, so `words[3]` is word 3 of the position in ES-02.
+
+## 6. Audio format
+
+| Property | Value | Status |
+| --- | --- | --- |
+| Stored master | WAV, mono, 24 kHz, 16-bit | Fixed |
+| Sent to the player | One compressed format that all four browsers and both phones play | Proof B chooses |
+| Loudness | -16 LUFS, within 1 | Proposed |
+| Peak | No higher than -1 dBTP | Proposed |
+| Silence at the start | At most 50 ms | Proposed |
+| Silence at the end | 150 ms, longer after a chapter | Proposed |
+
+Compressed formats can add silence at each end of a file. Timings must refer to the file the player receives, not the master.
+
+## 7. Voices
+
+The app stores neutral names. Configuration maps each to a provider's voice.
+
+```yaml
+speech:
+  provider: kokoro
+  fallback: null            # no fallback unless an administrator sets one
+  allow_commercial: false
+  voices:
+    warm:   { label: "Warm, steady",    kokoro: "<voice id>" }
+    bright: { label: "Bright, curious", kokoro: "<voice id>" }
+```
+
+- Voice IDs are chosen by listening during proof A, then pinned.
+- Offer about six voices. A voice appears only if the active provider has a mapping and its fixed lines are ready (SPK-012).
+- The start-up check fails if two speakers in the default set share a voice, or a licence record is missing.
+
+### Allowing a commercial provider
+
+All three must be true: `allow_commercial` is on, the provider is named as `provider` or `fallback`, and its key is present. An administrator makes the change, and it is recorded. A key found in the environment does nothing by itself.
+
+## 8. Storing and reusing renders
+
+The key is a hash of: spoken text, provider, model version, provider voice, normalizer version and audio format version.
+
+```sql
+create table audio_render (
+  id                  uuid primary key,
+  segment_version_id  uuid not null,
+  voice               text not null,        -- neutral name
+  provider            text not null,
+  model_version       text not null,
+  cache_key           text not null,
+  script_text         text not null,
+  spoken_text         text not null,
+  file_ref            text,
+  timings_ref         text,
+  duration_ms         int,
+  checksum            text,
+  state               text not null check (state in ('queued','rendering','finished','failed')),
+  error               text,
+  created_at          timestamptz not null default now()
+);
+create unique index one_render on audio_render (segment_version_id, cache_key);
+```
+
+Two segments with the same key may share a file. Access is always checked against the segment, never the file or key, so sharing gives nobody extra access. The pronunciation list needs no place in the key, because it changes the spoken text.
+
+## 9. Queues and failure
+
+| | Live | Bulk |
+| --- | --- | --- |
+| Used for | Answers, and lines just ahead of the listener after a voice change | Episodes, the rest of a voice change |
+| Worker pool | Reserved | Separate |
+| Deadline for a line | 5 seconds | 60 seconds |
+| Tries | 2 | 3, with growing delays |
+| After the last try | Text only (ES-02) | Fallback if set, otherwise the chapter shows "Needs you" |
+
+Separate workers are not enough if both use one speech server. Run a second speech process for live lines, or cap bulk requests so that one slot is always free. Proof A measures which the hardware can support.
+
+**Fallback.** Keep finished chapters. Re-render the unfinished chapter from its start with the fallback, for every speaker. If no fallback is set, stop and say so.
+
+## 10. Checks
+
+| Check | When |
+| --- | --- |
+| Audio is not empty, silent or cut off; length is plausible for the word count | Every render |
+| Every script word has a time, in order | Every render |
+| Loudness, peak and silence are in range | Every render |
+| Transcribe and compare with the spoken text | Every live answer in phase 3 if time allows; 5% of bulk lines; every line with a number or a must-keep rule |
+
+A mismatch in a number, a name or a negative such as "not" or "unless" fails the line. Other small differences are only recorded, because the transcriber makes mistakes too.
+
+## 11. Speech-to-text (phase 3, placeholder)
+
+ES-03 will be extended before phase 3 with a second contract: audio clip in; text, confidence and language out; glossary hints accepted; clip deleted after use. Faster-Whisper is the first candidate. In phase 1 it is used only for the check in section 10.
+
+## 12. Tests
+
+| Test | Covers | Method |
+| --- | --- | --- |
+| T-SPK-01 | 001 | Start from stored model files with outside network blocked at the container level and no keys; render a full episode |
+| T-SPK-02 | 002, 006 | One shared contract suite run against every adapter, 200 lines including numbers, acronyms and quotes |
+| T-SPK-03 | 003, 009 | Render, change one voice; count provider calls and compare checksums of untouched files |
+| T-SPK-04 | 004 | Put a commercial key in the environment and stop the local service; no outside request is made |
+| T-SPK-05 | 005 | Switch between `kokoro` and `openai_compatible` by configuration; the suite passes. Search the code for provider names outside adapters |
+| T-SPK-06 | 007 | The transcript equals the script exactly for 200 lines |
+| T-SPK-07 | 008 | Change one entry; only lines with that word render again |
+| T-SPK-08 | 010 | Queue a 45-minute episode, then send 20 live lines; all meet the deadline |
+| T-SPK-09 | 011 | Stop the provider mid-chapter, with a fallback set and without |
+| T-SPK-10 | 012, 013 | Missing fixed lines, a missing licence or a shared voice each stop the voice being offered |
+| T-SPK-11 | 014 | Measure every file in a 45-minute episode |
+| T-SPK-12 | 015 | Plant 20 faulty renders with missing words, wrong numbers and a dropped "not"; all are caught when checked |
+
+## 13. What proof A must answer
+
+| Question | Affects |
+| --- | --- |
+| Does Kokoro render at least 3 times faster than playback on the chosen hardware? | Early playback, section 9 |
+| Are its word times within 150 ms, or is the aligner needed? | Section 4 |
+| Can its own normalization be turned off? | Section 5 |
+| Which voices stay pleasant for 45 minutes? | Section 7 |
+| Can one machine serve live and bulk rendering together? | Section 9 |
+
+Kokoro's licence and features here come from its published pages and have not been tested by us.
+
+## 14. Open points
+
+| Point | Default until decided |
+| --- | --- |
+| Hardware for the proofs (decision D1) | None; blocks proof A |
+| Word aligner, if needed | Chosen in proof A |
+| How long to keep audio nobody plays | Keep; review in ES-08 |

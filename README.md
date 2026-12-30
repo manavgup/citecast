@@ -1,0 +1,42 @@
+# Citecast
+
+An interactive document podcast that turns a set of documents into audio that says only what they support. Listeners can interrupt with a question, and the checked answer becomes part of their own copy.
+
+**Status:** specs only. There is no application code yet.
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| [docs/specs](docs/specs) | Engineering specs. This repository is their home |
+| [docs/decisions/log.md](docs/decisions/log.md) | Approved and open decisions |
+| [docs/product/product-spec.md](docs/product/product-spec.md) | Dated copy of the product spec |
+| [docs/product/implementation-plan.md](docs/product/implementation-plan.md) | Dated copy of the plan |
+
+The product spec and plan are edited in their own documents, not here. Refresh the copies when a phase starts. The wireframes are linked from the product spec; those links open only for people with access.
+
+## Engineering specs
+
+| ID | Spec | Status | Phase |
+| --- | --- | --- | --- |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Draft for approval | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Draft for approval | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Draft for approval | 1 |
+| ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
+
+Read ES-02 first. The other two use its terms.
+
+## What happens next
+
+1. Approve or correct the three specs.
+2. Settle decision D1: where the proofs run, and on what hardware.
+3. Run proof A (local speech) and proof B (live insertion) with throwaway code.
+4. Start phase 1 when the proof results and the specs are accepted.
+
+## Working rules
+
+- Every requirement has an ID and a test. IDs are never reused.
+- Pull requests name the requirement IDs they meet.
+- A person approves every merge. An agent may write code but may not approve it.
+- Use public documents only, until models and hosting are approved for internal ones.
+- Numbers for speed and quality are targets until a test in this repository measures them.
