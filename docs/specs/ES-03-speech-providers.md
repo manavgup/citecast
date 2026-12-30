@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft for approval |
-| Version | 0.1, 2026-12-30 |
+| Version | 0.2, 2026-12-30 |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -11,7 +11,7 @@
 
 ## 1. Purpose
 
-Turn an approved line into audio with a time for every word. The product must do this on its own servers, and changing the speech engine must be a configuration change.
+Turn a checked line into audio with a time for every word. The product must do this on its own servers, and changing the speech engine must be a configuration change.
 
 ### Not covered
 
@@ -30,7 +30,7 @@ Turn an approved line into audio with a time for every word. The product must do
 | SPK-004 | The system never switches to a commercial provider by itself. |
 | SPK-005 | Changing provider needs configuration only. No code outside the adapter names a provider. |
 | SPK-006 | Every word in the script has a start and end time. Times never go backwards. |
-| SPK-007 | The displayed transcript is the approved script. The text sent to the engine is stored beside it. |
+| SPK-007 | The displayed transcript is the segment's script, unchanged. The text sent to the engine is stored beside it. |
 | SPK-008 | A pronunciation list applies to every voice and provider. Changing an entry re-renders only the lines that contain it. |
 | SPK-009 | Finished audio is never changed. The same inputs return the stored file. |
 | SPK-010 | Live lines never wait behind bulk rendering. |
@@ -98,7 +98,7 @@ ElevenLabs or a cloud provider can be added later as adapters. None is needed fo
 
 ```mermaid
 flowchart TD
-  A[Approved segment version] --> B[Normalize and apply pronunciations]
+  A[Segment version that passed its checks] --> B[Normalize and apply pronunciations]
   B --> C{Stored already?}
   C -- Yes --> H[Return stored render]
   C -- No --> D[Provider adapter]
@@ -107,6 +107,8 @@ flowchart TD
   F --> G[Check, store, mark finished]
   G --> H
 ```
+
+Audio is made after a line passes the automatic checks and before a person approves the script, so the reviewer can listen (decision D20). Until publication, only the creator and reviewers can fetch it. Editing a line makes a new segment version and renders only that one.
 
 1. Split text longer than `max_characters` between sentences, and join the audio before step E.
 2. If the provider gives no word times, run a local aligner on the audio and spoken text.
