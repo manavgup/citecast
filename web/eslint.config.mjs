@@ -9,7 +9,10 @@ const config = [
     files: ["**/*.test.*"],
     rules: {
       // A test that is expected to fail is reported as a pass, so it would count as proof.
-      "no-restricted-properties": ["error", { property: "fails", message: "Fix or remove it." }],
+      "no-restricted-properties": [
+        "error",
+        { property: "fails", message: "Fix or remove it." },
+      ],
     },
   },
 ];
