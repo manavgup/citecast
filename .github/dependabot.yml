@@ -26,3 +26,8 @@ updates:
     directories: [/, /web]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    ignore:
+      # A person changes these, together with pyproject.toml, package.json and the workflows.
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

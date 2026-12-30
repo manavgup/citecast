@@ -1,15 +1,28 @@
-.PHONY: start stop setup check
+# Tests empty this database. It is separate from the one that `make start` uses.
+export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/citecast_test
+
+.PHONY: start stop verify-start setup check
 start:
 	docker compose up --build --wait
 
 stop:
 	docker compose down
 
+# Asks each running part to prove that it works.
+verify-start:
+	curl -fsS http://localhost:3000 | grep -q Citecast
+	curl -fsS http://localhost:8000/ready
+	docker compose exec -T api python -m api.check_role
+	docker compose logs worker-live | grep "live worker is ready"
+	docker compose logs worker-background | grep "background worker is ready"
+	test "$$(docker compose ps --status running --services | sort | tr '\n' ' ')" = "api db web worker-background worker-live "
+
 setup:
 	uv sync
 	npm --prefix web ci
+	docker compose run --rm roles
 
-# The same checks that run on a pull request, apart from the security scan.
+# The same checks that run on a pull request, apart from the security scan and the clean start.
 check:
 	uv run ruff format --check .
 	uv run ruff check .

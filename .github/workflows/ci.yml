@@ -118,24 +118,31 @@ jobs:
         with:
           persist-credentials: false
       - run: make start
-      - name: The web app, API and both workers respond
+      - run: make verify-start
+      - name: Stopping keeps the data
         run: |
-          curl -fsS http://localhost:3000 | grep -q Citecast
-          curl -fsS http://localhost:8000/ready
-          docker compose logs worker-live | grep "live worker is ready"
-          docker compose logs worker-background | grep "background worker is ready"
-      - name: The API does not own the tables
+          sql() { docker compose exec -T db psql -qtA -v ON_ERROR_STOP=1 -U citecast -c "$1"; }
+          sql "create table kept (word text); insert into kept values ('still here')"
+          make stop
+          make start
+          make verify-start
+          sql "select word from kept" | grep -x "still here"
+      - name: A database made before these roles existed still starts
         run: |
-          docker compose exec -T api python -c "
-          from sqlalchemy import text
-          from api.database import engine
-          with engine().connect() as c:
-              user = c.execute(text('select current_user')).scalar()
-              owned = c.execute(text('select count(*) from pg_tables where tableowner = current_user')).scalar()
-          print(user, 'owns', owned, 'tables')
-          assert user == 'citecast_api' and owned == 0"
-      - name: Stops and starts again
-        run: make stop && make start
+          docker compose down --volumes
+          cat > /tmp/old.yaml <<'OLD'
+          services:
+            db:
+              image: pgvector/pgvector:pg17
+              environment: { POSTGRES_USER: citecast, POSTGRES_PASSWORD: citecast, POSTGRES_DB: citecast }
+              volumes: ["db:/var/lib/postgresql/data"]
+              healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1"], interval: 2s, retries: 30 }
+          volumes: { db: }
+          OLD
+          docker compose -p citecast -f /tmp/old.yaml up -d --wait
+          docker compose -p citecast -f /tmp/old.yaml down
+          make start
+          make verify-start
       - if: failure()
         run: docker compose ps -a && docker compose logs
 
