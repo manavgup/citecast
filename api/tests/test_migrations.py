@@ -1,15 +1,9 @@
 """Every database change must run forwards, back, and forwards again."""
 
-import os
-
-import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
-
-URL = os.environ.get("DATABASE_URL")
-CI = os.environ.get("CI") == "true"
 
 # Tables, columns, constraints, indexes, triggers, functions and types that the project owns.
 SCHEMA = """
@@ -44,23 +38,17 @@ def snapshot(url: str) -> list[tuple[str, ...]]:
         engine.dispose()
 
 
-def test_each_migration_runs_forwards_and_back() -> None:
-    if not URL:
-        if CI:
-            pytest.fail("DATABASE_URL is missing, so migrations were not tested.")
-        pytest.skip("Set DATABASE_URL to test migrations.")
-    assert "localhost" in URL or "127.0.0.1" in URL, "This test empties the database."
-
+def test_each_migration_runs_forwards_and_back(database_url: str) -> None:
     config = Config("alembic.ini")
     scripts = ScriptDirectory.from_config(config)
     assert len(scripts.get_heads()) == 1, "Two migrations share a parent. Join them."
 
     command.downgrade(config, "base")
     for script in reversed(list(scripts.walk_revisions())):
-        before = snapshot(URL)
+        before = snapshot(database_url)
         command.upgrade(config, script.revision)
-        after = snapshot(URL)
+        after = snapshot(database_url)
         command.downgrade(config, "-1")
-        assert snapshot(URL) == before, f"{script.revision} does not undo itself."
+        assert snapshot(database_url) == before, f"{script.revision} does not undo itself."
         command.upgrade(config, script.revision)
-        assert snapshot(URL) == after, f"{script.revision} differs the second time."
+        assert snapshot(database_url) == after, f"{script.revision} differs the second time."

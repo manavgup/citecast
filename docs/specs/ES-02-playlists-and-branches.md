@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is approved when pull request 2 is merged |
-| Version | 0.3, 2026-12-30. The acknowledgement includes the question, said by a host (D22) |
+| Status | Approved by Manav Gupta. The version on `main` is the approved one |
+| Version | 0.4, 2026-12-30. Stores the episode title and chapters, which section 8 returns but section 4 had left out |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -64,8 +64,16 @@ create table episode_version (
   id            uuid primary key,
   episode_id    uuid not null,
   number        int  not null,
+  title         text not null,
   published_at  timestamptz,              -- null while in draft
   unique (episode_id, number)
+);
+
+create table chapter (
+  episode_version_id  uuid not null references episode_version(id),
+  number              int  not null,
+  title               text not null,
+  primary key (episode_version_id, number)
 );
 
 create table segment_version (
@@ -94,7 +102,7 @@ create table question (
   branch_id           uuid not null references branch(id),
   request_id          uuid not null,      -- made by the player
   request_hash        text not null,
-  parent_question_id  uuid references question(id),
+  parent_question_id  uuid,               -- on the same branch
   anchor_segment_version_id uuid not null references segment_version(id),
   anchor_sentence_id  text not null,
   anchor_word         int  not null,
@@ -102,19 +110,23 @@ create table question (
   text                text,
   state               text not null,      -- see section 6
   created_at          timestamptz not null default now(),
-  unique (branch_id, request_id)
+  unique (branch_id, request_id),
+  unique (id, branch_id),
+  foreign key (parent_question_id, branch_id) references question (id, branch_id)
 );
 
 create table playlist_item (
   id                  uuid primary key,
   branch_id           uuid not null references branch(id),
   order_key           text not null collate "C",
+  chapter             int  not null,      -- inserted items take the chapter they land in
   segment_version_id  uuid not null references segment_version(id),
   first_sentence      int  not null,      -- included
   end_sentence        int  not null,      -- not included
-  question_id         uuid references question(id),
+  question_id         uuid,               -- on the same branch
   check (first_sentence < end_sentence),
-  unique (branch_id, order_key)
+  unique (branch_id, order_key),
+  foreign key (question_id, branch_id) references question (id, branch_id)
 );
 
 create table branch_event (
@@ -127,7 +139,9 @@ create table branch_event (
 );
 ```
 
-A database trigger rejects updates and deletes on `segment_version`, on a published `episode_version`, and on the items and row of its master branch. This enforces BRN-001 even if application code is wrong. Permanent deletion for legal or retention reasons uses a separate administrative path, defined in ES-08.
+The database also refuses a sentence range that goes past the end of its segment, a chapter that the episode version does not have, and a branch without one to four speakers.
+
+A database trigger rejects updates and deletes on `segment_version`, on a published `episode_version` and its chapters, and on the items and row of its master branch. Nothing can be added to a published master either. The application connects with a role that does not own the tables, so it cannot switch the triggers off. This enforces BRN-001 even if application code is wrong. Permanent deletion for legal or retention reasons uses a separate administrative path, defined in ES-08.
 
 ### 4.1 Sentences
 

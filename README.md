@@ -22,9 +22,9 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.3 | 1 |
-| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.3 | 1 |
-| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.3 | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.4 | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.4 | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.4 | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
 
 Read ES-02 first. The other two use its terms.
@@ -52,6 +52,7 @@ Every pull request runs the same checks, plus a security scan. "All checks" pass
 ## Working rules
 
 - Every requirement has an ID and a test. IDs are never reused.
+- The version of a spec on `main` is the approved one.
 - `main` changes only through a pull request, including for the owner (D21).
 - Pull requests name the requirement IDs they meet.
 - A person approves every merge. An agent may write code but may not approve it.

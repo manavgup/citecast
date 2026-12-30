@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is approved when pull request 2 is merged |
-| Version | 0.3, 2026-12-30. Corrects the pronunciation examples after proof A; opening lines are ready-made, questions are spoken live (D22) |
+| Status | Approved by Manav Gupta. The version on `main` is the approved one |
+| Version | 0.4, 2026-12-30. The database keeps finished audio unchanged and requires its file, times, length and checksum |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -214,6 +214,8 @@ create table audio_render (
 );
 create unique index one_render on audio_render (segment_version_id, cache_key);
 ```
+
+A finished render must have its file, timings, length and checksum. The database then refuses to change or delete it (SPK-009).
 
 Two segments with the same key may share a file. Access is always checked against the segment, never the file or key, so sharing gives nobody extra access. The pronunciation list needs no place in the key, because it changes the spoken text.
 
