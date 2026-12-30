@@ -107,7 +107,7 @@ jobs:
   proof:
     name: Proof
     if: always()
-    needs: [python, web]
+    needs: [python, web, start]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -122,9 +122,12 @@ jobs:
       - name: Every finished task has a test that passed
         env:
           PR_TEXT: "${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}"
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          START: ${{ needs.start.result }}
         run: |
           set -o pipefail
-          python3 -m tools.proof reports/*.xml | tee proof.md
+          python3 -m tools.proof --python reports/python.xml --web reports/web.xml \
+            --job "M2.1=$START" | tee proof.md
       - if: always()
         run: cat proof.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
@@ -138,7 +141,7 @@ jobs:
     name: Proof table
     # Only this job may write to the pull request, and it runs no code from it.
     if: >-
-      always() && github.event_name == 'pull_request'
+      !cancelled() && github.event_name == 'pull_request'
       && github.event.pull_request.user.login != 'dependabot[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
     needs: [proof]
@@ -153,7 +156,16 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file proof.md --edit-last --create-if-none
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues"
+          id=$(gh api "$comments/$PR/comments" --paginate --jq '.[]
+            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- proof -->")))
+            | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "$comments/comments/$id" -F body=@proof.md --silent
+          else
+            gh api "$comments/$PR/comments" -F body=@proof.md --silent
+          fi
 
   packages:
     name: Packages

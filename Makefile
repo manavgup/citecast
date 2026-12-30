@@ -36,5 +36,5 @@ check:
 	npm --prefix web run lint
 	npm --prefix web run types
 	npm --prefix web test -- --reporter=default --reporter=junit --outputFile.junit=../reports/web.xml
-	uv run python -m tools.proof reports/python.xml reports/web.xml
+	uv run python -m tools.proof --python reports/python.xml --web reports/web.xml --job M2.1=github-only
 	npm --prefix web run build
