@@ -152,6 +152,7 @@ export class SilentSound implements Sound {
   }
   pause() {
     this.playing = false;
+    this.onMove(this.heard);
   }
   go(index: number, time: number) {
     this.stop = null;

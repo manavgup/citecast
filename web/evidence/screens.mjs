@@ -180,6 +180,66 @@ for (const { name, who, ...size } of SIZES) {
     "Removing it puts the script back",
   );
   console.log(`${name}: removed, and the episode is as it was`);
+
+  // A voice for each host.
+  const panel = page.getByRole("region", { name: "Voices" });
+  const pick = (host, label) =>
+    name === "phone"
+      ? panel
+          .getByRole("group", { name: host })
+          .getByRole("radio", { name: label })
+          .check()
+      : panel.getByLabel(`${host} voice`).selectOption({ label });
+  const save = async () => {
+    await button("Done").click();
+    await panel.waitFor({ state: "detached" });
+  };
+  const allReady = () =>
+    page
+      .locator(".new-voices")
+      .waitFor({ state: "detached", timeout: 600_000 });
+  // Each person picks another one, so that both have to wait for new audio.
+  const another = name === "phone" ? "Calm, low" : "Clear, brisk";
+  await button("Voices").click();
+  await button("Done").and(page.locator(":enabled")).waitFor();
+  await picture("Voices");
+  await pick("Host A", "Bright, curious");
+  await page.getByText("Both hosts cannot use the same voice.").waitFor();
+  await picture("Two hosts cannot share a voice");
+  await pick("Host A", another);
+  await button("Close").click();
+  await button("Play").click();
+  await button("Voices").click();
+  await pick("Host A", another);
+  const listen = name === "phone" ? "Play" : "Preview";
+  await button(`${listen} ${another}, Host A`).click();
+  await button("Play").waitFor();
+  await picture("A preview, while the podcast waits");
+  await button("Pause").waitFor();
+  console.log(`${name}: after the preview, the podcast went on by itself`);
+  await button("Close").click();
+  await button("Pause").click();
+  const word = () => page.locator(".turn.now .w.on").innerText();
+  const kept = [
+    await page.locator(".turn.now .said").innerText(),
+    await word(),
+  ];
+  await button("Voices").click();
+  await pick("Host A", another);
+  await save();
+  if (await page.locator(".new-voices").isVisible())
+    await picture("The new voice is being made");
+  await allReady();
+  assert.deepEqual(
+    [await page.locator(".turn.now .said").innerText(), await word()],
+    kept,
+    "The place is kept in the new voice",
+  );
+  console.log(`${name}: in the new voice, at the same word: ${kept[1]}`);
+  await button("Voices").click();
+  await pick("Host A", "Warm, steady");
+  await save();
+  await allReady();
   await context.close();
 }
 await browser.close();

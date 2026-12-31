@@ -32,7 +32,8 @@ export type Timeline = {
 /** The same file gets a new address each time the playlist is loaded. */
 export const fileOf = (url: string) => url.split("?")[0] ?? url;
 
-export function buildTimeline(playlist: Playlist): Timeline {
+/** Lines in "kept" stay in the file they are in, for example until a voice has finished. */
+export function buildTimeline(playlist: Playlist, kept: Line[] = []): Timeline {
   const lines: Line[] = [];
   let at = 0;
   let original = 0;
@@ -58,10 +59,18 @@ export function buildTimeline(playlist: Playlist): Timeline {
       const times = render.sentences[n];
       if (!text || !times) continue;
       const next = render.sentences[n + 1];
-      const start = base + times.start_ms / 1000;
-      const end = next ? base + next.start_ms / 1000 : finish;
+      const key = `${item.segment_version_id}:${text.id}`;
+      const { start, end, ...sound } = kept.find(
+        (line) => line.key === key,
+      ) ?? {
+        url,
+        file: fileOf(url),
+        start: base + times.start_ms / 1000,
+        end: next ? base + next.start_ms / 1000 : finish,
+        wordStarts: times.words.map(([from]) => base + from / 1000),
+      };
       lines.push({
-        key: `${item.segment_version_id}:${text.id}`,
+        key,
         segment: item.segment_version_id,
         sentence: text.id,
         speaker: item.speaker_id,
@@ -70,11 +79,11 @@ export function buildTimeline(playlist: Playlist): Timeline {
         question: item.question_id,
         words: text.words,
         citations: text.citations,
-        url,
-        file: fileOf(url),
+        url: sound.url,
+        file: sound.file,
         start,
         end,
-        wordStarts: times.words.map(([from]) => base + from / 1000),
+        wordStarts: sound.wordStarts,
         at,
       });
       at += end - start;

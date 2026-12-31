@@ -12,6 +12,7 @@ import {
   type Timeline,
 } from "./timeline";
 import type { Playlist, Position, Question } from "./types";
+import { partToFinish } from "./voices";
 
 /** How long a listener waits for an answer before the podcast goes on. */
 export const PATIENCE_MS = 8000;
@@ -110,6 +111,8 @@ export class Session {
   private later: Notice[] = [];
   private stops: Record<string, () => void> = {};
   private speaking: Speech | null = null;
+  /** The lines that finish in their old voice. */
+  private finishing: Line[] = [];
   private closed = false;
   private unfollow: () => void;
 
@@ -135,6 +138,11 @@ export class Session {
       // New lines can move the place in the list without playing anything.
       const ended = this.snapshot.ended && !sound.playing;
       this.set({ heard, playing: sound.playing, ended });
+      const key = this.line()?.key;
+      const inside = this.finishing.some((line) => line.key === key);
+      // Later, because the sound may be in the middle of a move.
+      if (this.finishing.length && !(sound.playing && inside))
+        this.after("newVoice", 0, () => this.apply(this.snapshot.playlist));
     };
     sound.onHeld = () => this.held();
     sound.onEnd = () => {
@@ -811,15 +819,30 @@ export class Session {
     await this.reload();
   }
 
+  /** Loads the copy again, for example when new audio may be ready. */
+  refresh(): Promise<void> {
+    return this.reload();
+  }
+
   private async reload() {
     const playlist = await this.api.playlist(this.snapshot.playlist.branch_id);
-    const now = this.snapshot;
     // Two loads can overlap, and the older one can come last.
-    if (this.closed || playlist.version < now.playlist.version) return;
-    const { lines } = now.timeline;
-    const { heard, ended } = now;
-    const timeline = buildTimeline(playlist);
+    const { version } = this.snapshot.playlist;
+    if (!this.closed && playlist.version >= version) this.apply(playlist);
+  }
+
+  private apply(playlist: Playlist) {
+    const { heard, ended, timeline: before } = this.snapshot;
+    const { lines } = before;
+    let timeline = buildTimeline(playlist);
     const { index, same } = carryOver(lines, heard.index, timeline.lines);
+    // The part that is playing finishes in its old voice. When paused, the new one starts here.
+    this.finishing =
+      same && this.sound.playing
+        ? partToFinish(lines, heard.index, timeline.lines, index)
+        : [];
+    if (this.finishing.length)
+      timeline = buildTimeline(playlist, this.finishing);
     const line = timeline.lines[index];
     const moved = same && line?.file !== lines[heard.index]?.file;
     this.set({ playlist, timeline });

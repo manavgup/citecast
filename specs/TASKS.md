@@ -96,7 +96,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [x] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
-- [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
+- [x] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
 - [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
@@ -128,7 +128,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [ ] **M6.10** My questions tab, remove, and the follow-up warning.
 - [ ] **M6.11** Chapters tab.
-- [ ] **M6.12** Voices panel with previews.
+- [x] **M6.12** Voices panel with previews.
 - [ ] **M6.13** "Hear the original" and "Back to my copy".
 - [ ] **M6.14** Problems: waiting, part failed, access removed, sound blocked, microphone refused, services down. *Check:* T-PLY-05.
 - [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
