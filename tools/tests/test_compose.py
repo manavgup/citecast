@@ -25,3 +25,10 @@ def test_the_example_holds_no_real_address_or_key() -> None:
     assert set(re.findall(r"https?://([^/\s]+)", EXAMPLE)) == {"models.example.com"}
     assert re.findall(r"_KEY=(.*)", EXAMPLE) == ["'put-your-key-here'"] * 2
     assert re.findall(r"_PROVIDER=(.*)", EXAMPLE) == ["none", "none"]
+
+
+def test_the_test_model_is_never_on_by_itself() -> None:
+    assert "ALLOW_TEST_MODEL: ${ALLOW_TEST_MODEL:-}\n" in COMPOSE
+    assert "ALLOW_TEST_MODEL" not in EXAMPLE and "fake" not in EXAMPLE
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert makefile.count("ALLOW_TEST_MODEL") == 1, "Only for the evidence."

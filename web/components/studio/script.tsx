@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
   plural,
@@ -36,6 +36,20 @@ const FILTERS = {
   open: "Not approved",
   cuts: "Can be cut",
 } as const;
+const WIDE = "(min-width: 761px)";
+const watchWidth = (changed: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+/** The chosen line is beside the script on a desktop, and under its line on a phone. */
+const useWide = () =>
+  useSyncExternalStore(
+    watchWidth,
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+
 type Filter = keyof typeof FILTERS;
 
 const said = (sentences: Sentence[]) =>
@@ -104,6 +118,15 @@ function Review({
   const [source, setSource] = useState<string | null>(null);
   const { busy, problem, act } = useAct(onChange);
   const sound = useSound();
+  const wide = useWide();
+  // A reviewer decides alone, whatever the owner has approved.
+  const given = script.approvals.script;
+  const settled =
+    !!given &&
+    (now.mine ||
+      now.people.some(
+        (one) => one.role === "reviewer" && one.name === given.by,
+      ));
 
   const lines = script.chapters.flatMap((one) => one.lines);
   const factual = lines.filter((line) => line.factual);
@@ -306,7 +329,7 @@ function Review({
                           </button>
                         )}
                       </div>
-                      {one.id === chosen && panel}
+                      {!wide && one.id === chosen && panel}
                     </div>
                   );
                 })}
@@ -352,12 +375,13 @@ function Review({
             <p className="card">No lines here.</p>
           )}
         </div>
+        {wide && panel}
       </div>
       <div className="actions">
         <Link className="button" href={now.mine ? `/studio/${id}` : "/studio"}>
           Back
         </Link>
-        {script.approvals.script ? (
+        {settled ? (
           <Link className="primary" href={`/studio/${id}/publish`}>
             {now.mine ? "Go to publication" : "Done"}
           </Link>
@@ -513,6 +537,7 @@ function LinePanel({
               <label className="stack tight">
                 <span>Sentence {number + 1}</span>
                 <textarea
+                  aria-label={`Sentence ${number + 1}`}
                   className="field"
                   rows={3}
                   maxLength={1000}

@@ -22,7 +22,8 @@ export function Publish({ version }: { version: string }) {
   const found = useLoaded(
     () => Promise.all([studio.making(version), studio.script(version)]),
     // Someone else may be reviewing it now.
-    ([now]) => !now.published && now.people.length > 0,
+    ([now]) =>
+      now.people.length > 0 && now.approvals.publication?.audience !== "shared",
   );
   if (!found.value)
     return found.error ? (

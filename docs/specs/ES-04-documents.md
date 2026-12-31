@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.1, 2026-12-31 |
+| Version | 0.2, 2026-12-31. 0.2: a call for the text of one page |
 | Requirement prefix | DOC |
 | Phase | 2 |
 | Depends on | ES-02 for the form of a citation. Tables are in the [data model](data-model.md) |
@@ -118,6 +118,7 @@ With no search model, search is by keyword only. The Studio says so: "Search use
 | `GET /documents/{id}/uses` | The podcasts that use it, with their status |
 | `DELETE /documents/{id}?withdraw=true` | Delete. Without `withdraw`, `409 in_use` if a podcast uses it |
 | `POST /collections/{id}/search` | `{"text": "..."}`. The text is in the body, because an address can end up in a log |
+| `GET /document-versions/{id}/text?part=2` | One page of the text that was read. A file without pages comes in parts of 10 passages |
 | `GET /quotes/{id}` | The page's passages, the range to mark, document name, version, page, date, and a short-lived address of the original |
 
 Someone else's ID returns `404 not_found`.

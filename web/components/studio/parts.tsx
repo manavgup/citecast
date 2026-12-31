@@ -152,7 +152,9 @@ export function ModelNote({ model }: { model: ModelSet }) {
           <code>MODEL_NAME</code> and <code>MODEL_KEY</code> in the file{" "}
           <code>.env</code>, and start Citecast again.
         </p>
-        {model.problem && <p className="quiet">{model.problem}</p>}
+        {model.problem !== "No language model is set." && (
+          <p className="quiet">{model.problem}</p>
+        )}
       </div>
     );
   return (

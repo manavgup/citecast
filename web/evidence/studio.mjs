@@ -62,7 +62,7 @@ function pdf(pages) {
     kids.push(`${objects.length} 0 R`);
   }
   objects[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
-  let out = "%PDF-1.4\n";
+  let out = `%PDF-1.4\n%${run}\n`;
   const places = objects.map((one, n) => {
     const at = out.length;
     out += `${n + 1} 0 obj\n${one}\nendobj\n`;
@@ -115,8 +115,9 @@ function handbook() {
     const rules = [];
     if (n === 0)
       rules.push("The gate must stay closed until the tide has turned.");
-    if (n === 1)
-      rules.push(HARD, "A damaged rope must be replaced within 24 hours.");
+    if (n === 1) rules.push("A damaged rope must be replaced within 24 hours.");
+    // In the last chapter, so that the first one can be heard meanwhile.
+    if (n === 4) rules.push(HARD);
     const text = [...rules, ...all.slice(n * 22, n * 22 + 22)];
     const paragraphs = [];
     for (let at = 0; at < text.length; at += 4)
@@ -144,6 +145,8 @@ const browser = await chromium.launch({
 const problems = [];
 const contexts = [];
 let number = 0;
+/** The podcast of the first person, which the second one reviews. */
+let first = null;
 
 for (const { name, who, other, ...size } of SIZES) {
   const context = await browser.newContext({ ...size, deviceScaleFactor: 2 });
@@ -179,6 +182,35 @@ for (const { name, who, other, ...size } of SIZES) {
     page.locator(".documents > li", { hasText: title(document) });
   const add = (files) => page.getByLabel("Files to add").setInputFiles(files);
 
+  const panel = page.getByRole("region", { name: "The chosen line" });
+  const approveAll = async () => {
+    for (;;) {
+      const rest = button("Approve the rest of this chapter");
+      const left = await rest.count();
+      if (!left) break;
+      await rest.first().click();
+      await page.waitForFunction(
+        (n) =>
+          [...document.querySelectorAll("button")].filter((one) =>
+            one.textContent.startsWith("Approve the rest"),
+          ).length < n,
+        left,
+      );
+    }
+    // Lines with a warning are approved one by one.
+    await button("Not approved", false).click();
+    while (await page.locator("[data-line]").count()) {
+      const before = await page.locator("[data-line]").count();
+      await page.locator("[data-line] .open-line").first().click();
+      await panel.getByRole("button", { name: "Approve" }).click();
+      await panel
+        .getByRole("button", { name: "Approve" })
+        .waitFor({ state: "detached" });
+      await panel.getByRole("button", { name: "Close" }).click();
+      assert.ok((await page.locator("[data-line]").count()) < before);
+    }
+  };
+
   const signed = await context.request.post(`${address}/api/sessions`, {
     data: { name: who, password },
   });
@@ -193,7 +225,7 @@ for (const { name, who, other, ...size } of SIZES) {
     file("Harbour handbook.pdf", handbook()),
     file(
       "Rope rules.md",
-      `# Ropes\n\nA damaged rope must be replaced within 48 hours.\n\n${sentences(6).join(" ").replaceAll("harbour", "rope")}\n`,
+      `# Ropes\n\nThis is edition ${run} of the rope rules.\n\nA damaged rope must be replaced within 48 hours.\n\n${sentences(6).join(" ").replaceAll("harbour", "rope")}\n`,
     ),
     file("Old plan.pdf", pdf([["picture"], ["picture"]])),
     file(
@@ -268,11 +300,15 @@ for (const { name, who, other, ...size } of SIZES) {
   const minutes = page.getByLabel("Minutes", { exact: true });
   await minutes.fill("900");
   await says(/^Choose from \d+ to \d+ minutes?\.$/);
-  await page.getByLabel("Host A").selectOption({ label: "Bright, curious" });
+  await page
+    .getByLabel("Host A", { exact: true })
+    .selectOption({ label: "Bright, curious" });
   await says("Choose two different voices.");
   assert.ok(await button("Plan the podcast").isDisabled());
   await picture("A length and voices that do not fit", false);
-  await page.getByLabel("Host A").selectOption({ label: "Warm, steady" });
+  await page
+    .getByLabel("Host A", { exact: true })
+    .selectOption({ label: "Warm, steady" });
   await minutes.fill("9");
   await picture("Format, length and voices");
   await button("Plan the podcast").click();
@@ -304,8 +340,10 @@ for (const { name, who, other, ...size } of SIZES) {
   // ----- being made
   await says(/Making the chapters|line needs you/);
   await picture("The chapters are being made");
-  await heading("1 line needs you").waitFor();
-  await link("Listen to chapter 1").waitFor();
+  // Real voices take minutes for what the test tones do in seconds.
+  const voices = { timeout: 1_200_000 };
+  await heading("1 line needs you").waitFor(voices);
+  await link("Listen to chapter 1").waitFor(voices);
   await picture("A line that needs a person");
   await link("Listen to chapter 1").click();
   await says("Preview, not approved");
@@ -317,7 +355,6 @@ for (const { name, who, other, ...size } of SIZES) {
 
   // ----- the script
   await link("Open the line").click();
-  const panel = page.getByRole("region", { name: "The chosen line" });
   await page.getByText(HARD).first().click();
   await panel.getByText("The voices cannot say this").waitFor();
   await picture("Why a line needs a person", false);
@@ -356,36 +393,12 @@ for (const { name, who, other, ...size } of SIZES) {
     .getByRole("button", { name: "Approve" })
     .waitFor({ state: "detached" });
   await panel.getByRole("button", { name: "Close" }).click();
-  for (;;) {
-    const rest = button("Approve the rest of this chapter");
-    const left = await rest.count();
-    if (!left) break;
-    await rest.first().click();
-    await page.waitForFunction(
-      (n) =>
-        [...document.querySelectorAll("button")].filter((one) =>
-          one.textContent.startsWith("Approve the rest"),
-        ).length < n,
-      left,
-    );
-  }
-  // Lines with a warning are approved one by one.
-  await button("Not approved", false).click();
-  while (await page.locator("[data-line]").count()) {
-    const before = await page.locator("[data-line]").count();
-    await page.locator("[data-line] .open-line").first().click();
-    await panel.getByRole("button", { name: "Approve" }).click();
-    await panel
-      .getByRole("button", { name: "Approve" })
-      .waitFor({ state: "detached" });
-    await panel.getByRole("button", { name: "Close" }).click();
-    assert.ok((await page.locator("[data-line]").count()) < before);
-  }
+  await approveAll();
   await button("All").click();
   await page
     .getByRole("button", { name: "Approve the script" })
     .and(page.locator(":enabled"))
-    .waitFor();
+    .waitFor(voices);
   await picture("Every line approved");
   await button("Approve the script").click();
 
@@ -420,8 +433,10 @@ for (const { name, who, other, ...size } of SIZES) {
   assert.ok(await button("Pause").isVisible(), "It plays on");
   await picture("The page behind a line in the player", false);
   await page.locator(".viewer").getByRole("button", { name: "Close" }).click();
+  await button("Close").click();
   await button("Pause").click();
   const made = page.url().split("/").pop();
+  first ??= made;
   console.log(`${name}: from an upload to a podcast that plays. ${FIRST_LINE}`);
 
   // ----- Studio afterwards
@@ -430,14 +445,19 @@ for (const { name, who, other, ...size } of SIZES) {
   await heading("Your podcasts").scrollIntoViewIfNeeded();
   await picture("Studio, with documents and podcasts", false);
   if (name === "desktop") {
-    // Ana asked Ben to review hers.
-    await page
-      .getByRole("region", { name: "To review" })
-      .getByRole("link", { name: `Open ${GOAL}` })
-      .first()
-      .click();
-    await says(/lines? still to approve|Open the script/);
+    // Ana asked Ben to review hers. He approves every line, and she shares it.
+    await page.goto(`${address}/studio/${first}/script`);
+    await says("0 of");
     await picture("A podcast to review for someone else");
+    await approveAll();
+    await button("Approve the script").click();
+    await heading("The script was approved by ben").waitFor();
+    const hers = await contexts[0].newPage();
+    await hers.goto(`${address}/studio/${first}/publish`);
+    await hers.getByRole("button", { name: "Share it", exact: true }).click();
+    await hers.getByText("Reviewed by ben on").first().waitFor();
+    await hers.close();
+    console.log("Reviewed by ben, and then shared by ana");
     await page.goto(`${address}/studio`);
   }
   await row("Harbour handbook.pdf")

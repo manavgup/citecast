@@ -346,24 +346,24 @@ blockquote {
 .script-line > .row {
   padding-left: 72px;
 }
-/* At the right on a desktop, and under its line on a phone. */
 .line-panel {
-  position: fixed;
-  top: 72px;
-  right: max(32px, calc(50vw - 576px));
-  z-index: 4;
-  width: 400px;
-  max-height: calc(100vh - 88px);
+  align-content: start;
   padding: 18px 20px;
-  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 4px 30px #14212b33;
 }
 .script.with-panel {
-  min-height: 560px;
-  padding-right: 420px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: start;
+  gap: 20px;
+}
+.script > .line-panel {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
 }
 .passage {
   display: grid;
@@ -433,14 +433,10 @@ blockquote {
     flex-wrap: wrap;
   }
   .script.with-panel {
-    padding-right: 0;
+    display: block;
   }
   .line-panel {
-    position: static;
-    width: auto;
-    max-height: none;
     margin-top: 10px;
     padding: 14px;
-    box-shadow: none;
   }
 }

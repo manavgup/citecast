@@ -436,11 +436,11 @@ function Podcasts({
         <h2>{title}</h2>
         {some.map((one) => {
           const [label, colour] = stateOf(one);
-          const page = one.published_at
-            ? "/publish"
-            : one.mine
-              ? ""
-              : "/script";
+          const page = !one.mine
+            ? "/script"
+            : one.published_at
+              ? "/publish"
+              : "";
           return (
             <div className="card episode" key={one.episode_version_id}>
               <div>

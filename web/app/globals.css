@@ -476,6 +476,11 @@ main {
   border-radius: 8px;
   background: #fff3cc;
 }
+/* A long passage scrolls, so that the buttons under it stay in reach. */
+.source blockquote {
+  max-height: max(120px, calc(100vh - 690px));
+  overflow-y: auto;
+}
 
 /* Voices */
 .voices-deck {
@@ -624,6 +629,9 @@ mark {
   font-size: 13px;
 }
 @media (max-width: 760px) {
+  .source blockquote {
+    max-height: 38vh;
+  }
   .viewer {
     inset: 0;
     width: auto;
