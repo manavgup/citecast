@@ -98,7 +98,8 @@ export function Transcript({
   }, [onScrollAway]);
   useEffect(() => {
     if (following) follow(box.current);
-  }, [following, current, heard.word, now.notice]);
+    // Also when other lines are shown around the same word, or something covers it.
+  }, [following, current, heard.word, now.notice, now.problem, timeline]);
 
   const turn = (one: Turn) => {
     const inside = heard.index - one.first;

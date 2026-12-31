@@ -35,6 +35,7 @@ function deviceId(): string {
 export function Listen({ version }: { version: string }) {
   const [session, setSession] = useState<Session | null>(null);
   const [problem, setProblem] = useState<"" | "missing" | "failed">("");
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let current: Session | null = null;
@@ -44,7 +45,8 @@ export function Listen({ version }: { version: string }) {
       const device = deviceId();
       const [playlist, place] = await Promise.all([
         api.playlist(branch),
-        api.progress(branch, device).catch(() => null),
+        // Not opened without it. The start would then be saved over the listener's place.
+        api.progress(branch, device),
       ]);
       if (gone) return;
       current = new Session(api, new TwoElements(), playlist, device, place);
@@ -66,7 +68,7 @@ export function Listen({ version }: { version: string }) {
       window.removeEventListener("pagehide", leave);
       current?.close();
     };
-  }, [version]);
+  }, [version, tries]);
 
   if (problem)
     return (
@@ -76,9 +78,23 @@ export function Listen({ version }: { version: string }) {
             ? "This episode does not exist, or you do not have access to it."
             : "This episode could not open. Your place is saved."}
         </p>
-        <Link className="button" href="/">
-          Back to episodes
-        </Link>
+        <div className="row">
+          {problem === "failed" && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setProblem("");
+                setTries(tries + 1);
+              }}
+            >
+              Try again
+            </button>
+          )}
+          <Link className="button" href="/">
+            Back to episodes
+          </Link>
+        </div>
       </div>
     );
   if (!session) return <p role="status">Opening the episode</p>;
@@ -128,7 +144,30 @@ function Player({ session }: { session: Session }) {
         </div>
         <div className="row">
           <span className="tag">AI-generated</span>
-          {timeline.added > 0 && <span className="tag blue">Your copy</span>}
+          {timeline.added > 0 && (
+            <>
+              <span className="tag blue">Your copy</span>
+              <button
+                type="button"
+                className="button"
+                onClick={() => session.hearOriginal(true)}
+              >
+                Hear the original
+              </button>
+            </>
+          )}
+          {now.original && (
+            <>
+              <span className="tag">Original</span>
+              <button
+                type="button"
+                className="button"
+                onClick={() => session.hearOriginal(false)}
+              >
+                Back to my copy
+              </button>
+            </>
+          )}
         </div>
       </div>
       <div className="deck">

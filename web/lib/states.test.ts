@@ -5,10 +5,11 @@ import { playlist, question, settle, SilentSound, TestClock } from "./samples";
 import { Session, type Speech } from "./session";
 
 // Every state of ES-01 section 4 that the session has, and everything that can happen in it.
-// Loading and Error belong to the page. Waiting comes with M5.6, and Capturing with the talk button.
+// Loading and Error belong to the page. Capturing comes with the talk button.
 const STATES = [
   "ready",
   "playing",
+  "waiting",
   "paused",
   "finishing",
   "asking",
@@ -37,7 +38,8 @@ const setUp = () => {
   session.subscribe(() => (begun ||= session.read().playing));
   /** What the listener would call it. */
   const state = (): State => {
-    const { notice, playing, ended } = session.read();
+    const { notice, playing, ended, problem } = session.read();
+    if (problem === "waiting") return "waiting";
     // The notice of a second question covers the one for the first (rule 8).
     if (notice?.kind === "waiting") return playing ? "finishing" : "asking";
     if (notice?.kind === "checking") return "asking";
@@ -62,6 +64,10 @@ type Setup = ReturnType<typeof setUp>;
 const REACH: Record<State, (s: Setup) => Promise<void> | void> = {
   ready: () => {},
   playing: ({ session }) => session.play(),
+  waiting: ({ session, sound }) => {
+    session.play();
+    sound.setSlow(true);
+  },
   paused: ({ session }) => {
     session.play();
     session.pause();
@@ -96,25 +102,29 @@ const EVENTS: Record<string, (s: Setup) => Promise<void> | void> = {
   "not covered": (s) => s.answer("not_covered"),
   "8 seconds pass": ({ clock }) => clock.pass(8500),
   "reply ends": ({ end }) => end(),
+  "audio is late": ({ sound }) => sound.setSlow(true),
+  "audio is ready": ({ sound }) => sound.setSlow(false),
 };
 
 // One column for each state, in the order above. "-" means that nothing may change.
+// prettier-ignore
 const TABLE: Record<string, string> = {
-  //                 ready    playing   paused   finishing asking   reply    ended
-  play: "            playing  -         playing  -         playing  -        playing",
-  pause: "           -        paused    -        paused    paused   paused   -",
-  seek: "            -        -         -        playing   playing  playing  playing",
-  ask: "             asking   finishing asking   -         -        -        asking",
-  cancel: "          -        -         -        playing   playing  playing  -",
-  "sentence ends": " -        -         -        asking    -        -        -",
-  "answer is ready":
-    "-        -         -        playing   playing  -        -",
-  "not covered": "   -        -         -        -         reply    -        -",
-  "8 seconds pass": "-        -         -        -         playing  -        -",
-  "reply ends": "    -        -         -        -         -        playing  -",
+  //               ready     playing   waiting   paused    finishing asking    reply     ended
+  play:             "playing   -         -         playing   -         playing   -         playing",
+  pause:            "-         paused    paused    -         paused    paused    paused    -",
+  seek:             "-         -         -         -         playing   playing   playing   playing",
+  ask:              "asking    finishing -         asking    -         -         -         asking",
+  cancel:           "-         -         -         -         playing   playing   playing   -",
+  "sentence ends":  "-         -         -         -         asking    -         -         -",
+  "answer is ready":"-         -         -         -         playing   playing   -         -",
+  "not covered":    "-         -         -         -         -         reply     -         -",
+  "8 seconds pass": "-         -         -         -         -         playing   -         -",
+  "reply ends":     "-         -         -         -         -         -         playing   -",
+  "audio is late":  "-         waiting   -         -         waiting   -         -         -",
+  "audio is ready": "-         -         playing   -         -         -         -         -",
 };
 
-describe("player states [M5.3]", () => {
+describe("player states [M5.3] [M5.6]", () => {
   for (const [event, row] of Object.entries(TABLE)) {
     const cells = row.trim().split(/\s+/);
     STATES.forEach((from, column) => {
@@ -128,7 +138,7 @@ describe("player states [M5.3]", () => {
         await settle();
         expect(s.state()).toBe(to);
         // What the screen says and what is heard must agree.
-        const silent = to !== "playing" && to !== "finishing";
+        const silent = !["playing", "waiting", "finishing"].includes(to!);
         expect(s.sound.playing).toBe(!silent);
         const moves = [
           "seek",
