@@ -1,6 +1,8 @@
 """The API."""
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -12,6 +14,13 @@ app = FastAPI(title="Citecast")
 app.add_middleware(sign_in.SignInRequired)
 app.include_router(sign_in.router)
 app.include_router(storage.router)
+
+
+@app.exception_handler(RequestValidationError)
+def bad_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    """Names the fields that are wrong. The usual answer repeats what was sent, even a password."""
+    fields = [".".join(str(part) for part in problem["loc"]) for problem in error.errors()]
+    return JSONResponse({"detail": {"code": "bad_request", "fields": fields}}, 422)
 
 
 @app.get("/health")
