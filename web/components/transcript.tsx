@@ -1,10 +1,19 @@
 "use client";
 
-import { Fragment, memo, useEffect, useRef, type KeyboardEvent } from "react";
+import {
+  Fragment,
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 
 import type { Session, Snapshot } from "@/lib/session";
-import { clock, type Line } from "@/lib/timeline";
+import { clock, timingsMissing, type Line } from "@/lib/timeline";
 import type { Passage } from "@/lib/types";
+
+import { Button, Tag } from "./ui";
 
 const SPEAKERS: Record<string, string> = { host_a: "Host A", host_b: "Host B" };
 
@@ -48,15 +57,20 @@ function blocks(lines: Line[]): Block[] {
 function follow(box: HTMLElement | null) {
   const turn = box?.querySelector(".turn.now")?.getBoundingClientRect();
   const word = box?.querySelector(".turn.now .w.on")?.getBoundingClientRect();
-  if (!turn || !word) return;
+  if (!turn || !word) return false;
   const top = document.querySelector(".deck")?.getBoundingClientRect().bottom;
   const ask = document.querySelector(".ask")?.getBoundingClientRect().top;
   const from = (top ?? 0) + 8;
   const to = (ask ?? window.innerHeight) - 8;
-  if (word.top >= from && word.bottom <= to) return;
+  if (word.top >= from && word.bottom <= to) return false;
   // The whole paragraph if the word then fits, or else the word itself.
   const fits = word.bottom - turn.top <= to - from - 16;
-  window.scrollBy({ top: (fits ? turn.top : word.top) - from - 16 });
+  // Jump, so following does not fight a smooth scroll.
+  window.scrollBy({
+    top: (fits ? turn.top : word.top) - from - 16,
+    behavior: "instant",
+  });
+  return true;
 }
 
 export function Transcript({
@@ -74,35 +88,59 @@ export function Transcript({
 }) {
   const { timeline, heard, playlist } = now;
   const box = useRef<HTMLDivElement>(null);
+  const ignoreScroll = useRef(false);
+  const [held, setHeld] = useState<typeof heard | null>(null);
+  const shown = held ?? heard;
   const block = blocks(timeline.lines);
-  const current = timeline.lines[heard.index]?.key;
+  const current = timeline.lines[shown.index]?.key;
+  const missing = timeline.lines[shown.index];
+  const lostTimes = missing ? timingsMissing(missing) : false;
 
   // Follow the voice until the listener scrolls (PLY-015).
   useEffect(() => {
     const away = (event?: Event) => {
+      // Follow moves the page itself. That scroll is not the listener leaving.
+      if (event?.type === "scroll" && ignoreScroll.current) return;
       // Moving the timeline or the list of ideas is not scrolling the transcript.
-      const on = event?.target as Element | null | undefined;
-      if (!on?.closest(".transport, .ask, .source")) onScrollAway();
+      const on = event?.target;
+      if (on instanceof Element && on.closest(".transport, .ask, .source"))
+        return;
+      onScrollAway();
     };
     const keys = (event: globalThis.KeyboardEvent) => {
       if (["PageUp", "PageDown", "Home", "End"].includes(event.key)) away();
     };
     window.addEventListener("wheel", away, { passive: true });
     window.addEventListener("touchmove", away, { passive: true });
+    window.addEventListener("scroll", away, { passive: true });
     window.addEventListener("keydown", keys);
     return () => {
       window.removeEventListener("wheel", away);
       window.removeEventListener("touchmove", away);
+      window.removeEventListener("scroll", away);
       window.removeEventListener("keydown", keys);
     };
   }, [onScrollAway]);
+  // A hidden tab keeps the last painted word, then corrects it on return (ES-01 3.4).
   useEffect(() => {
-    if (following) follow(box.current);
-  }, [following, current, heard.word, now.notice]);
+    const sync = () => setHeld(document.hidden ? heard : null);
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [heard]);
+  useEffect(() => {
+    if (!following) return;
+    if (!follow(box.current)) return;
+    ignoreScroll.current = true;
+    const done = window.setTimeout(() => {
+      ignoreScroll.current = false;
+    }, 120);
+    return () => clearTimeout(done);
+  }, [following, current, shown.word, now.notice]);
 
   const turn = (one: Turn) => {
-    const inside = heard.index - one.first;
+    const inside = shown.index - one.first;
     const here = inside >= 0 && inside < one.lines.length;
+    const line = here ? one.lines[inside] : undefined;
     return (
       <TurnView
         key={`${one.lines[0]?.key}:${one.first}`}
@@ -110,7 +148,8 @@ export function Transcript({
         turn={one}
         at={one.lines[0]?.at ?? 0}
         line={here ? inside : -1}
-        word={here ? heard.word : -1}
+        word={here ? shown.word : -1}
+        whole={!!line && timingsMissing(line)}
         passages={playlist.passages}
         onCite={onCite}
       />
@@ -121,6 +160,11 @@ export function Transcript({
     (one?.kind === "turn" ? one.turn : one?.turns[0])?.lines[0];
   return (
     <div className="transcript" ref={box}>
+      {lostTimes && (
+        <p className="quiet" role="status">
+          Word times are missing for this line. The whole line is marked.
+        </p>
+      )}
       {block.map((one, n) => {
         const first = opening(one);
         const number = first?.chapter;
@@ -169,7 +213,7 @@ function AnswerView({
   return (
     <section className="answer" aria-label={`Your question: ${question?.text}`}>
       <div className="between">
-        <span className="tag green">Your question</span>
+        <Tag tone="green">Your question</Tag>
         <span className="quiet">
           {clock(start)} · added {Math.round(added)} s to your copy
         </span>
@@ -186,23 +230,17 @@ function AnswerView({
         against sources by AI. Not expert-reviewed.
       </p>
       <div className="row">
-        <button
-          type="button"
-          className="button"
+        <Button
           onClick={() => {
             session.seek(start + 0.01);
             session.play();
           }}
         >
           Play answer again
-        </button>
-        <button
-          type="button"
-          className="button"
-          onClick={() => void session.remove(id)}
-        >
+        </Button>
+        <Button onClick={() => void session.remove(id)}>
           Remove from my copy
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -215,6 +253,8 @@ type TurnProps = {
   /** Which of its sentences and words is being spoken, or -1. */
   line: number;
   word: number;
+  /** Highlight every word of the current line when its timings are missing. */
+  whole: boolean;
   passages: Record<string, Passage>;
   onCite: (id: string) => void;
 };
@@ -254,7 +294,9 @@ const TurnView = memo(
                   <Fragment key={w}>
                     <span
                       className={
-                        n === props.line && w === props.word ? "w on" : "w"
+                        n === props.line && (props.whole || w === props.word)
+                          ? "w on"
+                          : "w"
                       }
                       role="button"
                       tabIndex={n === 0 && w === 0 ? 0 : -1}
@@ -290,6 +332,7 @@ const TurnView = memo(
   (a, b) =>
     a.line === b.line &&
     a.word === b.word &&
+    a.whole === b.whole &&
     a.at === b.at &&
     a.turn.first === b.turn.first &&
     a.turn.lines.length === b.turn.lines.length &&

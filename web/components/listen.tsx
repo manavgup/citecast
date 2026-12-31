@@ -18,6 +18,7 @@ import { Chapters, MyQuestions } from "./lists";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
+import { Button } from "./ui";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
 function deviceId(): string {
@@ -162,13 +163,9 @@ function Player({ session }: { session: Session }) {
             </button>
           ))}
           {tab === "Transcript" && !following && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => setFollowing(true)}
-            >
+            <Button onClick={() => setFollowing(true)}>
               Back to current word
-            </button>
+            </Button>
           )}
         </div>
       </div>
