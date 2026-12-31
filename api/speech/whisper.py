@@ -5,6 +5,7 @@
 # pyright: reportUnknownMemberType=false
 
 from functools import cache
+from importlib import import_module
 from typing import Any
 
 from api.speech.hear import RATE, Heard, whisper_files
@@ -12,8 +13,8 @@ from api.speech.hear import RATE, Heard, whisper_files
 
 @cache
 def _recognizer() -> Any:
-    import sherpa_onnx
-
+    # Without stubs, a plain import fails the type check wherever it is installed.
+    sherpa_onnx: Any = import_module("sherpa_onnx")
     encoder, decoder, tokens = map(str, whisper_files())
     return sherpa_onnx.OfflineRecognizer.from_whisper(
         encoder=encoder, decoder=decoder, tokens=tokens, num_threads=2

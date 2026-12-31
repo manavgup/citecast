@@ -157,8 +157,17 @@ async function publish(request) {
   await approve("outline");
   const now = await settled();
   assert.equal(now.status, "ready", JSON.stringify(now.needs));
-  for (const { number: chapter } of now.chapters)
-    await call("POST", `${path}/chapters/${chapter}/approve`);
+  const script = await call("GET", `${path}/script`);
+  for (const { number: chapter, lines } of script.chapters) {
+    const seen = lines.filter((one) => one.factual && one.state === "checked");
+    await call("POST", `${path}/chapters/${chapter}/approve`, {
+      data: { lines: seen.map((one) => one.id) },
+    });
+    // Lines with a warning are approved one by one.
+    for (const one of lines)
+      if (one.factual && one.state === "look_at_this")
+        await call("POST", `${path}/lines/${one.id}/approve`);
+  }
   await approve("script");
   await approve("publication", "me");
   return version;
