@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from api.episodes import sample
-from api.speech.audio_jobs import queue_episode
+from api.speech.audio_jobs import queue_episode, use_fallback
 from api.speech.catalogue import queue_catalogue
 from workers.main import HANDLERS
 from workers.queue import Pool, work_once
@@ -22,7 +22,7 @@ TABLES = (
 
 def drain(engine: Engine, pool: Pool) -> int:
     done = 0
-    while work_once(engine, pool, HANDLERS[pool]):
+    while work_once(engine, pool, HANDLERS[pool], gave_up=use_fallback):
         done += 1
     return done
 

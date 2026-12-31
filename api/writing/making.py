@@ -18,6 +18,7 @@ from api.models import contract
 from api.models.settings import model
 from api.playback.model import Item, Segment
 from api.playback.playlist import read_items
+from api.speech import audio_jobs
 from api.speech import say as speech_rules
 from api.speech.renders import respelled
 from api.speech.settings import settings
@@ -241,9 +242,9 @@ def chapters(connection: Connection, version: UUID) -> list[Chapter]:
     overruled = set(connection.execute(text(query), who).scalars())
     query = """
         select chapter, lines, duration_ms from chapter_audio
-        where episode_version_id = :id and voices = cast(:voices as jsonb) and provider = :provider
+        where episode_version_id = :id and voices = cast(:voices as jsonb) and provider = any(:engines)
     """
-    now = {"voices": json.dumps(branch.voices), "provider": settings().provider}
+    now = {"voices": json.dumps(branch.voices), "engines": audio_jobs.engines()}
     files = {
         (r.chapter, r.lines): r.duration_ms for r in connection.execute(text(query), who | now)
     }
@@ -542,8 +543,10 @@ def _published(connection: Connection, version: UUID) -> bool:
 
 def _gave_up(connection: Connection, version: UUID, row: Any) -> str | None:
     query = """
-        select error from job where state = 'failed' and payload ->> 'episode_version_id' = :id
+        select error from job j where state = 'failed' and payload ->> 'episode_version_id' = :id
           and (payload ->> 'run')::int = :run
+          -- The fallback engine has taken this one over.
+          and not exists (select 1 from job n where n.key = 'fallback:' || j.id)
         order by finished_at desc limit 1
     """
     found = connection.execute(text(query), {"id": str(version), "run": row.run}).scalar()

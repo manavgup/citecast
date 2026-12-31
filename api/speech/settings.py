@@ -8,14 +8,23 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from api.speech.contract import RejectedError, SpeechProvider
+from api.speech.contract import NotAllowedError, RejectedError, SpeechProvider
 from api.speech.fake import FakeProvider
 from api.speech.kokoro import KokoroProvider
+from api.speech.openai_compatible import OpenAICompatibleProvider
 
 FILE = Path(__file__).with_name("settings.toml")
+
+
+def _server() -> SpeechProvider:
+    offered = read(raw(), "openai_compatible").voices
+    return OpenAICompatibleProvider(tuple(offered.values()))
+
+
 ADAPTERS: dict[str, Callable[[], SpeechProvider]] = {
     "fake": FakeProvider,
     "kokoro": KokoroProvider,
+    "openai_compatible": _server,
 }
 
 
@@ -26,6 +35,7 @@ class Settings:
     labels: dict[str, str]
     pronunciations: dict[str, str]
     words_a_minute: int = 150
+    fallback: str | None = None  # another engine, only if an administrator names one
 
     def voice(self, name: str) -> str:
         if name not in self.voices:
@@ -33,7 +43,7 @@ class Settings:
         return self.voices[name]
 
 
-def read(found: dict[str, Any], provider: str | None) -> Settings:
+def read(found: dict[str, Any], provider: str | None, fallback: str | None = None) -> Settings:
     provider = provider or found["provider"]
     if provider not in ADAPTERS:
         raise ValueError(f"Unknown speech provider: {provider}")
@@ -47,7 +57,12 @@ def read(found: dict[str, Any], provider: str | None) -> Settings:
         raise ValueError("Two voices would sound the same.")
     labels = {name: row["label"] for name, row in offered.items()}
     rate = found.get("words_a_minute", {}).get(provider, 150)
-    return Settings(provider, voices, labels, found["pronunciations"], rate)
+    if fallback:
+        if fallback == provider:
+            raise ValueError("The fallback must be another engine.")
+        if missing := voices.keys() - read(found, fallback).voices.keys():
+            raise ValueError(f"The fallback has no voice for {sorted(missing)}")
+    return Settings(provider, voices, labels, found["pronunciations"], rate, fallback)
 
 
 def raw() -> dict[str, Any]:
@@ -55,13 +70,20 @@ def raw() -> dict[str, Any]:
 
 
 @cache
-def settings() -> Settings:
-    return read(raw(), os.environ.get("SPEECH_PROVIDER"))
+def settings(fallback: bool = False) -> Settings:
+    """The engine in use, or the fallback with its own names for the same voices."""
+    found = raw()
+    name = os.environ.get("SPEECH_FALLBACK") or found.get("fallback")
+    if not fallback:
+        return read(found, os.environ.get("SPEECH_PROVIDER"), name)
+    if not name:
+        raise NotAllowedError("No fallback is set.")
+    return read(found, name)
 
 
 @cache
-def provider() -> SpeechProvider:
-    chosen = ADAPTERS[settings().provider]()
+def provider(fallback: bool = False) -> SpeechProvider:
+    chosen = ADAPTERS[settings(fallback).provider]()
     if chosen.capabilities().commercial:
-        raise ValueError("A commercial provider is not allowed.")
+        raise NotAllowedError("A commercial provider is not allowed.")
     return chosen

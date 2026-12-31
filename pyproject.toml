@@ -32,6 +32,8 @@ speech = [
     "onnxruntime",
     "spacy>=3.8,<3.9",
 ]
+# Only to check finished audio by writing down what it says (tools/listen_back.py).
+listen = ["numpy", "sherpa-onnx"]
 
 [tool.uv]
 package = false

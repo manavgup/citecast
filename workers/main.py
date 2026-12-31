@@ -16,7 +16,7 @@ from api.database import engine
 from api.documents.jobs import embed_passages, read_document
 from api.playback.answers import answer
 from api.review.lines import check_edited
-from api.speech.audio_jobs import answer_audio, voice_audio
+from api.speech.audio_jobs import answer_audio, use_fallback, voice_audio
 from api.speech.catalogue import catalogue_audio
 from api.writing.claims import extract_claims
 from api.writing.making import fails_at_once
@@ -59,7 +59,7 @@ def run(
     with engine().connect() as connection:
         connection.execute(text("select 1 from job limit 1"))
     print(f"The {pool} worker is ready.", flush=True)
-    work(engine(), pool, handlers, stop, hold, limit)
+    work(engine(), pool, handlers, stop, hold, limit, use_fallback)
     print(f"The {pool} worker has stopped.", flush=True)
 
 

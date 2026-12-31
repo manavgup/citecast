@@ -81,7 +81,7 @@ class KokoroProvider:
         return json.loads(file.read_text(encoding="utf-8"))
 
     def capabilities(self) -> Capabilities:
-        return Capabilities("kokoro", "1.0+misaki-0.9.4", False, 2000, tuple(self._styles))
+        return Capabilities("kokoro", "1.0+misaki-0.9.4", False, 2000, True, tuple(self._styles))
 
     def _sounds(self, text: str) -> list[str]:
         """The sounds of each word. Fails on an unknown word, because a guess could be wrong."""

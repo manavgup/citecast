@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -10,11 +11,19 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, Engine, text
 
 from api.playback.model import Segment
-from api.speech import audio
+from api.speech import audio, word_times
 from api.speech import say as rules
-from api.speech.contract import RejectedError, SpeechRequest, check
+from api.speech.contract import (
+    BadOutputError,
+    RejectedError,
+    SpeechError,
+    SpeechRequest,
+    check,
+)
 from api.speech.settings import provider, settings
 from api.storage import FileStore
+
+log = logging.getLogger(__name__)
 
 
 def respelled(connection: Connection, version: UUID) -> dict[str, str]:
@@ -50,14 +59,19 @@ def _script_words(segment: Segment, spoken: rules.Spoken, refused: tuple[str, ..
     return found or list(refused)
 
 
-def _key(segment: Segment, voice: str, spoken: str) -> str:
-    can = provider().capabilities()
+def _key(segment: Segment, voice: str, spoken: str, fallback: bool) -> str:
+    can = provider(fallback).capabilities()
     parts = [
         # The script is part of the key, because the times are for its words.
         [[sentence.id, *sentence.words] for sentence in segment.sentences],
         spoken,
-        [can.provider, can.model_version, settings().voice(voice), rules.VERSION, audio.VERSION],
+        [
+            *[can.provider, can.model_version, settings(fallback).voice(voice)],
+            *[rules.VERSION, audio.VERSION],
+        ],
     ]
+    if not can.word_timings:
+        parts.append(word_times.VERSION)
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -96,16 +110,51 @@ def _save(connection: Connection, segment: Segment, row: dict[str, Any]) -> None
     )
 
 
+def _speak(request: SpeechRequest, fallback: bool) -> tuple[audio.Finished, bytes]:
+    """The finished sound, and the file for the player. Bad output is asked for once more."""
+    for last_try in (False, True):
+        try:
+            made = word_times.with_times(request, provider(fallback).synthesize(request))
+            words = check(request, made)
+            done = audio.finish(made.samples, words)
+            return done, audio.for_player(done.samples)
+        except BadOutputError:
+            if last_try:
+                raise
+    raise AssertionError
+
+
 def render(
     engine: Engine,
     store: FileStore,
     segment: Segment,
     voice: str,
     say: Mapping[str, str] | None = None,
+    *,
+    fallback: bool = False,
+    deadline_ms: int = 60_000,
 ) -> dict[str, Any]:
     """Makes sure this line has finished audio in this voice, and says what was stored."""
-    spoken = _spoken(segment, say or {})
-    key = _key(segment, voice, spoken.text)
+    try:
+        return _render(engine, store, segment, voice, say or {}, fallback, deadline_ms)
+    except SpeechError as error:
+        # A person needs to know which line it was. Why a line was refused could repeat its words.
+        why = "" if isinstance(error, RejectedError) else error
+        log.warning("Line %s was not spoken: %s %s", segment.id, type(error).__name__, why)
+        raise
+
+
+def _render(
+    engine: Engine,
+    store: FileStore,
+    segment: Segment,
+    voice: str,
+    say: Mapping[str, str],
+    fallback: bool,
+    deadline_ms: int,
+) -> dict[str, Any]:
+    spoken = _spoken(segment, say)
+    key = _key(segment, voice, spoken.text, fallback)
     columns = "voice, provider, model_version, cache_key, script_text, spoken_text, file_ref,"
     query = text(f"""
         select {columns} timings_ref, duration_ms, checksum from audio_render
@@ -117,15 +166,13 @@ def render(
         # The same words in the same voice. Only the voice's name could differ.
         row = dict(found) | {"voice": voice}
     else:
-        request = SpeechRequest(spoken.text, settings().voice(voice))
+        request = SpeechRequest(spoken.text, settings(fallback).voice(voice), deadline_ms)
         try:
-            made = provider().synthesize(request)
+            done, encoded = _speak(request, fallback)
         except RejectedError as error:
             words = _script_words(segment, spoken, error.words)
             raise RejectedError(str(error), tuple(words)) from None
-        check(request, made)
-        done = audio.finish(made.samples, made.words)
-        file = store.put(audio.for_player(done.samples), "m4a")
+        file = store.put(encoded, "m4a")
         times = {
             "duration_ms": done.duration_ms,
             "master_ref": store.put(audio.wav(done.samples), "wav"),
@@ -136,7 +183,7 @@ def render(
         checksum = hashlib.sha256(store.read(file)).hexdigest()
         if not file.startswith(checksum):
             raise OSError("The stored audio is not what was written.")
-        can = provider().capabilities()
+        can = provider(fallback).capabilities()
         row = {
             "voice": voice,
             "provider": can.provider,

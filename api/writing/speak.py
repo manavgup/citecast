@@ -22,7 +22,7 @@ def chapter_audio(payload: dict[str, Any]) -> Commit:
         return audio_jobs.chapter_audio(payload)
     version, number = UUID(payload["episode_version_id"]), payload["chapter"]
     try:
-        row = audio_jobs.speak_chapter(version, number)
+        row = audio_jobs.speak_chapter(version, number, payload.get("fallback", False))
     except RejectedError as error:
         if not error.words:
             raise

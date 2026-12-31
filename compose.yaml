@@ -44,6 +44,10 @@ x-python: &python
     EMBEDDING_QUERY: ${EMBEDDING_QUERY:-}
     EMBEDDING_TIMEOUT: ${EMBEDDING_TIMEOUT:-}
     EMBEDDING_CA_FILE: ${EMBEDDING_CA_FILE:-}
+    # Another engine, and one to fall back to (ES-03 sections 3 and 9). Empty means none.
+    SPEECH_ADDRESS: ${SPEECH_ADDRESS:-}
+    SPEECH_MODEL: ${SPEECH_MODEL:-}
+    SPEECH_FALLBACK: ${SPEECH_FALLBACK:-}
   volumes: ["files:/files", "./speech-files:/speech:ro", "./certificates:/certificates:ro"]
 
 services:
