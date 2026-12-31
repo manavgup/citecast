@@ -201,6 +201,13 @@ for (const { name, who, ...size } of SIZES) {
       .getByRole("region", { name: "Ask a question" })
       .getByRole("button", { name: "Close", exact: true })
       .click();
+  /** Without scrolling. "Visible" is not enough: that is also true far above the screen. */
+  const onScreen = async (label) => {
+    const box = await button(label).boundingBox();
+    const inside =
+      box && box.y >= 0 && box.y + box.height <= size.viewport.height;
+    assert.ok(inside, `"${label}" is on the screen: ${JSON.stringify(box)}`);
+  };
   const tab = (label) => page.getByRole("tab", { name: label }).click();
   /** The spoken word can be seen, and nothing is wider than the screen. */
   const inView = async (label, on = page) => {
@@ -371,7 +378,7 @@ for (const { name, who, ...size } of SIZES) {
 
   await page.reload();
   await page.getByRole("button", { name: "Resume" }).waitFor();
-  await picture("Resume after a refresh");
+  await onScreen("Resume");
   await page.locator(".answer").waitFor();
   await page.getByRole("button", { name: "Resume", exact: true }).waitFor();
   const place = await page.locator(".turn.now .said").innerText();
@@ -414,6 +421,7 @@ for (const { name, who, ...size } of SIZES) {
     .waitFor();
   const stayed = await page.locator(".turn.now .said").innerText();
   assert.equal(stayed, here, "The other device does not move this place");
+  await onScreen("Continue from the other device");
   await picture("Continue from the other device");
   await page.getByRole("button", { name: "Stay here", exact: true }).click();
 
