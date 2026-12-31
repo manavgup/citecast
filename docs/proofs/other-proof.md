@@ -4,3 +4,4 @@ Most requirements are proved by tests that run on every pull request. This page 
 
 | Test or task | How it was proved | By | Date |
 | --- | --- | --- | --- |
+| M2.2 | GitHub blocked pull request 5 from merging, because "All checks" had failed and the rule on `main` requires it | Claude, from GitHub's own status | 2026-12-31 |

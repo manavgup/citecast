@@ -43,7 +43,7 @@ You need Docker with Compose 2, and `make`. On a Mac, `xcode-select --install` p
 make start
 ```
 
-This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. There is nothing to play yet. `make stop` stops everything and keeps the data.
+This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. There is nothing to play yet. Two test people exist, `ana` and `ben`, both with the password `citecast`. `make stop` stops everything and keeps the data.
 
 ## Run the checks
 
@@ -63,6 +63,7 @@ Every pull request runs the same checks, plus a security scan and a clean start.
 - Every requirement has an ID and a test. IDs are never reused.
 - The version of a spec on `main` is the approved one.
 - `main` changes only through a pull request, including for the owner (D21).
+- Each open task has a GitHub issue, and its pull request closes it.
 - Pull requests name the requirement IDs they meet, and are [proved and reviewed](docs/review.md) before a merge.
 - A person approves every merge. An agent may write code but may not approve it.
 - Use public documents only, until models and hosting are approved for internal ones.

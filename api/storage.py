@@ -1,0 +1,127 @@
+"""Files for audio and timings, behind an interface.
+
+A file is named after its content, so finished audio cannot change and equal files are stored
+once. A player gets a short-lived address that works only for the listener it was made for.
+"""
+
+import hashlib
+import hmac
+import os
+import re
+import tempfile
+import time
+from functools import cache
+from pathlib import Path
+from typing import Annotated, Protocol
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
+
+from api.access.sign_in import Listener
+
+TYPES = {"wav": "audio/wav", "m4a": "audio/mp4", "json": "application/json"}
+REF = re.compile(r"[0-9a-f]{64}\.(?:wav|m4a|json)")
+ADDRESS_SECONDS = 15 * 60
+
+
+class FileStore(Protocol):
+    def put(self, data: bytes, kind: str) -> str:
+        """Stores a file and returns its reference. Storing the same bytes again does nothing."""
+        ...
+
+    def read(self, ref: str) -> bytes: ...
+
+    def address(self, ref: str, listener: UUID) -> str:
+        """A web address that works for this listener for a short time."""
+        ...
+
+
+class LocalStore:
+    """Files in a folder, served by the API. For one machine."""
+
+    def __init__(self, folder: Path, key: str) -> None:
+        if len(key) < 32:
+            raise ValueError("FILE_SIGNING_KEY needs at least 32 characters.")
+        self._folder = folder
+        self._key = key.encode()
+
+    def path(self, ref: str) -> Path:
+        if not REF.fullmatch(ref):
+            raise FileNotFoundError(ref)
+        return self._folder / ref[:2] / ref
+
+    def put(self, data: bytes, kind: str) -> str:
+        if kind not in TYPES:
+            raise ValueError(f"Cannot store {kind} files.")
+        ref = f"{hashlib.sha256(data).hexdigest()}.{kind}"
+        target = self.path(ref)
+        if target.exists():
+            return ref
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Written beside its final place and then renamed, so nobody can read half a file.
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as file:
+            try:
+                file.write(data)
+                file.flush()
+                os.fsync(file.fileno())
+                os.chmod(file.name, 0o440)
+                os.replace(file.name, target)
+            except BaseException:
+                Path(file.name).unlink(missing_ok=True)
+                raise
+        return ref
+
+    def read(self, ref: str) -> bytes:
+        return self.path(ref).read_bytes()
+
+    def _sign(self, ref: str, listener: UUID, expires: int) -> str:
+        message = f"{ref}\n{listener}\n{expires}".encode()
+        return hmac.new(self._key, message, hashlib.sha256).hexdigest()
+
+    def address(self, ref: str, listener: UUID) -> str:
+        self.path(ref)
+        expires = int(time.time()) + ADDRESS_SECONDS
+        return f"/files/{ref}?expires={expires}&signature={self._sign(ref, listener, expires)}"
+
+    def check(self, ref: str, listener: UUID, expires: int, signature: str) -> None:
+        if not hmac.compare_digest(self._sign(ref, listener, expires), signature):
+            raise PermissionError("not_found")
+        if expires <= time.time():
+            raise PermissionError("address_expired")
+
+
+@cache
+def store() -> LocalStore:
+    return LocalStore(Path(os.environ["FILES_DIR"]), os.environ["FILE_SIGNING_KEY"])
+
+
+router = APIRouter()
+
+
+@router.api_route("/files/{ref}", methods=["GET", "HEAD"])
+def get_file(
+    ref: str,
+    expires: int,
+    signature: Annotated[str, Query(pattern="^[0-9a-f]{64}$")],
+    listener: Listener,
+) -> FileResponse:
+    """Answers range requests too. Without them, seeking restarts a file from its beginning."""
+    try:
+        store().check(ref, listener, expires, signature)
+        path = store().path(ref)
+        if not path.is_file():
+            raise FileNotFoundError(ref)
+    except PermissionError as refused:
+        code = str(refused)
+        raise HTTPException(403 if code == "address_expired" else 404, {"code": code}) from None
+    except FileNotFoundError:
+        raise HTTPException(404, {"code": "not_found"}) from None
+    return FileResponse(
+        path,
+        media_type=TYPES[ref.rsplit(".", 1)[1]],
+        headers={
+            "Cache-Control": f"private, max-age={ADDRESS_SECONDS}",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

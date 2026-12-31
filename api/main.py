@@ -1,12 +1,17 @@
-"""The API. Only its health checks exist so far."""
+"""The API."""
 
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from api import storage
+from api.access import sign_in
 from api.database import engine
 
 app = FastAPI(title="Citecast")
+app.add_middleware(sign_in.SignInRequired)
+app.include_router(sign_in.router)
+app.include_router(storage.router)
 
 
 @app.get("/health")

@@ -8,6 +8,10 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Connection, Engine, create_engine, text
 
+from api import database
+from api.access import test_users
+from api.tests.api_client import PASSWORD
+
 
 @pytest.fixture(scope="session")
 def database_url() -> str:
@@ -35,3 +39,16 @@ def db(engine: Engine) -> Iterator[Connection]:
         connection.execute(text("set role citecast_app"))
         yield connection
         connection.rollback()
+
+
+@pytest.fixture
+def people(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    """The test users ana and ben, in the database that the API itself uses."""
+    monkeypatch.setenv("TEST_USER_PASSWORD", PASSWORD)
+    database.engine.cache_clear()
+    assert test_users.main() == 0
+    yield engine
+    database.engine().dispose()
+    database.engine.cache_clear()
+    with engine.begin() as owner:
+        owner.execute(text("truncate listener cascade"))
