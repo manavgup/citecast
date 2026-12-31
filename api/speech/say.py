@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 # Part of the key that finds stored audio. Change it whenever this file changes what is said.
-VERSION = "3"
+VERSION = "4"
 
 ONES = [
     "zero",
@@ -39,9 +39,16 @@ ORDINAL = re.compile(r"(\d{1,3})(?:st|nd|rd|th)")
 QUARTER = re.compile(r"(Q|H|FY)([1-9]\d{0,3})")
 YEAR = re.compile(r"(?:19|20)\d\d")
 # "Tier II" would be read "Tier I I". "I" alone is a word, except after one of these.
-ROMAN = re.compile(r"[IVX]{2,}")
+ROMAN = re.compile(r"[IVX]{2,}(?:[-–—].*)?")
+ONE_ROMAN = re.compile(r"[IVX](?:[-–—].*)?")
+SHORT_MONTHS = frozenset("Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec".split())
+SHORT_SCALES = frozenset(["k", "m", "mm", "mn", "b", "bn", "t", "tn"])
 NUMBERED = frozenset(
-    ["Basel", "Category", "Class", "Level", "Part", "Phase", "Tier", "Type", "Volume"]
+    [
+        *["Act", "Annex", "Appendix", "Article", "Basel", "Category", "Chapter", "Class", "Group"],
+        *["Level", "Part", "Phase", "Pillar", "Round", "Schedule", "Section", "Stage", "Step"],
+        *["Tier", "Title", "Type", "Volume", "War"],
+    ]
 )
 MONTHS = frozenset(
     [
@@ -150,7 +157,8 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
     for index, (part, core) in enumerate(zip(parts, cores, strict=True)):
         after = cores[index + 1] if index + 1 < len(cores) else ""
         before = cores[index - 1] if index else ""
-        _refuse_what_is_unclear(words, parts, index)
+        if core not in pronunciations:
+            _refuse_what_is_unclear(words, parts, index)
         # Punctuation shapes the voice, but quotation marks and brackets only confuse it.
         end = "".join(mark for mark in part[3] if mark in ".,;:!?…")
         owner = ""
@@ -168,7 +176,12 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
             value = int(match[2])
             said = year(value) if value >= 1900 else number(value)
             text = f"{' '.join(match[1])} {said}"
-        elif before in MONTHS and not parts[index - 1][3] and _is_day(core) and after not in SCALES:
+        elif (
+            before in MONTHS
+            and not parts[index - 1][3]
+            and _is_day(core)
+            and after.lower() not in SCALES
+        ):
             text = ordinal(int(core))
         elif match := NUMBER.fullmatch(core):
             text = _amount(match, after.lower())
@@ -188,18 +201,31 @@ def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], 
     part, core = parts[index], parts[index][2]
     before = parts[index - 1] if index else None
     after = parts[index + 1][2] if index + 1 < len(parts) else ""
+    # "($4 million)"
+    closes_after = after.lower() in SCALES and ")" in parts[index + 1][3]
     why = ""
     if NUMBER.fullmatch(core) and re.match(r"\$?0\d", core):
         why = "starts with a zero"
-    elif NUMBER.fullmatch(core) and "(" in part[1] and ")" in part[3]:
+    elif NUMBER.fullmatch(core) and "(" in part[1] and (")" in part[3] or closes_after):
         why = "may be a loss, as brackets mean in accounts"
-    elif ROMAN.fullmatch(core) or (core == "I" and before and before[2] in NUMBERED):
+    elif ROMAN.fullmatch(core) or (
+        ONE_ROMAN.fullmatch(core) and before and before[2] in NUMBERED and not before[3]
+    ):
         why = "may be a Roman numeral"
     elif before and _is_money(words[index - 1]) and re.match(r"hundred\b", core, re.I):
         why = "is an amount in hundreds"
     elif before and _is_money(words[index - 1]) and "-" in core:
         if core.lower().split("-")[0] in SCALES:
             why = "joins an amount to other words"
+    elif before and _is_money(words[index - 1]) and core.lower() in SHORT_SCALES:
+        why = "is a short form of an amount"
+    elif before and before[2] in SHORT_MONTHS and _is_day(core):
+        why = "follows a short month name"
+    elif core in ("and", "to", "or") and before and _is_money(words[index - 1]):
+        # "Between $5 and $10 million" may start at five dollars or at five million.
+        last = parts[index + 2][2].lower() if index + 2 < len(parts) else ""
+        if not before[3] and _is_money(words[index + 1]) and last in SCALES:
+            why = "joins two amounts, and only one of them says how large it is"
     elif before and before[2] in MONTHS and not before[3] and _is_day(core):
         # "March 5." and "March 5, 2026" are dates. "In March 5 people" may not be.
         clear = part[3] or YEAR.fullmatch(after) or after.lower() in SCALES or not after

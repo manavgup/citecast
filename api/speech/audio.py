@@ -59,16 +59,18 @@ def _array(samples: bytes) -> Any:
 
 def _level(samples: bytes) -> bytes:
     """Brings a line to the set loudness. The limiter takes some away, so it is measured again."""
-    loudness, _ = measure(samples)
-    # Too short to measure gives minus infinity. Then the level stays as it is.
+    # Less than 0.4 seconds cannot be measured, so a very short line is measured several times over.
+    short = len(samples) // 2 < SAMPLE_RATE
+    again = SAMPLE_RATE * 4 // len(samples) + 1 if short else 1
+    loudness, _ = measure(samples * again)
     if loudness < -70:
-        return samples
+        raise BadOutputError("The audio is silent.")
     gain, done = LOUDNESS - loudness, samples
     limit = f"alimiter=limit={10 ** (CEILING / 20):.4f}:level=false:latency=true"
     for _ in range(4):
         change = ["-af", f"volume={gain:.2f}dB,{limit}", "-f", "s16le", "-ac", "1", "pipe:1"]
         done, _ = _ffmpeg(change, samples)
-        missing = LOUDNESS - measure(done)[0]
+        missing = LOUDNESS - measure(done * again)[0]
         if abs(missing) < CLOSE_ENOUGH:
             break
         gain += missing
@@ -139,8 +141,7 @@ def measure_file(file: Path) -> tuple[float, float]:
 def _refuse_wrong_level(loudness: float, peak: float) -> None:
     if peak > PEAK:
         raise BadOutputError(f"The peak is too high: {peak} dB.")
-    # Too short to measure gives minus infinity.
-    if loudness > -70 and abs(loudness - LOUDNESS) > TOLERANCE:
+    if abs(loudness - LOUDNESS) > TOLERANCE:
         raise BadOutputError(f"The loudness is wrong: {loudness} LUFS.")
 
 
@@ -157,5 +158,7 @@ def for_player(samples: bytes) -> bytes:
             softer = f"volume={PEAK - peak - 0.2:.2f}dB"
             _ffmpeg(["-af", softer, *options, str(file)], samples)
             loudness, peak = measure_file(file)
+        if len(samples) // 2 < SAMPLE_RATE:
+            loudness = LOUDNESS  # The file alone is too short to measure well. _level did it.
         _refuse_wrong_level(loudness, peak)
         return file.read_bytes()

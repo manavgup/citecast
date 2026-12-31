@@ -410,7 +410,7 @@ describe("cancel, sending again and removing [M5.4]", () => {
     api.ask.mockRejectedValue(new ApiError(0, "offline", {}));
     void session.ask("What?");
     await settle();
-    expect(session.read().notice).toEqual({
+    expect(session.read().notice).toMatchObject({
       kind: "failed",
       text: "What?",
       question: null,

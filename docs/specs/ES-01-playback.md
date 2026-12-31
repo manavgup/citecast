@@ -138,7 +138,7 @@ stateDiagram-v2
 **Rules**
 
 1. If the listener asks while paused, playback starts when the answer is ready: the rest of the sentence, the answer, and then it pauses again. Without the rest of the sentence, those words would never be heard.
-2. Playing or seeking in Asking moves to Playing. The question continues in the background and becomes a late answer (PLY-011).
+2. Playing or seeking in Asking moves to Playing. The question continues in the background and becomes a late answer (PLY-011). Pausing in Asking does the same, and the podcast stays paused.
 3. After 8 seconds in Asking, play the bridge "I will add that when it is ready" and resume.
 4. Not covered: play the spoken reply, show the reason, then resume. Nothing is added to the playlist.
 5. Text only: show the checked text, then resume.

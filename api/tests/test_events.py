@@ -172,6 +172,7 @@ def test_signing_out_ends_the_stream(
     player: Player, studio: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(events, "LOOK_SECONDS", 0.01)
+    monkeypatch.setattr(events, "SIGN_IN_SECONDS", 0.0)
     still = [True, True, False]
 
     async def listen() -> int:

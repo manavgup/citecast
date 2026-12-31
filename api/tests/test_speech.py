@@ -25,6 +25,7 @@ from api.speech.contract import (
     SpeechProvider,
     SpeechRequest,
     SpeechResult,
+    SpokenWord,
     UnavailableError,
     check,
 )
@@ -102,7 +103,8 @@ def test_every_engine_gives_audio_with_a_time_for_each_word(
         done = audio.finish(made.samples, made.words)
         audio.for_player(done.samples)
         assert not any(done.samples[-2 * SAMPLE_RATE // 10 :]), "Silence at the end"
-        assert any(done.samples[: 2 * SAMPLE_RATE * 6 // 100]), "No long silence at the start"
+        start = array.array("h", done.samples[: 2 * SAMPLE_RATE * 6 // 100])
+        assert max(map(abs, start)) > audio.QUIET * 32767, "No long silence at the start"
 
 
 @pytest.mark.proves("M4.1")
@@ -156,6 +158,16 @@ def test_a_file_that_is_too_quiet_or_too_loud_is_refused() -> None:
         audio.for_player(quiet)
     with pytest.raises(BadOutputError, match=r"loudness|peak"):
         audio.for_player(loud)
+
+
+@pytest.mark.proves("M4.6")
+@pytest.mark.parametrize("length", [100, 250, 390, 395, 399, 401, 900, 1100])
+def test_a_very_short_line_gets_the_same_loudness(length: int) -> None:
+    tone = settings.ADAPTERS["fake"]().synthesize(SpeechRequest("a b c d e", "low"))
+    part = tone.samples[: 48 * length]
+    done = audio.finish(part, (SpokenWord(0, length),)).samples
+    audio.for_player(done)
+    assert abs(audio.measure(done * 20)[0] - audio.LOUDNESS) < 1
 
 
 @pytest.mark.proves("M4.6")

@@ -102,8 +102,8 @@ const EVENTS: Record<string, (s: Setup) => Promise<void> | void> = {
 const TABLE: Record<string, string> = {
   //                 ready    playing   paused   finishing asking   reply    ended
   play: "            playing  -         playing  -         playing  -        playing",
-  pause: "           -        paused    -        paused    -        paused   -",
-  seek: "            -        -         -        playing   playing  playing  paused",
+  pause: "           -        paused    -        paused    paused   paused   -",
+  seek: "            -        -         -        playing   playing  playing  playing",
   ask: "             asking   finishing asking   -         -        -        asking",
   cancel: "          -        -         -        playing   playing  playing  -",
   "sentence ends": " -        -         -        asking    -        -        -",
