@@ -1,8 +1,16 @@
 # Tests empty this database. It is separate from the one that `make start` uses.
 export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/citecast_test
 
-.PHONY: start stop verify-start evidence setup check
+# Real voices if they have been fetched, or else test tones.
+export SPEECH_PROVIDER ?= $(if $(wildcard speech-files/kokoro-v1.0-lengths.onnx),kokoro,fake)
+
+.PHONY: voices start stop verify-start evidence setup check
+# About 350 MB, once.
+voices:
+	uv run --with onnx==1.24.0 python -m tools.get_voices
+
 start:
+	mkdir -p speech-files
 	docker compose up --build --wait
 
 stop:
@@ -16,7 +24,11 @@ verify-start:
 	test "$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/me)" = 401
 	curl -fsS -c /tmp/citecast-cookie -H 'Content-Type: application/json' -d '{"name": "ana", "password": "citecast"}' http://localhost:8000/sessions
 	curl -fsS -b /tmp/citecast-cookie http://localhost:8000/me | grep -q ana
-	docker compose logs test-data | grep "Sample episode ready"
+	docker compose logs test-data | grep "Sample episode loaded"
+	@echo "Waiting for the audio of both sample episodes"
+	for try in $$(seq 300); do \
+	  test "$$(curl -fsS -b /tmp/citecast-cookie http://localhost:8000/episodes | grep -o '"title"' | wc -l)" = 2 && exit 0; \
+	  sleep 2; done; docker compose logs worker-background; exit 1
 	docker compose exec -T api python -c "from api.storage import store; store().put(b'{}', 'json')"
 	docker compose logs worker-live | grep "live worker is ready"
 	docker compose logs worker-background | grep "background worker is ready"
@@ -43,7 +55,8 @@ check:
 	uv run ruff format --check .
 	uv run ruff check .
 	uv run pyright
-	uv run pytest --junitxml=reports/python.xml
+	uv run pytest -m "not voices" --junitxml=reports/python.xml
+	uv run pytest -m voices --junitxml=reports/voices.xml
 	python3 -m tools.check_specs
 	uv run pip-audit
 	npm --prefix web audit --audit-level=moderate
@@ -52,5 +65,5 @@ check:
 	npm --prefix web run lint
 	npm --prefix web run types
 	npm --prefix web test -- --reporter=default --reporter=junit --outputFile.junit=../reports/web.xml
-	uv run python -m tools.proof --python reports/python.xml --web reports/web.xml --job M2.1=github-only
+	uv run python -m tools.proof --python reports/python.xml --python reports/voices.xml --web reports/web.xml --job M2.1=github-only
 	npm --prefix web run build

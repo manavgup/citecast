@@ -14,8 +14,22 @@ dev = [
     "ruff",
 ]
 
+# The local voices. The API works without them; the workers need them (decision D28).
+speech = [
+    "en-core-web-sm",
+    "misaki==0.9.4",
+    "num2words",
+    "numpy",
+    "onnxruntime",
+    "spacy>=3.8,<3.9",
+]
+
 [tool.uv]
 package = false
+default-groups = ["dev", "speech"]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
 
 [tool.ruff]
 line-length = 100
@@ -24,6 +38,10 @@ extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
+# Turning a line of words into a list of 12 strings makes it harder to read.
+ignore = ["SIM905"]
+# Scripts use typographic quotation marks and dashes.
+allowed-confusables = ["‘", "’", "–"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S603", "S608"]
@@ -39,4 +57,5 @@ venv = ".venv"
 testpaths = ["api/tests", "tools/tests", "workers/tests"]
 pythonpath = ["."]
 addopts = "--strict-markers"
+markers = ["voices: uses the real voice files, and is slow"]
 filterwarnings = ["error"]

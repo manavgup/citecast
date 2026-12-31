@@ -13,10 +13,18 @@ from types import FrameType
 from sqlalchemy import text
 
 from api.database import engine
+from api.playback.answers import answer
+from api.speech.audio_jobs import answer_audio, chapter_audio, voice_audio
 from workers.queue import Handler, Pool, work
 
-# Each kind of job is added with the feature that needs it. The first is speech, in M4.
-HANDLERS: dict[Pool, dict[str, Handler]] = {"live": {}, "background": {}}
+HANDLERS: dict[Pool, dict[str, Handler]] = {
+    "live": {"answer": answer},
+    "background": {
+        "answer_audio": answer_audio,
+        "chapter_audio": chapter_audio,
+        "voice_audio": voice_audio,
+    },
+}
 
 
 def run(

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.4, 2026-12-30. The database keeps finished audio unchanged and requires its file, times, length and checksum |
+| Version | 0.5, 2026-12-31. Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -88,7 +88,7 @@ class SpeechResult:
 
 | Adapter | Use |
 | --- | --- |
-| `kokoro` | Default, through a self-hosted Kokoro-FastAPI service |
+| `kokoro` | Default. The model runs inside the worker, with no service and no network (D28) |
 | `openai_compatible` | Any other server with the same style of endpoint; proves the contract |
 | `fake` | Tests: predictable tones and exact timings |
 
@@ -126,7 +126,7 @@ One script word can become several spoken ones.
 
 Normalization returns the spoken text and a map from each script word to its spoken tokens. If a token cannot be matched, share the time between its neighbours and record a warning. More than 2% of unmatched words in a segment is `BadOutput`.
 
-Kokoro-FastAPI also changes text before speaking it. Turn its own normalization off if it allows that. Otherwise, compare the text it reports with the text we sent. Proof A must settle which.
+Nothing is guessed. What can be read in two ways fails too, such as "In May 5 people", an amount in brackets, or a Roman numeral. One rule to know: a plain number from 1900 to 2099 is read as a year, so an amount needs its comma ("2,026"). A number or sign that no rule covers, or a word the engine has no pronunciation for, fails the line. A person then adds it to the pronunciation list.
 
 ### Pronunciation list
 
@@ -139,14 +139,14 @@ entries:
   - { word: "OIDC",  say: "O I D C" }
 ```
 
-Match whole words, longest entry first. Entries use plain respelling so they work with any provider. Do not write a separate capital A: Kokoro reads it as "uh". An adapter may accept phonetic spelling as an extra, but nothing depends on it.
+Each entry is for one whole word. Entries use plain respelling so they work with any provider. Do not write a separate capital A: Kokoro reads it as "uh". An adapter may accept phonetic spelling as an extra, but nothing depends on it.
 
 ### Timings file
 
 ```json
 {
-  "render_id": "...",
   "duration_ms": 18400,
+  "master_ref": "the WAV that the player's file was made from",
   "sentences": [
     { "id": "s1", "start_ms": 40, "words": [[40, 180], [180, 520], [520, 930]] }
   ]
@@ -192,7 +192,7 @@ All three must be true: `allow_commercial` is on, the provider is named as `prov
 
 ## 8. Storing and reusing renders
 
-The key is a hash of: spoken text, provider, model version, provider voice, normalizer version and audio format version.
+The key is a hash of: the script's words, spoken text, provider, model version, provider voice, normalizer version and audio format version. The script is included because the times are for its words.
 
 ```sql
 create table audio_render (
@@ -216,6 +216,10 @@ create unique index one_render on audio_render (segment_version_id, cache_key);
 ```
 
 A finished render must have its file, timings, length and checksum. The database then refuses to change or delete it (SPK-009).
+
+A render is written once, when it is finished. Work in progress is in the job queue, so `queued` and `rendering` are not used yet.
+
+**Chapter files.** When every line of a chapter is ready, their WAV masters are joined into one file for the player (ES-01 section 3.2), with 120 ms more silence where the speaker changes. `chapter_audio` keeps one row for each chapter, set of voices and provider. An episode is published when all its chapter files exist.
 
 Two segments with the same key may share a file. Access is always checked against the segment, never the file or key, so sharing gives nobody extra access. The pronunciation list needs no place in the key, because it changes the spoken text.
 
@@ -275,7 +279,7 @@ ES-03 will be extended before phase 3 with a second contract: audio clip in; tex
 | Which voices stay pleasant for 45 minutes? | Section 7 |
 | Can one machine serve live and bulk rendering together? | Section 9 |
 
-Kokoro's licence and features here come from its published pages and have not been tested by us.
+Kokoro's licence comes from its published pages. The library that turns words into sounds is Misaki (Apache-2.0). The proofs used eSpeak, which is GPL and must not be used in the product.
 
 ## 14. Open points
 

@@ -2,15 +2,20 @@
 
 import os
 from collections.abc import Iterator
+from functools import cache
+from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Connection, Engine, create_engine, text
 
-from api import database
+from api import database, storage
 from api.access import test_users
-from api.tests.api_client import PASSWORD
+from api.speech import audio
+from api.speech import settings as speech
+from api.tests import listening
+from api.tests.api_client import PASSWORD, client
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -62,3 +67,30 @@ def people(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
     database.engine.cache_clear()
     with engine.begin() as owner:
         owner.execute(text("truncate listener cascade"))
+
+
+# Encoding is slow, and the test tones are the same in every test.
+_finish, _encode = cache(audio.finish), cache(audio.for_player)
+
+
+@pytest.fixture
+def studio(people: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    """The API's own database and an empty file store, with test tones in place of voices."""
+    monkeypatch.setattr(audio, "finish", _finish)
+    monkeypatch.setattr(audio, "for_player", _encode)
+    monkeypatch.setenv("SPEECH_PROVIDER", "fake")
+    monkeypatch.setenv("FILES_DIR", str(tmp_path))
+    monkeypatch.setenv("FILE_SIGNING_KEY", "k" * 32)
+    for cached in (storage.store, speech.settings, speech.provider):
+        cached.cache_clear()
+    listening.empty(people)
+    yield people
+    listening.empty(people)
+    for cached in (storage.store, speech.settings, speech.provider):
+        cached.cache_clear()
+
+
+@pytest.fixture
+def player(studio: Engine) -> listening.Player:
+    """Ana, with her own copy of the first sample episode."""
+    return listening.Player(client("ana"), studio, listening.publish(studio)).open()

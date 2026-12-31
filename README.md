@@ -2,7 +2,7 @@
 
 An interactive document podcast that turns a set of documents into audio that says only what they support. Listeners can interrupt with a question, and the checked answer becomes part of their own copy.
 
-**Status:** the project starts and its database is being built. There is nothing to play yet.
+**Status:** you can listen to a hand-written episode with local AI voices, ask one of a few prepared questions and hear the answer in your own copy. Scripts and answers are not written by AI yet.
 
 ## Where things are
 
@@ -22,28 +22,29 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.4 | 1 |
-| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.4 | 1 |
-| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.4 | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.5 | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.6 | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.5 | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
 
 Read ES-02 first. The other two use its terms.
 
 ## What happens next
 
-1. Set up the project and its automatic checks (M2).
-2. Build the playlist engine, then the player (M3 to M6).
-3. Test the joining method on a locked iPhone before building screens on it (M5.5).
+1. Finish the live events and new versions (M3.10 and M3.13).
+2. Finish the speech service and the player (M4 to M6).
+3. Test the player on a locked iPhone (M5.5).
 
 ## Start it
 
 You need Docker with Compose 2, and `make`. On a Mac, `xcode-select --install` provides `make`. Ports 3000, 5432 and 8000 must be free.
 
 ```bash
+make voices   # once, about 350 MB. Without it, the hosts are test tones
 make start
 ```
 
-This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. There is nothing to play yet. Two test people exist, `ana` and `ben`, both with the password `citecast`. `make stop` stops everything and keeps the data.
+This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. Making the audio takes a few minutes the first time, and each episode appears when it is ready. Two test people exist, `ana` and `ben`, both with the password `citecast`. `make stop` stops everything and keeps the data.
 
 ## Run the checks
 

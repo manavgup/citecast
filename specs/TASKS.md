@@ -77,25 +77,25 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M3.3** Follow-ups. *Check:* T-BRN-08.
 - [x] **M3.4** Remove and rejoin. *Check:* T-BRN-06.
 - [x] **M3.5** Random sequences of inserts and removals keep the rules in ES-02 section 5 that need no database. *Check:* rules 1, 3 and 5, and saved positions, after every change in 2,000 sequences.
-- [ ] **M3.6** Open a branch and read its playlist. *Check:* T-BRN-11 and T-BRN-12.
-- [ ] **M3.7** Ask, with request IDs and stale-version refusal. *Check:* T-BRN-04 and T-BRN-05.
-- [ ] **M3.8** Commit an insert, a removal or a voice change in one transaction; an insert only after its audio is stored. *Check:* T-BRN-03, T-BRN-02 and T-BRN-13.
-- [ ] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
-- [ ] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
-- [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
-- [ ] **M3.12** Save and return listening progress. *Check:* two devices each keep their place; a third starts at the latest save.
-- [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
-- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
+- [x] **M3.6** Open a branch and read its playlist. *Check:* T-BRN-11 and T-BRN-12.
+- [x] **M3.7** Ask, with request IDs and stale-version refusal. *Check:* T-BRN-04 and T-BRN-05.
+- [x] **M3.8** Commit an insert, a removal or a voice change in one transaction; an insert only after its audio is stored. *Check:* T-BRN-03, T-BRN-02 and T-BRN-13.
+- [x] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
+- [x] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
+- [x] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
+- [x] **M3.12** Save and return listening progress. *Check:* two devices each keep their place; a third starts at the latest save.
+- [x] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
+- [x] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
 
 ## M4. Speech service
 
-- [ ] **M4.1** Provider contract, shared test suite and the `fake` provider. *Check:* the suite passes on `fake`.
-- [ ] **M4.2** Normalization and the word map. *Check:* `CI/CD`, amounts, dates and quotes keep one time for each script word.
-- [ ] **M4.3** Pronunciation list. *Check:* T-SPK-07.
-- [ ] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
+- [x] **M4.1** Provider contract, shared test suite and the `fake` provider. *Check:* the suite passes on `fake`.
+- [x] **M4.2** Normalization and the word map. *Check:* `CI/CD`, amounts, dates and quotes keep one time for each script word.
+- [x] **M4.3** Pronunciation list. *Check:* T-SPK-07.
+- [x] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [ ] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
-- [ ] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
+- [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
 - [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
@@ -105,10 +105,10 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 
 ## M5. Player state, without screens
 
-- [ ] **M5.1** Timeline: position to time and back, original and added length. *Check:* T-PLY-04.
-- [ ] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
+- [x] **M5.1** Timeline: position to time and back, original and added length. *Check:* T-PLY-04.
+- [x] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
 - [ ] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing.
-- [ ] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
+- [x] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
 - [ ] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
 - [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
 - [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.5, 2026-12-31. Section 7.3 gives the order of follow-ups and of questions where chapters meet (D27), and says that each question has its own segment versions |
+| Version | 0.7, 2026-12-31. An event is a notice, and the player loads the playlist (D31). A copy reports a newer version. 0.6: section 8 returns the words, word times, sources and questions with the playlist, which the player could not get before (D29). 0.5 gave the order of follow-ups and of questions where chapters meet (D27) |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -297,6 +297,9 @@ JSON over HTTPS. Every call needs a signed-in user.
 | `DELETE /questions/{id}?branch_version=&include_followups=` | Remove |
 | `PUT /branches/{id}/voices` | Change voices |
 | `GET /branches/{id}/events` | Server-sent events |
+| `GET /episodes` | The newest published version of each episode, with this listener's progress |
+
+Saving and reading the listener's place is in ES-01 section 7.
 
 ### Ask
 
@@ -320,8 +323,12 @@ Returns `202` with `{ "question_id": "...", "state": "captured" }`.
   "branch_id": "...",
   "version": 7,
   "episode_version_id": "...",
+  "newer_version_id": null,
   "title": "Your first change, from spec to pull request",
-  "chapters": [{ "number": 1, "title": "Write the spec" }],
+  "chapters": [
+    { "number": 1, "title": "Write the spec",
+      "audio": { "url": "...", "starts": { "0d2f...": 3120 } } }
+  ],
   "voices": { "host_a": "warm", "host_b": "bright" },
   "items": [
     {
@@ -333,31 +340,36 @@ Returns `202` with `{ "question_id": "...", "state": "captured" }`.
       "sentences": [0, 2],
       "question_id": null,
       "reviewed": true,
-      "render": { "id": "...", "url": "...", "timings_url": "...", "voice": "warm" }
+      "render": { "id": "...", "url": "...", "voice": "warm", "duration_ms": 18400,
+        "sentences": [ "the sentences of the timings file, ES-03 section 5" ] }
     }
-  ]
+  ],
+  "segments": { "0d2f...": [ "its sentences, section 4.1" ] },
+  "passages": { "span_41": { "source": "...", "page": 6, "text": "...", "url": "..." } },
+  "suggestions": ["What counts as a standard change?"],
+  "questions": [ "every question on this copy, as GET /questions/{id} returns it" ]
 }
 ```
 
-`reviewed` is false for every live answer. Audio addresses are short-lived and tied to the listener.
+`reviewed` is false for every live answer. Audio addresses are short-lived and tied to the listener. A chapter's `audio` is its script in one file, and `starts` gives the place of each line in milliseconds. It is null while the file for the chosen voices does not exist. Word times come with the playlist, so opening an episode does not need one more request for each line.
+
+Until documents have tables (ES-04), `passages` and `suggestions` come from the hand-written episode.
+
+A question has its `state`, `text`, `anchor` and `result`. For `not_covered`, the `result` gives the reason, and `say` lists what the hosts say, with audio. None of that joins the playlist.
 
 ### Events
 
-The event ID is the branch version. A reconnecting player sends `Last-Event-ID` and receives everything after it. If the server no longer holds those events, it sends `reload`.
+The stream ends when the listener's sign-in does. An event is a notice that the copy has a new version. The player then loads the playlist, unless it already has that version (decision D31).
 
-```json
-{
-  "version": 7,
-  "kind": "insert",
-  "question_id": "...",
-  "replaced_item_id": "...",
-  "items": [ "the full items that take its place, in order" ]
-}
+```text
+id: 7
+event: change
+data: {"version": 7, "kind": "insert"}
 ```
 
-A player that receives a version other than its own plus one ignores the event and loads the full playlist.
+The event ID is the branch version. A new player says which version it has with `?seen=6`. A reconnecting player sends `Last-Event-ID`. Both receive everything after it. The server ends a stream after 5 minutes, and the browser connects again.
 
-Changes to a question's state are sent on the same stream as `question` messages. They carry no branch version and are not replayed. After a reconnect the player reads `GET /questions/{id}` for anything it is waiting on.
+Changes to a question's state are sent on the same stream as `question` messages, with `question_id` and `state`. They carry no branch version and are not replayed. After a reconnect the player reads `GET /questions/{id}` for anything it is waiting on.
 
 ### Errors
 
@@ -366,6 +378,7 @@ Changes to a question's state are sent on the same stream as `question` messages
 | `stale_branch` | 409 | Reload, then resend with the same request ID |
 | `request_id_reused` | 422 | Bug: report it, keep the text, use a new ID |
 | `anchor_not_found` | 409 | Reload; if it fails again, use the nearest sentence still present |
+| `too_many_waiting` | 429 | Three questions on this copy are still being prepared. Send it later |
 | `has_followups` | 409 | Ask the listener, then resend with `include_followups=true` |
 | `not_found` | 404 | Also returned when the listener lacks access |
 
@@ -378,7 +391,7 @@ Changes to a question's state are sent on the same stream as `question` messages
 | Process stops after commit, before sending the event | The event is already stored; players receive it on reconnect |
 | Database unavailable | Asking fails with a clear message; playback of loaded audio continues |
 | Order keys grow too long | Keys are rewritten in the same transaction; item IDs stay the same |
-| Question stuck in `preparing` for 2 minutes | Set to `failed`; the listener may retry |
+| Question stuck in `captured` or `preparing` for 2 minutes | Set to `failed` when the copy is next read; the listener may retry |
 
 ## 10. Tests
 

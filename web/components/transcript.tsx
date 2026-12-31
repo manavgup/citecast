@@ -1,0 +1,297 @@
+"use client";
+
+import { Fragment, memo, useEffect, useRef, type KeyboardEvent } from "react";
+
+import type { Session, Snapshot } from "@/lib/session";
+import { clock, type Line } from "@/lib/timeline";
+import type { Passage } from "@/lib/types";
+
+const SPEAKERS: Record<string, string> = { host_a: "Host A", host_b: "Host B" };
+
+/** Neighbouring sentences by one speaker, shown as one paragraph. */
+type Turn = { first: number; lines: Line[] };
+type Block =
+  | { kind: "turn"; turn: Turn }
+  | { kind: "answer"; question: string; turns: Turn[] };
+
+function blocks(lines: Line[]): Block[] {
+  const result: Block[] = [];
+  lines.forEach((line, n) => {
+    const before = lines[n - 1];
+    const joins =
+      before?.segment === line.segment && before.question === line.question;
+    let last = result.at(-1);
+    if (line.question) {
+      // A follow-up is shown inside the question it follows.
+      const inThread =
+        last?.kind === "answer" &&
+        before?.question &&
+        before.origin !== "bridge";
+      if (!inThread) {
+        last = { kind: "answer", question: line.question, turns: [] };
+        result.push(last);
+      }
+      if (last?.kind !== "answer") return;
+      const turn = last.turns.at(-1);
+      if (joins && turn) turn.lines.push(line);
+      else last.turns.push({ first: n, lines: [line] });
+    } else if (joins && last?.kind === "turn") {
+      last.turn.lines.push(line);
+    } else {
+      result.push({ kind: "turn", turn: { first: n, lines: [line] } });
+    }
+  });
+  return result;
+}
+
+/** Brings the spoken word between the play controls and the question box, if it is not there. */
+function follow(box: HTMLElement | null) {
+  const turn = box?.querySelector(".turn.now")?.getBoundingClientRect();
+  const word = box?.querySelector(".turn.now .w.on")?.getBoundingClientRect();
+  if (!turn || !word) return;
+  const top = document.querySelector(".deck")?.getBoundingClientRect().bottom;
+  const ask = document.querySelector(".ask")?.getBoundingClientRect().top;
+  const from = (top ?? 0) + 8;
+  const to = (ask ?? window.innerHeight) - 8;
+  if (word.top >= from && word.bottom <= to) return;
+  // The whole paragraph if the word then fits, or else the word itself.
+  const fits = word.bottom - turn.top <= to - from - 16;
+  window.scrollBy({ top: (fits ? turn.top : word.top) - from - 16 });
+}
+
+export function Transcript({
+  session,
+  now,
+  following,
+  onScrollAway,
+  onCite,
+}: {
+  session: Session;
+  now: Snapshot;
+  following: boolean;
+  onScrollAway: () => void;
+  onCite: (id: string) => void;
+}) {
+  const { timeline, heard, playlist } = now;
+  const box = useRef<HTMLDivElement>(null);
+  const block = blocks(timeline.lines);
+  const current = timeline.lines[heard.index]?.key;
+
+  // Follow the voice until the listener scrolls (PLY-015).
+  useEffect(() => {
+    const away = (event?: Event) => {
+      // Moving the timeline or the list of ideas is not scrolling the transcript.
+      const on = event?.target as Element | null | undefined;
+      if (!on?.closest(".transport, .ask, .source")) onScrollAway();
+    };
+    const keys = (event: globalThis.KeyboardEvent) => {
+      if (["PageUp", "PageDown", "Home", "End"].includes(event.key)) away();
+    };
+    window.addEventListener("wheel", away, { passive: true });
+    window.addEventListener("touchmove", away, { passive: true });
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("wheel", away);
+      window.removeEventListener("touchmove", away);
+      window.removeEventListener("keydown", keys);
+    };
+  }, [onScrollAway]);
+  useEffect(() => {
+    if (following) follow(box.current);
+  }, [following, current, heard.word, now.notice]);
+
+  const turn = (one: Turn) => {
+    const inside = heard.index - one.first;
+    const here = inside >= 0 && inside < one.lines.length;
+    return (
+      <TurnView
+        key={`${one.lines[0]?.key}:${one.first}`}
+        session={session}
+        turn={one}
+        at={one.lines[0]?.at ?? 0}
+        line={here ? inside : -1}
+        word={here ? heard.word : -1}
+        passages={playlist.passages}
+        onCite={onCite}
+      />
+    );
+  };
+
+  const opening = (one: Block | undefined) =>
+    (one?.kind === "turn" ? one.turn : one?.turns[0])?.lines[0];
+  return (
+    <div className="transcript" ref={box}>
+      {block.map((one, n) => {
+        const first = opening(one);
+        const number = first?.chapter;
+        const starts = number !== opening(block[n - 1])?.chapter;
+        const title = playlist.chapters.find((c) => c.number === number)?.title;
+        return (
+          <Fragment key={first?.key}>
+            {starts && (
+              <h2 className="chapter-title">
+                Chapter {number}: {title}
+              </h2>
+            )}
+            {one.kind === "turn" ? (
+              turn(one.turn)
+            ) : (
+              <AnswerView session={session} now={now} id={one.question}>
+                {one.turns.map(turn)}
+              </AnswerView>
+            )}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+function AnswerView({
+  session,
+  now,
+  id,
+  children,
+}: {
+  session: Session;
+  now: Snapshot;
+  id: string;
+  children: React.ReactNode;
+}) {
+  const { lines } = now.timeline;
+  const question = now.playlist.questions.find((q) => q.question_id === id);
+  const followups = now.playlist.questions.filter(
+    (q) => q.parent_question_id === id && q.state === "inserted",
+  );
+  const mine = lines.filter((line) => line.question === id);
+  const added = mine.reduce((sum, line) => sum + line.end - line.start, 0);
+  const start = mine[0]?.at ?? 0;
+  return (
+    <section className="answer" aria-label={`Your question: ${question?.text}`}>
+      <div className="between">
+        <span className="tag green">Your question</span>
+        <span className="quiet">
+          {clock(start)} · added {Math.round(added)} s to your copy
+        </span>
+      </div>
+      <h3>{question?.text}</h3>
+      {children}
+      {followups.length > 0 && (
+        <p className="quiet">
+          Follow-up: {followups.map((q) => q.text).join(" · ")}
+        </p>
+      )}
+      <p className="quiet">
+        Example answer, written ahead of time. Live answers will say: Checked
+        against sources by AI. Not expert-reviewed.
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            session.seek(start + 0.01);
+            session.play();
+          }}
+        >
+          Play answer again
+        </button>
+        <button
+          type="button"
+          className="button"
+          onClick={() => void session.remove(id)}
+        >
+          Remove from my copy
+        </button>
+      </div>
+    </section>
+  );
+}
+
+type TurnProps = {
+  session: Session;
+  turn: Turn;
+  at: number;
+  /** Which of its sentences and words is being spoken, or -1. */
+  line: number;
+  word: number;
+  passages: Record<string, Passage>;
+  onCite: (id: string) => void;
+};
+
+const TurnView = memo(
+  function TurnView(props: TurnProps) {
+    const { session, turn, at, passages, onCite } = props;
+    const now = props.line >= 0;
+    const speaker = turn.lines[0]?.speaker ?? "";
+
+    // One tab stop for a line. Arrow keys move by word, and Enter plays (ES-01 section 8).
+    const move = (event: KeyboardEvent<HTMLElement>) => {
+      const words = [
+        ...event.currentTarget.querySelectorAll<HTMLElement>(".w"),
+      ];
+      const on = words.indexOf(event.target as HTMLElement);
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (on < 0) return;
+      if (step) words[on + step]?.focus();
+      else if (event.key === "Enter") words[on]?.click();
+      else return;
+      event.preventDefault();
+    };
+
+    return (
+      <div className={now ? "turn now" : "turn"}>
+        <div className="who">
+          <b>{SPEAKERS[speaker] ?? speaker}</b>
+          {clock(at)}
+        </div>
+        <p className="said" data-keys onKeyDown={move}>
+          {turn.lines.map((line, n) => {
+            const cites = line.citations.filter((id) => passages[id]);
+            return (
+              <Fragment key={line.key}>
+                {line.words.map((word, w) => (
+                  <Fragment key={w}>
+                    <span
+                      className={
+                        n === props.line && w === props.word ? "w on" : "w"
+                      }
+                      role="button"
+                      tabIndex={n === 0 && w === 0 ? 0 : -1}
+                      onClick={() => {
+                        session.goToWord(turn.first + n, w);
+                        session.play();
+                      }}
+                    >
+                      {word}
+                    </span>{" "}
+                  </Fragment>
+                ))}
+                {cites.map((id) => (
+                  <Fragment key={id}>
+                    <button
+                      type="button"
+                      className="cite"
+                      onClick={() => onCite(id)}
+                    >
+                      {passages[id]?.page
+                        ? `Slide ${passages[id].page}`
+                        : "Source"}
+                    </button>{" "}
+                  </Fragment>
+                ))}
+              </Fragment>
+            );
+          })}
+        </p>
+      </div>
+    );
+  },
+  (a, b) =>
+    a.line === b.line &&
+    a.word === b.word &&
+    a.at === b.at &&
+    a.turn.first === b.turn.first &&
+    a.turn.lines.length === b.turn.lines.length &&
+    a.turn.lines[0]?.key === b.turn.lines[0]?.key,
+);
