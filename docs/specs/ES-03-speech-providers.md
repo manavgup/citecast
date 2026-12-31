@@ -3,9 +3,9 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.5, 2026-12-31. Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
+| Version | 0.6, 2026-12-31. Section 11 has the contract for speech-to-text, with SPK-016 to SPK-018. 0.5: Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
 | Requirement prefix | SPK |
-| Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
+| Phase | 1 for speech; 3 for speech-to-text (section 11) |
 | Depends on | Nothing |
 | Used by | ES-01 Playback, ES-02 Playlists, ES-06 Episodes, ES-10 Live questions |
 
@@ -39,6 +39,9 @@ Turn a checked line into audio with a time for every word. The product must do t
 | SPK-013 | Only listed, licensed stock voices can be used. Speakers in one episode have different voices. |
 | SPK-014 | Every file meets the audio format in section 6. |
 | SPK-015 | A line whose audio drops or changes words is caught by a sampled check and reported. |
+| SPK-016 | Speech-to-text runs on our own machine and needs no outside network. A recording is never sent anywhere. |
+| SPK-017 | Every transcriber returns the text, whether it is sure, and the language. Changing it needs configuration only. |
+| SPK-018 | Terms from the episode's documents are given to the transcriber as hints. |
 
 ## 3. Provider contract
 
@@ -248,9 +251,34 @@ Separate workers are not enough if both use one speech server. Run a second spee
 
 A mismatch in a number, a name or a negative such as "not" or "unless" fails the line. Other small differences are only recorded, because the transcriber makes mistakes too.
 
-## 11. Speech-to-text (phase 3, placeholder)
+## 11. Speech-to-text (phase 3)
 
-ES-03 will be extended before phase 3 with a second contract: audio clip in; text, confidence and language out; glossary hints accepted; clip deleted after use. Faster-Whisper is the first candidate. In phase 1 it is used only for the check in section 10.
+One short recording goes in, and text comes out. ES-10 section 11 says when it is used and how the recording is deleted.
+
+```python
+class Transcriber(Protocol):
+    def capabilities(self) -> TranscriberCapabilities: ...   # provider, model_version
+    def hear(self, clip: bytes, hints: tuple[str, ...]) -> Heard: ...
+
+@dataclass(frozen=True)
+class Heard:
+    text: str                     # empty if there was no speech
+    sure: bool
+    language: str                 # "en"
+```
+
+| Adapter | Use |
+| --- | --- |
+| `faster_whisper` | Default. Runs inside the live worker, with model files fetched once by `make voices`. Its licence, and those of the parts it brings, are checked before it is added |
+| `fake` | Tests. The result depends only on the clip |
+
+- `TRANSCRIBER` chooses one. If it is not set, or its files are missing, voice questions are off and typing works.
+- A clip is WebM or MP4 as the browser records it, at most 60 seconds and 5 MB. `ffmpeg` turns it into 16 kHz mono in memory, with a limit of 5 seconds. Anything else is `Rejected`.
+- **Hints** are up to 50 terms: the names and acronyms used most in the episode's documents, and the collection's pronunciation list.
+- **Sure** is false if the average word probability is below 0.8, if a number or a word such as "not" is below 0.6, or if the language is not English. These are starting values.
+- Errors are those in section 3. A clip, its text and its hints are never logged.
+
+The check in section 10 uses the same transcriber.
 
 ## 12. Tests
 
@@ -268,6 +296,7 @@ ES-03 will be extended before phase 3 with a second contract: audio clip in; tex
 | T-SPK-10 | 012, 013 | Missing fixed lines, a missing licence or a shared voice each stop the voice being offered |
 | T-SPK-11 | 014 | Every file is measured when it is made, and refused if it is out of range. 200 lines in the real voices pass on every PR. 45 minutes of lines, in every voice, are measured once for each engine |
 | T-SPK-12 | 015 | Plant 20 faulty renders with missing words, wrong numbers and a dropped "not"; all are caught when checked |
+| T-SPK-13 | 016, 017, 018 | One suite for every transcriber, with no network: three clips made by our own voices, one silent clip and one damaged clip. A hint with an unusual acronym is passed on |
 
 ## 13. What proof A must answer
 
@@ -287,4 +316,5 @@ Kokoro's licence comes from its published pages. The library that turns words in
 | --- | --- |
 | Hardware for production speech | The cloud machine used for the proofs (decision D1) is slightly too slow |
 | Word aligner, if needed | Chosen in proof A |
+| Which size of transcriber fits the live worker | The smallest English one. Measure it with T-ASK-17 |
 | How long to keep audio nobody plays | Keep; review in ES-08 |
