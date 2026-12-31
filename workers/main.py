@@ -19,7 +19,12 @@ from workers.queue import Handler, Pool, work
 HANDLERS: dict[Pool, dict[str, Handler]] = {"live": {}, "background": {}}
 
 
-def run(pool: Pool, handlers: dict[str, Handler], hold: float | None = None) -> None:
+def run(
+    pool: Pool,
+    handlers: dict[str, Handler],
+    hold: float | None = None,
+    limit: float | None = None,
+) -> None:
     stop = threading.Event()
 
     def finish(_number: int, _frame: FrameType | None) -> None:
@@ -30,7 +35,7 @@ def run(pool: Pool, handlers: dict[str, Handler], hold: float | None = None) -> 
     with engine().connect() as connection:
         connection.execute(text("select 1 from job limit 1"))
     print(f"The {pool} worker is ready.", flush=True)
-    work(engine(), pool, handlers, stop, hold)
+    work(engine(), pool, handlers, stop, hold, limit)
     print(f"The {pool} worker has stopped.", flush=True)
 
 

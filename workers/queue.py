@@ -4,10 +4,14 @@ A worker holds a job for a short time and keeps renewing that hold. If the worke
 runs out and another worker takes the job. Work is split in two: the slow part, and a commit that
 saves the result. The commit and "this job is done" are one transaction, and it goes through only
 if this worker still holds the job. So the result is saved once, even if two workers did the work.
+
+Python cannot stop work that hangs. A worker whose job runs past its limit therefore ends its own
+process, and the process is started again.
 """
 
 import json
 import logging
+import os
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -25,6 +29,8 @@ Handler = Callable[[dict[str, Any]], Commit]
 TRIES: dict[Pool, int] = {"live": 2, "background": 3}
 HOLD_SECONDS: dict[Pool, float] = {"live": 10, "background": 60}
 RETRY_SECONDS: dict[Pool, float] = {"live": 0, "background": 5}
+# For a whole job. The speech service has its own, shorter limit for each line (ES-03 section 9).
+LIMIT_SECONDS: dict[Pool, float] = {"live": 60, "background": 900}
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +52,11 @@ class Job:
 def add_job(
     connection: Connection, pool: Pool, kind: str, payload: dict[str, Any], *, key: str
 ) -> bool:
-    """Queues work in the caller's transaction. False if the same key was queued before."""
+    """Queues work in the caller's transaction. False if the same key was queued before.
+
+    A key is never used again, even after its job failed. A retry that a person asks for needs a
+    new key.
+    """
     added = connection.execute(
         text(
             "insert into job (id, pool, kind, payload, key, max_attempts)"
@@ -68,17 +78,22 @@ def take_job(engine: Engine, pool: Pool, kinds: list[str], hold: float) -> Job |
     """Takes the oldest job that is ready, or whose worker has stopped."""
     with engine.begin() as connection:
         connection.execute(
-            text(
-                "update job set state = 'failed', error = 'WorkerStopped', finished_at = now(),"
-                " lease = null, lease_until = null where pool = :pool and state = 'running'"
-                " and lease_until < now() and attempts >= max_attempts"
-            ),
+            # A locked row belongs to a worker that is saving its result now, so leave it alone.
+            text("""
+                update job set state = 'failed', error = 'WorkerStopped', finished_at = now(),
+                       lease = null, lease_until = null
+                where id in (
+                  select id from job
+                  where pool = :pool and state = 'running' and lease_until < now()
+                    and attempts >= max_attempts
+                  for update skip locked)
+            """),
             {"pool": pool},
         )
         row = connection.execute(
             text("""
                 update job set state = 'running', attempts = attempts + 1, lease = :lease,
-                       lease_until = now() + make_interval(secs => :hold)
+                       lease_until = clock_timestamp() + make_interval(secs => :hold)
                 where id = (
                   select id from job
                   where pool = :pool and kind = any(:kinds) and attempts < max_attempts
@@ -93,21 +108,55 @@ def take_job(engine: Engine, pool: Pool, kinds: list[str], hold: float) -> Job |
     return Job(*row) if row else None
 
 
-def _keep_holding(engine: Engine, job: Job, hold: float, finished: threading.Event) -> None:
-    while not finished.wait(hold / 3):
-        try:
-            with engine.begin() as connection:
-                held = connection.execute(
-                    text(
-                        "update job set lease_until = now() + make_interval(secs => :hold)"
-                        " where id = :id and lease = :lease"
-                    ),
-                    {"id": job.id, "lease": job.lease, "hold": hold},
-                )
-            if held.rowcount != 1:
-                return
-        except SQLAlchemyError:
-            log.warning("Could not renew the hold on job %s. Trying again.", job.id)
+def _end_process() -> None:
+    os._exit(1)
+
+
+class _Holder:
+    """Renews the hold on a job while it runs, and ends the process if it runs for too long."""
+
+    def __init__(
+        self, engine: Engine, job: Job, hold: float, limit: float, too_long: Callable[[], None]
+    ) -> None:
+        self._engine, self._job, self._hold = engine, job, hold
+        self._limit, self._too_long = limit, too_long
+        self._finished = threading.Event()
+        self.saving = threading.Event()
+        self._renewer = threading.Thread(target=self._renew, daemon=True)
+        # On its own thread, because renewing can also get stuck.
+        self._watcher = threading.Thread(target=self._watch, daemon=True)
+
+    def __enter__(self) -> "_Holder":
+        self._renewer.start()
+        self._watcher.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._finished.set()
+        self._watcher.join()
+        self._renewer.join(timeout=5)
+
+    def _watch(self) -> None:
+        if not self._finished.wait(self._limit):
+            log.error("Job %s ran for too long. This worker will stop.", self._job.id)
+            self._too_long()
+
+    def _renew(self) -> None:
+        # While the result is being saved, that transaction already keeps other workers away.
+        while not self._finished.wait(self._hold / 3) and not self.saving.is_set():
+            try:
+                with self._engine.begin() as connection:
+                    held = connection.execute(
+                        text(
+                            "update job set lease_until = clock_timestamp()"
+                            " + make_interval(secs => :hold) where id = :id and lease = :lease"
+                        ),
+                        {"id": self._job.id, "lease": self._job.lease, "hold": self._hold},
+                    )
+                if held.rowcount != 1:
+                    return
+            except SQLAlchemyError:
+                log.warning("Could not renew the hold on job %s. Trying again.", self._job.id)
 
 
 def _finish(engine: Engine, job: Job, commit: Commit) -> None:
@@ -125,7 +174,7 @@ def _finish(engine: Engine, job: Job, commit: Commit) -> None:
         commit(connection)
 
 
-def _give_back(engine: Engine, pool: Pool, job: Job, error: Exception) -> None:
+def give_back(engine: Engine, pool: Pool, job: Job, error: Exception) -> None:
     last = job.attempts >= job.max_attempts
     delay = RETRY_SECONDS[pool] * 4 ** (job.attempts - 1)
     with engine.begin() as connection:
@@ -149,26 +198,28 @@ def _give_back(engine: Engine, pool: Pool, job: Job, error: Exception) -> None:
 
 
 def work_once(
-    engine: Engine, pool: Pool, handlers: Mapping[str, Handler], hold: float | None = None
+    engine: Engine,
+    pool: Pool,
+    handlers: Mapping[str, Handler],
+    hold: float | None = None,
+    limit: float | None = None,
+    too_long: Callable[[], None] = _end_process,
 ) -> bool:
     """Does one job. False if there was none."""
     hold = hold or HOLD_SECONDS[pool]
     job = take_job(engine, pool, list(handlers), hold)
     if job is None:
         return False
-    finished = threading.Event()
-    keeper = threading.Thread(target=_keep_holding, args=(engine, job, hold, finished), daemon=True)
-    keeper.start()
-    try:
-        _finish(engine, job, handlers[job.kind](job.payload))
-    except LostHoldError:
-        log.warning("Job %s was taken by another worker. Its result was not saved.", job.id)
-    except Exception as error:
-        log.warning("Job %s failed on try %s: %s", job.id, job.attempts, type(error).__name__)
-        _give_back(engine, pool, job, error)
-    finally:
-        finished.set()
-        keeper.join()
+    with _Holder(engine, job, hold, limit or LIMIT_SECONDS[pool], too_long) as holder:
+        try:
+            commit = handlers[job.kind](job.payload)
+            holder.saving.set()
+            _finish(engine, job, commit)
+        except LostHoldError:
+            log.warning("Job %s was taken by another worker. Its result was not saved.", job.id)
+        except Exception as error:
+            log.warning("Job %s failed on try %s: %s", job.id, job.attempts, type(error).__name__)
+            give_back(engine, pool, job, error)
     return True
 
 
@@ -178,9 +229,10 @@ def work(
     handlers: Mapping[str, Handler],
     stop: threading.Event,
     hold: float | None = None,
+    limit: float | None = None,
 ) -> None:
     """Does jobs until asked to stop. A job in progress is finished first."""
     pause = 0.1 if pool == "live" else 1.0
     while not stop.is_set():
-        if not work_once(engine, pool, handlers, hold):
+        if not work_once(engine, pool, handlers, hold, limit):
             stop.wait(pause)

@@ -10,10 +10,11 @@ from contextlib import contextmanager
 from typing import Any
 
 import pytest
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine, event, text
+from sqlalchemy.exc import OperationalError
 
 from workers import queue
-from workers.queue import Commit, Handler, Pool, add_job, take_job, work_once
+from workers.queue import Commit, Handler, Pool, add_job, give_back, take_job, work_once
 
 pytestmark = pytest.mark.proves("M2.10")
 
@@ -21,6 +22,8 @@ pytestmark = pytest.mark.proves("M2.10")
 @pytest.fixture
 def jobs(engine: Engine) -> Iterator[Engine]:
     with engine.begin() as owner:
+        owner.execute(text("drop table if exists queue_test_result"))
+        owner.execute(text("truncate job"))
         owner.execute(text("create table queue_test_result (key text, worker text)"))
     yield engine
     with engine.begin() as owner:
@@ -51,8 +54,8 @@ def until(check: Callable[[], bool], seconds: float = 15) -> None:
 
 
 @contextmanager
-def worker(seconds: str) -> Generator[subprocess.Popen[str]]:
-    command = [sys.executable, "-m", "workers.tests.slow_worker", seconds]
+def worker(*seconds: str) -> Generator[subprocess.Popen[str]]:
+    command = [sys.executable, "-m", "workers.tests.slow_worker", *seconds]
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
         try:
             yield process
@@ -95,13 +98,13 @@ def test_a_frozen_worker_that_wakes_up_cannot_save_a_second_result(jobs: Engine)
 
 
 def test_a_slow_worker_keeps_its_job(jobs: Engine) -> None:
-    """The work takes three times as long as one hold."""
+    """The work takes longer than one hold."""
     add(jobs)
-    with worker("3") as first:
+    with worker("7", "3") as first:
         says(first, "working")
         with worker("0.1"):
             until(lambda: job(jobs).state == "done")
-    assert results(jobs) == ["3"]
+    assert results(jobs) == ["7"]
     assert job(jobs).attempts == 1
 
 
@@ -205,3 +208,86 @@ def test_a_job_that_keeps_stopping_its_worker_is_given_up(jobs: Engine) -> None:
         time.sleep(0.05)
     assert take_job(jobs, "live", ["slow"], 0.01) is None
     assert (job(jobs).state, job(jobs).error) == ("failed", "WorkerStopped")
+
+
+def test_a_worker_frozen_while_saving_does_not_block_the_others(jobs: Engine) -> None:
+    """On its last try, which is when the queue also looks for abandoned jobs."""
+    add(jobs, "first")
+    with jobs.begin() as owner:
+        owner.execute(text("update job set attempts = max_attempts - 1"))
+    with worker("0.1", "1", "60", "30") as first:
+        says(first, "result written")
+        first.send_signal(signal.SIGSTOP)
+        time.sleep(1.5)
+        add(jobs, "second")
+        with worker("0.2"):
+            until(lambda: job(jobs, "second").state == "done", seconds=5)
+            assert job(jobs, "second").attempts == 1
+            first.kill()
+            first.wait()
+            until(lambda: job(jobs, "first").state == "failed")
+    assert results(jobs) == ["0.2"]
+
+
+def test_a_job_that_hangs_ends_its_worker_so_another_can_take_it(jobs: Engine) -> None:
+    add(jobs)
+    with worker("600", "1", "2") as first:
+        says(first, "working")
+        assert first.wait(timeout=10) == 1
+    with worker("0.1"):
+        until(lambda: job(jobs).state == "done")
+    assert results(jobs) == ["0.1"]
+
+
+def test_a_worker_that_lost_its_job_cannot_put_it_back(jobs: Engine) -> None:
+    add(jobs)
+    lost = take_job(jobs, "live", ["slow"], 0.01)
+    assert lost
+    time.sleep(0.05)
+    held = take_job(jobs, "live", ["slow"], 60)
+    assert held and held.lease != lost.lease
+    give_back(jobs, "live", lost, ValueError())
+    assert (job(jobs).state, job(jobs).lease) == ("running", held.lease)
+
+
+def test_a_worker_that_lost_its_job_cannot_renew_it(jobs: Engine) -> None:
+    add(jobs)
+    seen: list[int] = []
+
+    def lose(payload: dict[str, Any]) -> Commit:
+        with jobs.begin() as owner:
+            owner.execute(
+                text("update job set lease = gen_random_uuid(), lease_until = '2000-01-01'")
+            )
+        time.sleep(0.5)
+        seen.append(job(jobs).lease_until.year)
+        return save(payload)
+
+    work_once(jobs, "live", {"slow": lose}, 0.3)
+    assert seen[0] <= 2000 and results(jobs) == []
+
+
+def test_renewing_survives_one_database_error(jobs: Engine) -> None:
+    add(jobs)
+    failures: list[str] = []
+
+    def fail_once(*arguments: Any) -> None:
+        if "clock_timestamp" in arguments[2] and "returning" not in arguments[2] and not failures:
+            failures.append("failed")
+            raise OperationalError("renew", {}, Exception("The connection dropped"))
+
+    def long(payload: dict[str, Any]) -> Commit:
+        time.sleep(4)
+        assert take_job(jobs, "live", ["slow"], 1) is None
+        return save(payload)
+
+    event.listen(jobs, "before_cursor_execute", fail_once)
+    work_once(jobs, "live", {"slow": long}, 3)
+    assert failures and results(jobs) == ["here"] and job(jobs).attempts == 1
+
+
+def test_the_oldest_job_goes_first(jobs: Engine) -> None:
+    for key in ("a", "b", "c"):
+        add(jobs, key)
+    order = [take_job(jobs, "live", ["slow"], 60) for _ in range(3)]
+    assert [taken.payload["key"] for taken in order if taken] == ["a", "b", "c"]

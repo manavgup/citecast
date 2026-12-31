@@ -11,15 +11,19 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from typing import Annotated
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 
 from api.database import engine
 from api.playback.order_keys import first_keys
 
 FILE = Path(__file__).resolve().parent.parent.parent / "samples" / "first-change.json"
+
+# A blank sentence could be published for good, with no word for a position to point to.
+Filled = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Strict(BaseModel):
@@ -48,12 +52,13 @@ class Link(Strict):
 class Segment(Strict):
     id: str
     speaker: str
-    sentences: list[list[str]]  # the sentence, then the passages it rests on
+    # Each is the sentence, then the passages it rests on.
+    sentences: list[Annotated[list[Filled], Field(min_length=1)]] = Field(min_length=1)
 
 
 class Chapter(Strict):
     title: str
-    segments: list[Segment]
+    segments: list[Segment] = Field(min_length=1)
 
 
 class Sample(Strict):
@@ -63,7 +68,7 @@ class Sample(Strict):
     voices: dict[str, str]
     sources: list[Source]
     links: list[Link]
-    chapters: list[Chapter]
+    chapters: list[Chapter] = Field(min_length=1)
 
 
 def read(file: Path = FILE) -> Sample:
@@ -96,15 +101,19 @@ def load(connection: Connection, sample: Sample) -> UUID:
         # Table and column names come from this file only.
         connection.execute(text(f"insert into {table} ({names}) values ({marks})"), row)  # noqa: S608
 
-    content = hashlib.sha256(sample.model_dump_json().encode()).hexdigest()
-    episode, version = _id(sample.slug), _id(sample.slug, content)
+    stored = sample.model_dump_json(include={"title", "voices", "chapters"})
+    content = hashlib.sha256(stored.encode()).hexdigest()
+    episode = _id(sample.slug)
     connection.execute(text("select pg_advisory_xact_lock(hashtext(:e))"), {"e": str(episode)})
-    found = text("select 1 from episode_version where id = :id")
-    if connection.execute(found, {"id": version}).scalar():
-        return version
+    query = text("select number, id from episode_version where episode_id = :id order by number")
+    versions = connection.execute(query, {"id": episode}).all()
+    number = versions[-1].number if versions else 0
+    # Compared with the newest only, so going back to an older text publishes it again.
+    if versions and versions[-1].id == _id(sample.slug, str(number), content):
+        return versions[-1].id
 
-    latest = text("select coalesce(max(number), 0) from episode_version where episode_id = :id")
-    number = connection.execute(latest, {"id": episode}).scalar_one() + 1
+    number += 1
+    version = _id(sample.slug, str(number), content)
     master = _id(str(version), "master")
     add("episode_version", id=version, episode_id=episode, number=number, title=sample.title)
     add("branch", id=master, episode_version_id=version, voices=json.dumps(sample.voices))

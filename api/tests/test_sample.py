@@ -1,15 +1,17 @@
 """M2.9: the sample episode's master playlist reads back in order."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID
 
 import pytest
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Engine, text
 
 from api.episodes import sample
 from api.playback.order_keys import first_keys
 from api.playback.playlist import PlaylistItem, read_items
+from api.tests import sample as rows
 
 pytestmark = pytest.mark.proves("M2.9")
 
@@ -67,7 +69,14 @@ def test_loading_again_changes_nothing_and_an_edit_is_a_new_version(db: Connecti
 
 @pytest.mark.parametrize(
     ("old", "new"),
-    [('"p1"]', '"p99"]'), ('"host_b"', '"host_c"'), ('"c1-02"', '"c1-01"'), ('"c3-05" }', '"x" }')],
+    [
+        ('"Yes."', '" "'),
+        ('["Yes."], ', "[], "),
+        ('"p1"]', '"p99"]'),
+        ('"host_b"', '"host_c"'),
+        ('"c1-02"', '"c1-01"'),
+        ('"c3-05" }', '"x" }'),
+    ],
 )
 def test_a_broken_sample_is_refused(tmp_path: Path, old: str, new: str) -> None:
     text_ = sample.FILE.read_text(encoding="utf-8")
@@ -84,3 +93,38 @@ def test_order_keys_sort_and_leave_room(count: int) -> None:
     assert len(set(keys)) == count
     assert keys == sorted(keys, key=str.encode)
     assert all(key[-1] not in "0z" for key in keys)
+
+
+def test_items_come_back_in_key_order_not_in_the_order_they_were_added(db: Connection) -> None:
+    episode = rows.episode(db, published=False)
+    db.execute(text("delete from playlist_item where branch_id = :b"), {"b": episode.master})
+    for key in ("aV", "0V", "ZV", "zV", "1V"):
+        rows.item(db, episode.master, rows.segment(db, speaker_id=key), order_key=key)
+    order = [item.speaker_id for item in read_items(db, episode.master)]
+    assert order == ["0V", "1V", "ZV", "aV", "zV"]
+
+
+def test_going_back_to_an_older_text_publishes_it_again(db: Connection) -> None:
+    first = sample.read()
+    edited = first.model_copy(update={"title": "Edited"})
+    ids = [sample.load(db, version) for version in (first, edited, first)]
+    assert len(set(ids)) == 3
+    query = "select title from episode_version order by number desc limit 1"
+    assert db.execute(text(query)).scalar() == first.title
+    note = first.model_copy(update={"about": "Another note"})
+    assert sample.load(db, note) == ids[2]
+
+
+def test_two_starts_at_once_add_it_once(engine: Engine) -> None:
+    def load(_: int) -> UUID:
+        with engine.begin() as connection:
+            return sample.load(connection, sample.read())
+
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            assert len(set(pool.map(load, range(4)))) == 1
+        with engine.connect() as connection:
+            assert connection.execute(text("select count(*) from episode_version")).scalar() == 1
+    finally:
+        with engine.begin() as owner:
+            owner.execute(text("truncate episode_version, segment_version cascade"))
