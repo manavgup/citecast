@@ -160,8 +160,9 @@ create table episode_person (               -- who else may open it. The owner i
 create table line_review (                  -- a new line has none, so an edit resets it
   episode_version_id uuid references episode_version(id),
   segment_version_id uuid references segment_version(id),
-  reviewer_id uuid not null references listener(id),
-  primary key (episode_version_id, segment_version_id));
+  reviewer_id uuid references listener(id),
+  overruled text,                           -- why the judge was wrong, if the person overruled it
+  primary key (episode_version_id, segment_version_id, reviewer_id));
 
 create table cut_line (                     -- insert only
   episode_version_id uuid references episode_version(id),

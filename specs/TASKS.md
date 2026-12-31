@@ -182,11 +182,18 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
 - [ ] **M8.12** Making-progress view, with stop, needs you and recovery. *Check:* T-EPI-12.
   - [ ] **M8.38** Stop, continue and recovery in the jobs. *Check:* T-EPI-07 and T-EPI-08.
 - [ ] **M8.13** Script review view: approve, edit, cut, use suggestion. *Check:* editing one line renders one line.
-- [ ] **M8.14** Publication view and versions.
+  - [ ] **M8.40** The script with sources, conditions and warnings, and approval by line. *Check:* T-REV-03.
+  - [ ] **M8.41** Edit, check again, and voice one line. *Check:* T-REV-04.
+  - [ ] **M8.42** Cut, overrule, and suggestions. *Check:* T-REV-05.
+- [ ] **M8.14** Publication view and versions. *Check:* T-REV-09.
+  - [ ] **M8.43** Approvals that count only for unchanged content. *Check:* T-REV-01.
+  - [ ] **M8.44** Settle conflicts, and the publish gate in code and database. *Check:* T-REV-06.
+  - [ ] **M8.45** Private and shared: who may approve, hear and open. *Check:* T-REV-02 and T-REV-08.
+  - [ ] **M8.46** New versions and withdrawing. *Check:* T-REV-07.
 - [ ] **M8.15** Source viewer with the passage marked. *Check:* T-DOC-10.
 - [ ] **M8.22** Measure with real documents and a real search model. *Check:* T-DOC-07 and T-DOC-13. Needs the owner's model.
 - [ ] **M8.31** Measure the owner's model on claims, checks and hostile text, and record the numbers. *Check:* T-GRD-11, T-GRD-12, T-GRD-13 and T-GRD-14. Needs D2 and M2.11.
-- [ ] **M8.39** Measure two real podcasts, and compare the personas. *Check:* T-EPI-13 and T-EPI-14. Needs D2.
+- [ ] **M8.39** Measure two real podcasts, and compare the personas. *Check:* T-EPI-13, T-EPI-14 and T-REV-10. Needs D2 and D3.
 - [ ] **M8.16** Gate: a 10-minute and a 45-minute episode; 100 sampled lines, none unsupported; no dropped exception.
 
 ## M9. Live questions (phase 3)
