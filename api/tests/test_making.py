@@ -535,8 +535,8 @@ def test_audio_above_the_maximum_needs_cuts(maker: Maker, monkeypatch: pytest.Mo
 
 def parts(maker: Maker) -> list[str]:
     """The versions of the parts, in order."""
-    found = maker.http.get("/studio/episodes").json()["episodes"]
-    found.sort(key=lambda one: one["part"])
+    listed: list[dict[str, Any]] = maker.http.get("/studio/episodes").json()["episodes"]
+    found = sorted(listed, key=lambda one: int(one["part"]))
     assert [(one["part"], one["parts"]) for one in found] == [
         (n, len(found)) for n in range(1, len(found) + 1)
     ]
