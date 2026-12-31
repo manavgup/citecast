@@ -153,7 +153,9 @@ describe("play controls, time and speed [PLY-001] [PLY-004] [M6.3]", () => {
 
   test("the original length and the added time stay visible on a narrow screen", () => {
     const phone = css.split("@media (max-width: 760px)").slice(1).join("");
-    expect(phone).toMatch(/\.controls \.added \{\s*display:\s*(?:inline|block)/);
+    expect(phone).toMatch(
+      /\.controls \.added \{\s*display:\s*(?:inline|block)/,
+    );
     expect(phone).not.toMatch(/\.controls \.added,\s*\.controls \.label/);
     const asked = buildTimeline(playlist([{ id: "q", after: ["a", 1] }]));
     expect(shownLength(asked.original, asked.added)).toMatch(

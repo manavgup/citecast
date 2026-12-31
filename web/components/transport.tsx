@@ -19,7 +19,7 @@ export const questionName = (at: number, text: string) =>
 export function askedRanges(now: Snapshot) {
   const { lines } = now.timeline;
   const inside = now.playlist.questions.filter((q) => q.state === "inserted");
-  return inside.flatMap((question: Playlist["questions"][number]) => {
+  const ranges = inside.flatMap((question: Playlist["questions"][number]) => {
     const mine = lines.filter((l) => l.question === question.question_id);
     const [first] = mine;
     const last = mine.at(-1);
@@ -27,6 +27,7 @@ export function askedRanges(now: Snapshot) {
     const end = last.at + last.end - last.start;
     return [{ question, chapter: first.chapter, at: first.at, end }];
   });
+  return ranges.toSorted((a, b) => a.at - b.at);
 }
 
 export function Transport({
