@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal, NoReturn
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
@@ -15,9 +16,11 @@ from api.database import engine
 from api.playback import answers, branches, events, operations, questions, sources
 from api.playback.model import Position
 from api.playback.positions import find
+from api.questions import clips
 from api.review.approvals import label
 from api.speech.audio_jobs import progress, queue_voices
 from api.speech.catalogue import offered
+from api.speech.hear import LONGEST_BYTES, can_hear
 from api.speech.settings import settings
 from api.storage import store
 
@@ -288,6 +291,7 @@ def playlist_of(connection: Connection, row: Any, listener: UUID) -> dict[str, A
         # Whether the answers were written by hand, with the episode.
         "prepared": "sources" in episode.sample,
         "asking": questions.asking(connection, row.episode_version_id),
+        "voice": can_hear(),
         "chapters": [
             {
                 "number": chapter.number,
@@ -590,3 +594,44 @@ def switch_questions(episode: UUID, body: Questions, owner: Listener) -> None:
         values = {"on": body.on, "id": episode, "owner": owner}
         if not connection.execute(text(query), values).rowcount:
             raise HTTPException(404, {"code": "not_found"})
+
+
+@router.post("/branches/{branch}/clips", status_code=202)
+async def add_clip(branch: UUID, request: Request, listener: Listener) -> dict[str, UUID]:
+    """The body is the recording, as the browser made it."""
+    clip = bytearray()
+    async for part in request.stream():
+        clip += part
+        if len(clip) > LONGEST_BYTES:
+            raise HTTPException(413, {"code": "too_large"})
+    if not clip:
+        raise HTTPException(422, {"code": "bad_request", "fields": ["body"]})
+
+    def save() -> UUID:
+        with engine().begin() as connection:
+            return clips.add(connection, branch, listener, bytes(clip))
+
+    try:
+        return {"clip_id": await run_in_threadpool(save)}
+    except REFUSALS as error:
+        refuse(error)
+
+
+@router.get("/clips/{clip}")
+def get_clip(clip: UUID, listener: Listener) -> dict[str, Any]:
+    try:
+        with engine().connect() as connection:
+            row = clips.read(connection, clip, listener)
+    except REFUSALS as error:
+        refuse(error)
+    return {"state": row.state, "text": row.text}
+
+
+@router.delete("/clips/{clip}", status_code=204)
+def forget_clip(clip: UUID, listener: Listener) -> None:
+    try:
+        with engine().begin() as connection:
+            clips.read(connection, clip, listener)
+            clips.forget(connection, clip)
+    except REFUSALS as error:
+        refuse(error)

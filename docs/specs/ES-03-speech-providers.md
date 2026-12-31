@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.6, 2026-12-31. How a second engine is set up, how good estimated word times are (section 4), when a chapter moves to the fallback or needs a person (section 9), how finished lines are checked by listening (section 10), and the contract for speech-to-text, with SPK-016 to SPK-018 (section 11). 0.5: Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
+| Version | 0.6, 2026-12-31. Section 11 names the engine that is used for speech-to-text. How a second engine is set up, how good estimated word times are (section 4), when a chapter moves to the fallback or needs a person (section 9), how finished lines are checked by listening (section 10), and the contract for speech-to-text, with SPK-016 to SPK-018 (section 11). 0.5: Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; 3 for speech-to-text (section 11) |
 | Depends on | Nothing |
@@ -40,8 +40,8 @@ Turn a checked line into audio with a time for every word. The product must do t
 | SPK-014 | Every file meets the audio format in section 6. |
 | SPK-015 | A line whose audio drops or changes words is caught by a sampled check and reported. |
 | SPK-016 | Speech-to-text runs on our own machine and needs no outside network. A recording is never sent anywhere. |
-| SPK-017 | Every transcriber returns the text, whether it is sure, and the language. Changing it needs configuration only. |
-| SPK-018 | Terms from the episode's documents are given to the transcriber as hints. |
+| SPK-017 | Every transcriber returns the text, and whether it is sure if it can tell. Changing it needs configuration only. |
+| SPK-018 | If the transcriber cannot tell how sure it is, a word that the episode's documents do not use makes the text unsure. |
 
 ## 3. Provider contract
 
@@ -279,28 +279,25 @@ One short recording goes in, and text comes out. ES-10 section 11 says when it i
 
 ```python
 class Transcriber(Protocol):
-    def capabilities(self) -> TranscriberCapabilities: ...   # provider, model_version
-    def hear(self, clip: bytes, hints: tuple[str, ...]) -> Heard: ...
+    def hear(self, sound: bytes) -> Heard: ...   # 16-bit, mono, 16 kHz
 
 @dataclass(frozen=True)
 class Heard:
     text: str                     # empty if there was no speech
-    sure: bool
-    language: str                 # "en"
+    sure: bool | None             # None if the engine cannot tell
 ```
 
 | Adapter | Use |
 | --- | --- |
-| `faster_whisper` | Default. Runs inside the live worker, with model files fetched once by `make voices`. Its licence, and those of the parts it brings, are checked before it is added |
+| `whisper` | Default. Whisper small.en through sherpa-onnx, inside the live worker, with files fetched once by `make listener`. Section 10 uses the same one, so there is no other dependency |
 | `fake` | Tests. The result depends only on the clip |
 
-- `TRANSCRIBER` chooses one. If it is not set, or its files are missing, voice questions are off and typing works.
-- A clip is WebM or MP4 as the browser records it, at most 60 seconds and 5 MB. `ffmpeg` turns it into 16 kHz mono in memory, with a limit of 5 seconds. Anything else is `Rejected`.
-- **Hints** are up to 50 terms: the names and acronyms used most in the episode's documents, and the collection's pronunciation list.
-- **Sure** is false if the average word probability is below 0.8, if a number or a word such as "not" is below 0.6, or if the language is not English. These are starting values.
-- Errors are those in section 3. A clip, its text and its hints are never logged.
-
-The check in section 10 runs Whisper through sherpa-onnx, which is already in the project. Voice questions may use the same.
+- `TRANSCRIBER` chooses one, or `none`. If its files are missing, voice questions are off and typing works.
+- A clip is WebM or MP4 as the browser records it, at most 30 seconds and 5 MB, because Whisper hears 30 seconds at once. `ffmpeg` turns it into 16 kHz mono in memory, with a limit of 5 seconds. Anything else is `Rejected`.
+- A silent clip has no speech, and neither has a text such as "(water running)".
+- **Sure.** This engine gives no probabilities. The text then counts as sure only if the episode's documents use all of its words that mean something, and it has no number and no word such as "not". Otherwise the listener sees it first.
+- It takes no hints, so a name in the documents can be written wrongly. The rule above then asks the listener.
+- Errors are those in section 3. A clip and its text are never logged.
 
 ## 12. Tests
 
@@ -318,7 +315,7 @@ The check in section 10 runs Whisper through sherpa-onnx, which is already in th
 | T-SPK-10 | 012, 013 | Missing fixed lines, a missing licence or a shared voice each stop the voice being offered |
 | T-SPK-11 | 014 | Every file is measured when it is made, and refused if it is out of range. 200 lines in the real voices pass on every PR. 45 minutes of lines, in every voice, are measured once for each engine |
 | T-SPK-12 | 015 | Plant 20 faulty renders with missing words, wrong numbers and a dropped "not"; all are caught when checked |
-| T-SPK-13 | 016, 017, 018 | One suite for every transcriber, with no network: three clips made by our own voices, one silent clip and one damaged clip. A hint with an unusual acronym is passed on |
+| T-SPK-13 | 016, 017, 018 | One suite for every transcriber, with no network: three clips made by our own voices, one silent clip and one damaged clip. |
 
 ## 13. What proof A must answer
 

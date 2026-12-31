@@ -706,6 +706,30 @@ main {
   background: var(--page);
   font-weight: 500;
 }
+.talk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.talk .button {
+  flex: none;
+  min-width: 88px;
+  touch-action: none;
+  user-select: none;
+}
+.recording .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #c62828;
+}
+.ask form.confirm {
+  display: grid;
+  gap: 10px;
+}
+.ask form.confirm input {
+  border: 1px solid var(--edge);
+}
 .suggestions {
   display: flex;
   gap: 8px;

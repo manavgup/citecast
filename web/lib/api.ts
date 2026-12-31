@@ -1,4 +1,4 @@
-import type { Episode, Playlist, Position, Question } from "./types";
+import type { Clip, Episode, Playlist, Position, Question } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -17,12 +17,14 @@ export async function call<T>(
   keepalive = false,
 ): Promise<T> {
   let answer: Response;
+  const recording = body instanceof Blob;
   try {
     answer = await fetch(`/api${path}`, {
       method,
       keepalive,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers:
+        body && !recording ? { "Content-Type": "application/json" } : undefined,
+      body: recording ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(0, "offline", {});
@@ -58,12 +60,21 @@ export const api = {
       branch_version: number;
       text: string;
       anchor: Position;
+      input?: "voice";
     },
   ) =>
     call<{ question_id: string }>("POST", `/branches/${branch}/questions`, {
-      ...body,
       input: "text",
+      ...body,
     }).then((r) => r.question_id),
+  sendClip: (branch: string, recording: Blob) =>
+    call<{ clip_id: string }>(
+      "POST",
+      `/branches/${branch}/clips`,
+      recording,
+    ).then((r) => r.clip_id),
+  clip: (id: string) => call<Clip>("GET", `/clips/${id}`),
+  forgetClip: (id: string) => call<void>("DELETE", `/clips/${id}`),
   question: (id: string) => call<Question>("GET", `/questions/${id}`),
   cancel: (id: string) =>
     call<{ state: Question["state"] }>("POST", `/questions/${id}/cancel`),

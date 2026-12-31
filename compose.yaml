@@ -22,6 +22,8 @@ x-python: &python
     # "fake" plays tones. "make voices" fetches the real ones, and "make start" then uses them.
     SPEECH_PROVIDER: ${SPEECH_PROVIDER:-fake}
     SPEECH_FILES: /speech
+    # Spoken questions need "make listener" once. "none" switches them off.
+    TRANSCRIBER: ${TRANSCRIBER:-}
     # The models, from .env (see .env.example). Without them, no text leaves this machine.
     MODEL_PROVIDER: ${MODEL_PROVIDER:-}
     MODEL_ADDRESS: ${MODEL_ADDRESS:-}

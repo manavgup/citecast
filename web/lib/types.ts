@@ -47,13 +47,34 @@ export type QuestionState =
   | "failed"
   | "removed";
 
+/** Where the script says more about it. */
+export type Later = {
+  segment_version_id: string;
+  sentence_id: string;
+  chapter: number;
+};
+
+export type Clip = {
+  state: "listening" | "heard" | "unsure" | "nothing_heard" | "failed";
+  text: string | null;
+};
+
 export type Question = {
   question_id: string;
   state: QuestionState;
   text: string;
   parent_question_id: string | null;
   anchor: Position;
-  result: { reason?: string; text?: string };
+  /** How far it is, while it is being prepared (ES-10 section 3). */
+  step?: "finding" | "answering" | "checking" | "speaking" | null;
+  result: {
+    reason?: string;
+    text?: string;
+    partly?: boolean;
+    missing?: string;
+    later?: Later;
+    test_model?: boolean;
+  };
   say: { speaker_id: string; text: string; render: Render | null }[];
 };
 
@@ -76,6 +97,11 @@ export type Playlist = {
   >;
   passages: Record<string, Passage>;
   suggestions: string[];
+  /** The answers were written by hand, with the episode. */
+  prepared: boolean;
+  asking: "on" | "off" | "no_model";
+  /** Spoken questions can be turned into text. */
+  voice: boolean;
   questions: Question[];
 };
 

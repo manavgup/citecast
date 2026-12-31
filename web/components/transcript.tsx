@@ -186,9 +186,18 @@ function AnswerView({
         </p>
       )}
       <p className="quiet">
-        Example answer, written ahead of time. Live answers will say: Checked
-        against sources by AI. Not expert-reviewed.
+        {now.playlist.prepared
+          ? "Example answer, written ahead of time."
+          : "Checked against sources by AI. Not expert-reviewed."}{" "}
+        {question?.result.test_model && <span className="tag">Test model</span>}
       </p>
+      {question?.result.partly && (
+        <p className="quiet">
+          <span className="tag amber">Part covered</span>
+          {question.result.missing &&
+            ` Not in the documents: ${question.result.missing}`}
+        </p>
+      )}
       <div className="row">
         <button
           type="button"

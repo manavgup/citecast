@@ -41,6 +41,9 @@ beforeEach(() => {
     open: async () => "branch",
     playlist: async () => server.playlist,
     ask: async () => server.question.question_id,
+    sendClip: async () => "clip",
+    clip: async () => ({ state: "heard", text: "What?" }),
+    forgetClip: async () => {},
     question: async () => server.question,
     cancel: async () => ({ state: "cancelled" }),
     retry: async () => ({}),
@@ -515,5 +518,112 @@ describe("the listener's place [M3.12]", () => {
     await settle();
     expect(api.playlist).toHaveBeenCalledTimes(1);
     expect([sound.playing, kind()]).toEqual([false, undefined]);
+  });
+});
+
+describe("answers from the documents", () => {
+  const later = { segment_version_id: "c", sentence_id: "s1", chapter: 2 };
+  const talk = async () => {
+    const from = session.talk();
+    if (!from) throw new Error("There is nothing to talk about.");
+    await session.ask("What?", from);
+  };
+
+  test("talking is silent at once, and the answer comes before the sentence, which plays again [M9.7]", async () => {
+    session.play();
+    sound.finishLine();
+    const from = session.talk();
+    expect(sound.playing).toBe(false);
+    expect(from).toEqual({
+      anchor: { segment_version_id: "a", sentence_id: "s2", word: 0 },
+      playing: true,
+    });
+    if (from) void session.ask("What?", from);
+    expect(kind()).toBe("checking");
+    expect(api.ask.mock.calls[0]?.[1]).toMatchObject({ input: "voice" });
+    answer(mine);
+    await clock.pass(400);
+    for (let n = 0; n < 4; n++) sound.finishLine();
+    expect(played()).toBe("a:s1 q-ack:s1 q-answer:s1 q-bridge:s1 a:s2");
+  });
+
+  test("talking while paused: the answer plays, and it is paused again [M9.7]", async () => {
+    session.play();
+    sound.finishLine();
+    session.pause();
+    await talk();
+    answer(mine);
+    await clock.pass(400);
+    for (let n = 0; n < 3; n++) sound.finishLine();
+    expect(sound.playing).toBe(false);
+    expect(played()).toBe("a:s1 q-ack:s1 q-answer:s1 q-bridge:s1");
+  });
+
+  test("a spoken question that takes too long lets the podcast go on [M9.7]", async () => {
+    session.play();
+    await talk();
+    await clock.pass(PATIENCE_MS + 100);
+    expect([kind(), sound.playing]).toEqual(["later", true]);
+  });
+
+  test("nothing was asked after all, so it plays on [M9.7]", () => {
+    session.play();
+    const from = session.talk();
+    if (from) session.talked(from);
+    expect(sound.playing).toBe(true);
+    session.pause();
+    const paused = session.talk();
+    if (paused) session.talked(paused);
+    expect(sound.playing).toBe(false);
+  });
+
+  test("covered later: a jump to the first line about it, and back to the same word [M9.12] [T-ASK-07]", async () => {
+    session.play();
+    void session.ask("What?");
+    sound.finishLine();
+    answer(mine);
+    server.question = {
+      ...server.question,
+      result: { later, partly: true, missing: "who?" },
+    };
+    await clock.pass(400);
+    expect(session.read().notice).toMatchObject({
+      kind: "part",
+      missing: "who?",
+    });
+    session.dismiss();
+    expect(kind()).toBe("more");
+    for (let n = 0; n < 3; n++) sound.finishLine();
+    session.goToWord(session.read().heard.index, 1);
+    session.jump(later);
+    const lines = session.read().timeline.lines;
+    const here = () => lines[session.read().heard.index]?.key;
+    expect(lines[session.read().heard.index]?.segment).toBe("c");
+    expect([kind(), sound.playing]).toEqual(["back", true]);
+    const notice = session.read().notice;
+    if (notice?.kind === "back") session.goBack(notice.place);
+    expect([here(), session.read().heard.word]).toEqual([lines[4]?.key, 1]);
+    expect(kind()).toBeUndefined();
+  });
+
+  test("it says when the answer is being checked [M9.5]", async () => {
+    session.play();
+    void session.ask("What?");
+    sound.finishLine();
+    server.question = {
+      ...question("q", "preparing"),
+      step: "checking",
+    };
+    await clock.pass(400);
+    expect(session.read().notice).toMatchObject({ step: "checking" });
+  });
+
+  test("switched off meanwhile: the question is kept, and the copy is loaded again [M9.16]", async () => {
+    api.ask.mockRejectedValueOnce(new ApiError(409, "questions_off", {}));
+    server.playlist = { ...server.playlist, asking: "off" };
+    await session.ask("What?");
+    expect(session.read().notice).toMatchObject({ code: "questions_off" });
+    await clock.pass(10);
+    expect(session.read().playlist.asking).toBe("off");
   });
 });

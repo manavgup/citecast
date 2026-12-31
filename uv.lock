@@ -224,6 +224,7 @@ speech = [
     { name = "num2words" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "sherpa-onnx" },
     { name = "spacy" },
 ]
 
@@ -257,6 +258,7 @@ speech = [
     { name = "num2words" },
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "sherpa-onnx" },
     { name = "spacy", specifier = ">=3.8,<3.9" },
 ]
 

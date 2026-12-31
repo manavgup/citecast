@@ -53,7 +53,7 @@ export function Chapters({
 const STATES: Partial<Record<QuestionState, [string, string]>> = {
   captured: ["Being prepared", "blue"],
   preparing: ["Being prepared", "blue"],
-  inserted: ["Example answer", "green"],
+  inserted: ["Answered", "green"],
   not_covered: ["Not answered", "amber"],
   text_only: ["Text only", "amber"],
   failed: ["Failed", "red"],
@@ -83,7 +83,11 @@ export function MyQuestions({
       <h2>My questions</h2>
       <div className="list">
         {asked.map((question) => {
-          const [label, colour] = STATES[question.state] ?? ["", ""];
+          const [state, colour] = STATES[question.state] ?? ["", ""];
+          const label =
+            question.state === "inserted" && now.playlist.prepared
+              ? "Example answer"
+              : state;
           const inside = lines.find((l) => l.question === question.question_id);
           const place = findPosition(lines, question.anchor);
           const at = inside?.at ?? (place && lines[place.index]?.at);

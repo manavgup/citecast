@@ -13,7 +13,7 @@ voices:
 model-check:
 	docker compose run --build --rm --no-deps -T api python -m api.models.check
 
-# About 640 MB, once. Only needed to check finished audio with tools/listen_back.py.
+# About 640 MB, once. For spoken questions, and to check finished audio with tools/listen_back.py.
 listener:
 	uv run python -m tools.get_listener
 

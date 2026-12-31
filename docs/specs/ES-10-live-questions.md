@@ -160,7 +160,7 @@ ES-05 section 7 applies. For questions, also:
 
 ES-03 section 11 has the contract for speech-to-text.
 
-1. The listener holds the button, or taps to start and taps to stop. The audio pauses at once. Recording ends by itself after 60 seconds.
+1. The listener holds the button, or taps to start and taps to stop. The audio pauses at once. Recording ends by itself after 30 seconds, which is what the engine hears at once.
 2. The player sends the clip: `POST /branches/{id}/clips`. The answer is `202` with a clip ID. The `hear_clip` job runs in the live pool.
 3. The player asks `GET /clips/{id}` until there is a result.
 4. **Heard:** the player sends the text as a question by itself, with `input: "voice"`. **Unsure:** it asks the listener first (section 12). **Nothing heard:** it says so.

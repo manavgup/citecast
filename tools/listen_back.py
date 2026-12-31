@@ -6,16 +6,8 @@ It checks every stored line with a number or a "not", and 5% of the others, and 
 have lost or changed its meaning. The transcriber runs on this machine: "make listener" fetches it.
 """
 
-# This library has no types.
-# pyright: reportMissingImports=false, reportUnknownVariableType=false
-# pyright: reportUnknownMemberType=false
-
 import json
-import os
 import sys
-from functools import cache
-from pathlib import Path
-from typing import Any
 
 from sqlalchemy import text
 
@@ -24,32 +16,12 @@ from api.speech import audio
 from api.speech.contract import SAMPLE_RATE
 from api.speech.listen import compare, should_check
 from api.speech.settings import settings
+from api.speech.whisper import words_in
 from api.storage import store
 
 
-@cache
-def _transcriber() -> Any:
-    import sherpa_onnx
-
-    start = str(Path(os.environ.get("SPEECH_FILES", "speech-files")) / "small.en-")
-    return sherpa_onnx.OfflineRecognizer.from_whisper(
-        encoder=f"{start}encoder.int8.onnx",
-        decoder=f"{start}decoder.int8.onnx",
-        tokens=f"{start}tokens.txt",
-        num_threads=2,
-    )
-
-
 def hear(samples: bytes) -> str:
-    """The words in a sound. A little silence at each end helps the transcriber."""
-    import numpy
-
-    silence = bytes(SAMPLE_RATE * 2 * 3 // 10)
-    sound = numpy.frombuffer(silence + samples + silence, dtype="<i2").astype("float32") / 32768
-    stream = _transcriber().create_stream()
-    stream.accept_waveform(SAMPLE_RATE, sound)
-    _transcriber().decode_stream(stream)
-    return str(stream.result.text).strip()
+    return words_in(samples, SAMPLE_RATE)
 
 
 def main() -> int:

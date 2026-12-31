@@ -153,7 +153,7 @@ function Player({ session }: { session: Session }) {
       <div className="player-head">
         <div>
           <p className="quiet">
-            Sample episode
+            {playlist.prepared ? "Sample episode" : "From your documents"}
             {chapter &&
               ` · Chapter ${chapter.number} of ${timeline.chapters.length}`}
             {timeline.added >= 0.5 && ` · ${clock(timeline.added)} added`}

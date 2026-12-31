@@ -23,13 +23,14 @@ dev = [
     "ruff",
 ]
 
-# The local voices. The API works without them; the workers need them (decision D28).
+# The local voices, and spoken questions. The API works without them; the workers need them (decision D28).
 speech = [
     "en-core-web-sm",
     "misaki==0.9.4",
     "num2words",
     "numpy",
     "onnxruntime",
+    "sherpa-onnx",
     "spacy>=3.8,<3.9",
 ]
 # Only to check finished audio by writing down what it says (tools/listen_back.py).

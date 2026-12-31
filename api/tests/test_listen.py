@@ -131,7 +131,10 @@ def test_the_transcript_is_the_script_word_for_word(studio: Engine) -> None:
     player = Player(client("ana"), studio, publish(studio, sample.Sample(**raw))).open()
     assert len(set(LINES)) == 200
     assert player.spoken() == LINES
-    query = "select script_text, spoken_text from audio_render"
+    query = """
+        select r.script_text, r.spoken_text from audio_render r
+        join segment_version s on s.id = r.segment_version_id where s.speaker_id <> 'preview'
+    """
     with studio.connect() as connection:
         stored = {row.script_text: row.spoken_text for row in connection.execute(text(query))}
     assert stored == {line: _spoken(line) for line in LINES}
