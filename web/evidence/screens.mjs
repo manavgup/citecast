@@ -272,6 +272,7 @@ for (const { name, who, ...size } of SIZES) {
   await page.getByRole("slider", { name: "Place in this chapter" }).waitFor();
   await page.getByRole("group", { name: "Whole episode" }).waitFor();
   await picture("Timeline, chapter scale and whole episode");
+  await picture("Play controls, time and speed");
   // Left over if an earlier run was stopped partway.
   while (await button("Remove from my copy").count()) {
     const left = await button("Remove from my copy").count();

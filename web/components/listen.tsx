@@ -19,6 +19,7 @@ import { AskBox } from "./ask-box";
 import { Chapters, MyQuestions } from "./lists";
 import { ProblemView } from "./problem";
 import { ResumeOffer } from "./resume-offer";
+import { usePlayerKeys } from "./player-keys";
 import { SourcePanel } from "./source-panel";
 import { TestModel } from "./studio/parts";
 import { SourceViewer } from "./studio/source-viewer";
@@ -167,7 +168,7 @@ function Player({
   const line = timeline.lines[heard.index];
   const chapter = timeline.chapters.find((c) => c.number === line?.chapter);
 
-  useKeys(session);
+  usePlayerKeys(session);
   useLockScreen(session, playlist.title, now.playing);
 
   // The source of the line being spoken, or of the last line that had one.
@@ -397,32 +398,6 @@ function PreviewFoot({ session, now }: { session: Session; now: Snapshot }) {
       <p className="quiet">Questions open after publication</p>
     </section>
   );
-}
-
-function useKeys(session: Session) {
-  useEffect(() => {
-    const speeds = [0.75, 1, 1.25, 1.5, 2];
-    const press = (event: KeyboardEvent) => {
-      const on = event.target as HTMLElement;
-      // No shortcut acts while typing, or on a control that uses the key itself.
-      const busy = on.closest("input, textarea, button, a, [data-keys]");
-      if (busy || event.ctrlKey || event.metaKey || event.altKey) return;
-      const at = speeds.indexOf(session.snapshot.rate);
-      const actions: Record<string, () => void> = {
-        " ": () => session.toggle(),
-        ArrowLeft: () => session.skip(-15),
-        ArrowRight: () => session.skip(15),
-        ArrowUp: () => session.setRate(speeds[Math.min(4, at + 1)] ?? 1),
-        ArrowDown: () => session.setRate(speeds[Math.max(0, at - 1)] ?? 1),
-      };
-      const act = actions[event.key];
-      if (!act) return;
-      event.preventDefault();
-      act();
-    };
-    window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
-  }, [session]);
 }
 
 /** Play controls on a locked phone and on headsets. */

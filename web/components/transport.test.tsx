@@ -142,6 +142,9 @@ export function copyWithCloseQuestions(): Playlist {
     segments,
     passages: {},
     suggestions: [],
+    made_from_documents: false,
+    asking: "on",
+    voice: false,
     questions: [first.question, second.question, third.question],
   };
 }

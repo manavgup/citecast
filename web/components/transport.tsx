@@ -1,12 +1,11 @@
 "use client";
 
 import type { Session, Snapshot } from "@/lib/session";
-import { clock } from "@/lib/timeline";
+import { clock, shownLength } from "@/lib/timeline";
 import type { Playlist } from "@/lib/types";
 
-import { Button } from "./ui";
-
-const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+import { nextSpeed } from "./player-keys";
+import { Button, IconButton } from "./ui";
 
 export const inWords = (seconds: number) => {
   const whole = Math.round(seconds);
@@ -50,7 +49,8 @@ export function Transport({
     `${(Math.min(Math.max(0, at), total) / total) * 100}%`;
   const ranges = askedRanges(now);
   const inChapter = ranges.filter((r) => r.chapter === number);
-  const next = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length] ?? 1;
+  const next = nextSpeed(rate);
+  const added = timeline.added >= 0.5;
 
   return (
     <section className="transport" aria-label="Player">
@@ -103,59 +103,46 @@ export function Transport({
         </div>
       )}
       <div className="controls">
-        <span className="now">{clock(time)}</span>
+        <span className="now" aria-label={`Elapsed ${inWords(time)}`}>
+          {clock(time)}
+        </span>
         <div className="middle">
-          <button
-            type="button"
-            className="plain"
-            onClick={() => session.skip(-15)}
-          >
+          <Button variant="plain" onClick={() => session.skip(-15)}>
             Back 15<span className="label"> s</span>
-          </button>
-          <button
-            type="button"
-            className="big"
-            aria-label={playing ? "Pause" : "Play"}
+          </Button>
+          <IconButton
+            label={playing ? "Pause" : "Play"}
             onClick={() => session.toggle()}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 18 18"
-              fill="#fff"
-              aria-hidden
-            >
-              {playing ? (
-                <path d="M3 2h4v14H3zM11 2h4v14h-4z" />
-              ) : (
-                <path d="M4 1.5v15l12-7.5z" />
-              )}
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="plain"
-            onClick={() => session.skip(15)}
-          >
+            {playing ? <PauseMark /> : <PlayMark />}
+          </IconButton>
+          <Button variant="plain" onClick={() => session.skip(15)}>
             Forward 15<span className="label"> s</span>
-          </button>
+          </Button>
         </div>
         <div className="right">
-          <button
-            type="button"
+          <Button
             className="speed"
             aria-label={`Speed ${rate}x. Change to ${next}x`}
             onClick={() => session.setRate(next)}
           >
             <span className="label">Speed </span>
             {rate}x
-          </button>
-          <span>
-            {clock(Math.round(timeline.original) + Math.round(timeline.added))}{" "}
-            {timeline.added >= 0.5 && (
-              <span className="added">
-                ({clock(timeline.original)} + {clock(timeline.added)})
-              </span>
+          </Button>
+          <span
+            aria-label={`Length ${shownLength(timeline.original, timeline.added)}`}
+          >
+            {added ? (
+              <>
+                {clock(
+                  Math.round(timeline.original) + Math.round(timeline.added),
+                )}{" "}
+                <span className="added">
+                  ({clock(timeline.original)} + {clock(timeline.added)})
+                </span>
+              </>
+            ) : (
+              shownLength(timeline.original, timeline.added)
             )}
           </span>
         </div>
@@ -215,5 +202,21 @@ export function Transport({
         </div>
       </div>
     </section>
+  );
+}
+
+function PlayMark() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 18 18" fill="#fff" aria-hidden>
+      <path d="M4 1.5v15l12-7.5z" />
+    </svg>
+  );
+}
+
+function PauseMark() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 18 18" fill="#fff" aria-hidden>
+      <path d="M3 2h4v14H3zM11 2h4v14h-4z" />
+    </svg>
   );
 }
