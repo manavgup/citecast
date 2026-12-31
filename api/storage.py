@@ -55,13 +55,17 @@ class LocalStore:
     def __init__(self, folder: Path, key: str) -> None:
         if len(key) < 32:
             raise ValueError("FILE_SIGNING_KEY needs at least 32 characters.")
-        self._folder = folder
+        self._folder = folder.resolve()
         self._key = key.encode()
 
     def path(self, ref: str) -> Path:
         if not REF.fullmatch(ref):
             raise FileNotFoundError(ref)
-        return self._folder / ref[:2] / ref
+        # The name is already checked. This also holds if that check is ever loosened.
+        full = os.path.normpath(os.path.join(self._folder, ref[:2], ref))
+        if not full.startswith(f"{self._folder}{os.sep}"):
+            raise FileNotFoundError(ref)
+        return Path(full)
 
     def put(self, data: bytes, kind: str) -> str:
         if kind not in TYPES:
@@ -78,7 +82,7 @@ class LocalStore:
                 file.write(data)
                 file.flush()
                 os.fsync(file.fileno())
-                os.chmod(file.name, 0o440)
+                os.chmod(file.name, 0o400)
                 os.replace(file.name, target)
             except BaseException:
                 Path(file.name).unlink(missing_ok=True)
