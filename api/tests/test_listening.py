@@ -98,6 +98,7 @@ def test_to_anyone_else_a_copy_does_not_exist(player: Player) -> None:
     calls: list[tuple[str, str, Any]] = [
         ("GET", f"{branch}/playlist", None),
         ("POST", f"{branch}/questions", asked),
+        ("POST", f"{branch}/clips", {}),
         ("PUT", f"{branch}/voices", {"branch_version": 2, "voices": voices}),
         ("PUT", f"{branch}/progress", place),
         ("GET", f"{branch}/progress?device_id={uuid4()}", None),

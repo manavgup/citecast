@@ -1,5 +1,6 @@
 "use client";
 
+import type { Playlist } from "@/lib/types";
 import { Fragment, memo, useEffect, useRef, type KeyboardEvent } from "react";
 
 import type { Session, Snapshot } from "@/lib/session";
@@ -10,6 +11,17 @@ export const SPEAKERS: Record<string, string> = {
   host_a: "Host A",
   host_b: "Host B",
 };
+
+/** A rule and its condition are two quotes, often from one page. One link to it is enough. */
+function onePerPage(cites: string[], passages: Playlist["passages"]) {
+  const page = (id: string) => {
+    const at = passages[id];
+    return at?.mark && at.page ? `${at.source} ${at.page}` : id;
+  };
+  return cites.filter(
+    (id, n) => cites.findIndex((one) => page(one) === page(id)) === n,
+  );
+}
 
 /** Neighbouring sentences by one speaker, shown as one paragraph. */
 type Turn = { first: number; lines: Line[] };
@@ -186,9 +198,18 @@ function AnswerView({
         </p>
       )}
       <p className="quiet">
-        Example answer, written ahead of time. Live answers will say: Checked
-        against sources by AI. Not expert-reviewed.
+        {now.playlist.made_from_documents
+          ? "Checked against sources by AI. Not expert-reviewed."
+          : "Example answer, written ahead of time."}{" "}
+        {question?.result.test_model && <span className="tag">Test model</span>}
       </p>
+      {question?.result.partly && (
+        <p className="quiet">
+          <span className="tag amber">Part covered</span>
+          {question.result.missing &&
+            ` Not in the documents: ${question.result.missing}`}
+        </p>
+      )}
       <div className="row">
         <button
           type="button"
@@ -271,7 +292,7 @@ const TurnView = memo(
                     </span>{" "}
                   </Fragment>
                 ))}
-                {cites.map((id) => (
+                {onePerPage(cites, passages).map((id) => (
                   <Fragment key={id}>
                     <button
                       type="button"
@@ -279,7 +300,7 @@ const TurnView = memo(
                       onClick={() => onCite(id)}
                     >
                       {passages[id]?.page
-                        ? `Slide ${passages[id].page}`
+                        ? `${passages[id].mark ? "Page" : "Slide"} ${passages[id].page}`
                         : "Source"}
                     </button>{" "}
                   </Fragment>

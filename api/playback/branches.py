@@ -27,9 +27,9 @@ def open_branch(connection: Connection, version: UUID, listener: UUID) -> UUID:
         text("""
             select b.id, b.voices from branch b
             join episode_version v on v.id = b.episode_version_id
-            where v.id = :version and v.published_at is not null and b.listener_id is null
+            where v.id = :version and b.listener_id is null and may_hear(v.id, :listener)
         """),
-        {"version": version},
+        {"version": version, "listener": listener},
     ).one_or_none()
     if master is None:
         raise NotFoundError
@@ -62,7 +62,11 @@ def open_branch(connection: Connection, version: UUID, listener: UUID) -> UUID:
 
 
 def own_branch(connection: Connection, branch: UUID, listener: UUID, *, lock: bool = False) -> Any:
-    query = "select id, episode_version_id, version, voices from branch where id = :id"
+    """Also asks whether this person may still hear the episode (ES-07 section 8)."""
+    query = (
+        "select id, episode_version_id, version, voices from branch"
+        " where id = :id and may_hear(episode_version_id, :listener)"
+    )
     row = connection.execute(
         text(f"{query} and listener_id = :listener{' for update' if lock else ''}"),
         {"id": branch, "listener": listener},

@@ -122,7 +122,11 @@ describe("a change of voice [M5.7]", () => {
     expect(sound.playing).toBe(false);
     expect(session.read().notice?.kind).toBe("checking");
     server = inVoice(playlist(answered, 3), "calm");
-    api.question = async () => ({ question_id: "q", state: "inserted" });
+    api.question = async () => ({
+      question_id: "q",
+      state: "inserted",
+      result: {},
+    });
     await clock.pass(1000);
     expect([here(), sound.playing]).toEqual([
       "q-ack:s1 0 /files/q-ack-calm",

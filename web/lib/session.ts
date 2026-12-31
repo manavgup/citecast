@@ -11,7 +11,7 @@ import {
   type Line,
   type Timeline,
 } from "./timeline";
-import type { Playlist, Position, Question } from "./types";
+import type { Later, Playlist, Position, Question } from "./types";
 import { partToFinish } from "./voices";
 
 /** How long a listener waits for an answer before the podcast goes on. */
@@ -23,19 +23,32 @@ const SAVE_MS = 10_000;
 export type Notice =
   // Sent, and the host is finishing a sentence.
   | { kind: "next"; text: string }
-  | { kind: "checking"; text: string }
+  | { kind: "checking"; text: string; step?: Question["step"] }
   // The podcast went on. The answer will be offered.
   | { kind: "later"; text: string }
   | { kind: "ready"; text: string; question: string }
   | { kind: "waiting"; text: string }
-  | { kind: "not_covered"; text: string; said: string | null }
-  | { kind: "text_only"; text: string; said: string; question: string }
+  | { kind: "not_covered"; text: string; said: string | null; reason?: string }
+  | { kind: "part"; question: string; missing: string }
+  // The script says more about it later.
+  | { kind: "more"; question: string; place: Later }
+  // After a jump to that place.
+  | { kind: "back"; place: Position }
+  | {
+      kind: "text_only";
+      text: string;
+      said: string;
+      question: string;
+      test?: boolean;
+    }
   // "unsent" is there if the server never got the question.
   | {
       kind: "failed";
       text: string;
       question: string | null;
       unsent?: Asked;
+      /** Why the server refused it. */
+      code?: string;
     }
   | { kind: "remove"; question: string; followups: number }
   /** Something else that was asked of the server did not work. */
@@ -56,6 +69,9 @@ export type Problem =
 const NEEDS_ACTION: Notice["kind"][] = [
   "ready",
   "not_covered",
+  "part",
+  "more",
+  "back",
   "text_only",
   "failed",
   "remove",
@@ -83,9 +99,19 @@ type Pending = {
   held: boolean;
   // The podcast went on without the answer.
   late: boolean;
+  // Its answer comes before the sentence it was asked in, not after it.
+  spoken?: boolean;
 };
 
-type Asked = { text: string; anchor: Position; request: string };
+type Asked = {
+  text: string;
+  anchor: Position;
+  request: string;
+  input?: "voice";
+};
+
+/** Where the listener started to talk, and whether it was playing there. */
+export type Talk = { anchor: Position; playing: boolean };
 
 /** The hosts say something that is not in the copy. */
 export type Speech = { pause: () => void; play: () => void; stop: () => void };
@@ -102,6 +128,11 @@ export const realClock: Clock = {
   },
   newId: () => crypto.randomUUID(),
 };
+
+const samePlace = (a: Position, b: Position) =>
+  a.segment_version_id === b.segment_version_id &&
+  a.sentence_id === b.sentence_id &&
+  a.word === b.word;
 
 export class Session {
   snapshot: Snapshot;
@@ -474,34 +505,61 @@ export class Session {
 
   // --- Asking ----------------------------------------------------------------------------------
 
-  async ask(text: string) {
+  /** Silent at once, before the browser asks for the microphone (PLY-009). */
+  talk(): Talk | null {
+    const line = this.line();
+    if (this.over() || !line) return null;
+    const { pending } = this;
+    // Silent only because an answer was being looked for.
+    const waited = !!pending?.held && !pending.late && !pending.pauseAfter;
+    const { playing, heard } = this.snapshot;
+    this.pause();
+    return { anchor: positionOf(line, heard.word), playing: playing || waited };
+  }
+
+  /** Nothing was asked after all. */
+  talked(talk: Talk) {
+    if (talk.playing && !this.snapshot.playing) this.play();
+  }
+
+  async ask(text: string, talk?: Talk) {
     const words = text.trim();
     if (!words || this.over()) return;
     this.hearOriginal(false);
     const line = this.line();
     if (!line) return;
-    const anchor = positionOf(line, this.snapshot.heard.word);
-    const asked = { text: words, anchor, request: this.clock.newId() };
+    const anchor = talk?.anchor ?? positionOf(line, this.snapshot.heard.word);
+    const asked: Asked = { text: words, anchor, request: this.clock.newId() };
+    if (talk) asked.input = "voice";
     if (this.pending) {
       // Rule 8: one question at a time. It keeps the place where it was asked.
       this.queue.push(() => void this.sendLate(asked));
       this.status({ kind: "waiting", text: words });
+      if (talk) this.talked(talk);
       return;
     }
-    const wasPlaying = this.snapshot.playing;
+    // The listener went on, or moved, while it was being written down. So the answer is offered.
+    const here = positionOf(line, this.snapshot.heard.word);
+    if (talk && (this.snapshot.playing || !samePlace(here, talk.anchor)))
+      return this.sendLate(asked);
+    const wasPlaying = talk?.playing ?? this.snapshot.playing;
+    // Typed while it plays: the sentence ends first.
+    const goesOn = this.snapshot.playing;
     this.pending = {
       id: null,
       text: words,
       pauseAfter: !wasPlaying,
-      held: !wasPlaying,
+      held: !goesOn,
       late: false,
+      spoken: !!talk,
     };
     const now = this.snapshot.notice;
     if (now?.kind === "ready") this.later.unshift(now);
     this.set({
-      notice: { kind: wasPlaying ? "next" : "checking", text: words },
+      notice: { kind: goesOn ? "next" : "checking", text: words },
     });
-    if (wasPlaying) this.setHold(this.holdAt());
+    if (goesOn) this.setHold(this.holdAt());
+    else if (wasPlaying) this.waitAWhile(this.pending);
     await this.submit(this.pending, asked);
   }
 
@@ -512,10 +570,20 @@ export class Session {
       if (this.pending !== pending)
         void this.api.cancel(pending.id).catch(() => {});
       else this.poll();
-    } catch {
+    } catch (error) {
       if (this.pending !== pending) return;
       const { text } = asked;
-      this.finish({ kind: "failed", text, question: null, unsent: asked });
+      const code = error instanceof ApiError ? error.code : undefined;
+      this.finish({
+        kind: "failed",
+        text,
+        question: null,
+        unsent: asked,
+        code,
+      });
+      // The question box then says why nothing can be asked.
+      if (code === "questions_off" || code === "no_model")
+        void this.reload().catch(() => {});
       this.askNext();
     }
   }
@@ -544,6 +612,7 @@ export class Session {
         branch_version: version,
         text: asked.text,
         anchor: asked.anchor,
+        ...(asked.input && { input: asked.input }),
       };
       try {
         return await this.api.ask(branch_id, body);
@@ -580,9 +649,12 @@ export class Session {
         return;
       }
       if (this.closed || this.pending !== pending) return;
-      if (question.state === "captured" || question.state === "preparing")
+      if (question.state === "captured" || question.state === "preparing") {
+        const { notice } = this.snapshot;
+        if (notice?.kind === "checking" && notice.step !== question.step)
+          this.set({ notice: { ...notice, step: question.step } });
         this.poll();
-      else this.answered(pending, question);
+      } else this.answered(pending, question);
     });
   }
 
@@ -596,15 +668,19 @@ export class Session {
         playing: false,
         notice: { kind: "checking", text: pending.text },
       });
-      this.after("patience", PATIENCE_MS, () => {
-        if (this.pending !== pending || pending.late) return;
-        this.goOn();
-        this.carryOn();
-      });
+      this.waitAWhile(pending);
       return;
     }
     this.set({ playing: false });
     if (this.returnTo) this.carryOn();
+  }
+
+  private waitAWhile(pending: Pending) {
+    this.after("patience", PATIENCE_MS, () => {
+      if (this.pending !== pending || pending.late) return;
+      this.goOn();
+      this.carryOn();
+    });
   }
 
   /** On with the podcast: where a late answer was asked for, or right here. */
@@ -642,18 +718,45 @@ export class Session {
         this.stops.patience?.();
         this.dismissStatus();
         if (pending.late) this.offer(id, text);
-        else if (pending.pauseAfter) this.playThrough(id);
+        else if (pending.pauseAfter && !pending.spoken) this.playThrough(id);
         else if (pending.held) this.playAnswer(id);
         // Otherwise it follows the sentence that is still playing.
         else this.endAt(id);
+        if (pending.pauseAfter && pending.spoken && !pending.late) {
+          this.setHold(this.lastOf(id));
+          if (this.returnTo) this.returnTo.playing = false;
+        }
+        if (question.result.partly)
+          this.tell({
+            kind: "part",
+            question: id,
+            missing: question.result.missing ?? "",
+          });
+        if (question.result.later)
+          this.tell({
+            kind: "more",
+            question: id,
+            place: question.result.later,
+          });
         break;
       case "not_covered":
       case "text_only": {
         const said = question.result.text ?? null;
         const notice: Notice =
           question.state === "text_only"
-            ? { kind: "text_only", text, said: said ?? "", question: id }
-            : { kind: "not_covered", text, said };
+            ? {
+                kind: "text_only",
+                text,
+                said: said ?? "",
+                question: id,
+                test: question.result.test_model,
+              }
+            : {
+                kind: "not_covered",
+                text,
+                said,
+                reason: question.result.reason,
+              };
         const files = question.say.flatMap((line) => line.render?.url ?? []);
         this.whenHeld(
           pending,
@@ -814,6 +917,28 @@ export class Session {
     if (interrupted) this.askNext();
   }
 
+  /** To where the script says more, and later back to this word (ASK-009). */
+  jump(to: Later) {
+    const { lines } = this.snapshot.timeline;
+    const line = this.line();
+    const place = findPosition(lines, { ...to, word: 0 });
+    if (!line || !place || this.over()) return;
+    const from = this.returnTo?.position;
+    const back = from ?? positionOf(line, this.snapshot.heard.word);
+    this.dismiss();
+    this.goTo(place.index, place.time);
+    this.start();
+    this.show({ kind: "back", place: back });
+  }
+
+  goBack(to: Position) {
+    this.drop((n) => n.kind === "back");
+    const place = findPosition(this.snapshot.timeline.lines, to);
+    if (!place || this.over()) return;
+    this.goTo(place.index, place.time);
+    this.start();
+  }
+
   dismiss() {
     this.set({ notice: this.later.shift() ?? null });
   }
@@ -964,7 +1089,7 @@ export class Session {
     // An answer that was removed can no longer be played.
     this.drop(
       (n) =>
-        n.kind === "ready" &&
+        (n.kind === "ready" || n.kind === "part" || n.kind === "more") &&
         !playlist.items.some((item) => item.question_id === n.question),
     );
   }

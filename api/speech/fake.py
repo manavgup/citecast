@@ -18,7 +18,7 @@ VOICES = {"low": 180, "high": 260, "middle": 220, "deep": 140}
 
 class FakeProvider:
     def capabilities(self) -> Capabilities:
-        return Capabilities("fake", "1", False, 100_000, tuple(VOICES))
+        return Capabilities("fake", "1", False, 100_000, True, tuple(VOICES))
 
     def synthesize(self, request: SpeechRequest) -> SpeechResult:
         if request.voice not in VOICES:

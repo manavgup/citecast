@@ -2,17 +2,31 @@
 # overrides the provider. A commercial provider needs more than this file, on purpose.
 provider = "kokoro"
 
-# The app stores the name on the left. "licence" records why we may use the voice.
+# The engine for a chapter that the first one cannot finish, or SPEECH_FALLBACK. None unless an
+# administrator sets it:
+# fallback = "openai_compatible"
+
+# How fast each engine speaks, with its pauses. Kokoro's two hosts took 149 words a minute over the
+# two sample episodes. The test tones are faster.
+[words_a_minute]
+kokoro = 150
+fake = 205
+
+# The app stores the name on the left. "licence" records why we may use the voice. The names for
+# openai_compatible are those of a server that runs the same Kokoro voices. Another model needs
+# its own names and licences here.
 [voices.warm]
 label = "Warm, steady"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "am_michael"
+openai_compatible = "am_michael"
 fake = "low"
 
 [voices.bright]
 label = "Bright, curious"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "af_heart"
+openai_compatible = "af_heart"
 fake = "high"
 
 # Ready for panels of up to four speakers. Nobody has listened to these two yet.
@@ -20,12 +34,14 @@ fake = "high"
 label = "Calm, low"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "am_fenrir"
+openai_compatible = "am_fenrir"
 fake = "deep"
 
 [voices.clear]
 label = "Clear, brisk"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "af_bella"
+openai_compatible = "af_bella"
 fake = "middle"
 
 # Plain respelling, which works with any engine. Do not write a separate capital A.

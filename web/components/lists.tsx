@@ -1,6 +1,7 @@
 "use client";
 
 import type { Session, Snapshot } from "@/lib/session";
+import { AnswerLabel } from "./answer-label";
 import { clock, findPosition } from "@/lib/timeline";
 import type { QuestionState } from "@/lib/types";
 
@@ -53,7 +54,7 @@ export function Chapters({
 const STATES: Partial<Record<QuestionState, [string, string]>> = {
   captured: ["Being prepared", "blue"],
   preparing: ["Being prepared", "blue"],
-  inserted: ["Example answer", "green"],
+  inserted: ["Answered", "green"],
   not_covered: ["Not answered", "amber"],
   text_only: ["Text only", "amber"],
   failed: ["Failed", "red"],
@@ -83,7 +84,11 @@ export function MyQuestions({
       <h2>My questions</h2>
       <div className="list">
         {asked.map((question) => {
-          const [label, colour] = STATES[question.state] ?? ["", ""];
+          const [state, colour] = STATES[question.state] ?? ["", ""];
+          const label =
+            question.state === "inserted" && !now.playlist.made_from_documents
+              ? "Example answer"
+              : state;
           const inside = lines.find((l) => l.question === question.question_id);
           const place = findPosition(lines, question.anchor);
           const at = inside?.at ?? (place && lines[place.index]?.at);
@@ -102,6 +107,14 @@ export function MyQuestions({
               </div>
               <p className="question">{question.text}</p>
               {question.result.text && <p>{question.result.text}</p>}
+              {question.state === "text_only" && (
+                <p className="quiet">
+                  <AnswerLabel
+                    playlist={now.playlist}
+                    test={question.result.test_model}
+                  />
+                </p>
+              )}
               <div className="row">
                 {at !== null && at !== undefined && (
                   <button

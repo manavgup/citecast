@@ -1,18 +1,23 @@
 "use client";
 
 import type { Passage } from "@/lib/types";
+import { Marked } from "./studio/parts";
 
 export function SourcePanel({
   passage,
   chosen,
+  onOpen,
   onClose,
 }: {
   passage: Passage;
   /** The listener picked it. Otherwise it follows the voice, and a phone does not show it. */
   chosen: boolean;
+  /** Opens the whole page. A hand-written sample has only the passage. */
+  onOpen: () => void;
   onClose: () => void;
 }) {
-  const page = passage.page ? `, slide ${passage.page}` : "";
+  const unit = passage.mark ? "page" : "slide";
+  const page = passage.page ? `, ${unit} ${passage.page}` : "";
   return (
     <aside
       className={chosen ? "card source" : "card source auto"}
@@ -31,7 +36,14 @@ export function SourcePanel({
         {page}
       </p>
       <p style={{ fontWeight: 600 }}>{passage.heading}</p>
-      <blockquote>{passage.text}</blockquote>
+      <blockquote>
+        <Marked text={passage.text} mark={passage.mark} />
+      </blockquote>
+      {passage.mark && (
+        <button type="button" className="button" onClick={onOpen}>
+          Show the whole page
+        </button>
+      )}
       {passage.url && (
         <a
           className="button"

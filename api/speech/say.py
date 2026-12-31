@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 # Part of the key that finds stored audio. Change it whenever this file changes what is said.
-VERSION = "4"
+VERSION = "5"
 
 ONES = [
     "zero",
@@ -76,7 +76,10 @@ IRREGULAR = {
     "nine": "ninth",
     "twelve": "twelfth",
 }
-EDGES = re.compile(r"^([\"“‘(\[]*)(.*?)([\"”’)\].,;:!?…]*)$", re.S)
+OPENING, CLOSING = '"“‘([', '"”’)].,;:!?…'
+
+
+type Parts = tuple[str, str, str, str]
 
 
 class CannotSayError(ValueError):
@@ -141,12 +144,19 @@ def _amount(match: re.Match[str], after: str) -> str:
     return words
 
 
-def _edges(word: str) -> re.Match[str]:
-    """What comes before a word, the word, and the punctuation after it."""
-    parts = EDGES.match(word)
-    if parts is None:
-        raise CannotSayError(f"No rule says how to read {word!r}")
-    return parts
+def _edges(word: str) -> Parts:
+    """The whole word, what comes before it, the word itself, and the punctuation after it.
+
+    Without a pattern, because one would be very slow on a long row of exclamation marks.
+    """
+    rest = word.lstrip(OPENING)
+    core = rest.rstrip(CLOSING)
+    return word, word[: len(word) - len(rest)], core, rest[len(core) :]
+
+
+def core(word: str) -> str:
+    """The word without the punctuation around it, as a pronunciation is written."""
+    return _edges(word)[2]
 
 
 def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
@@ -196,7 +206,7 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
     return Spoken(" ".join(" ".join(spoken).split()), counts)
 
 
-def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], index: int) -> None:
+def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[Parts], index: int) -> None:
     """Some words have more than one reading. A wrong number is worse than a line to rewrite."""
     part, core = parts[index], parts[index][2]
     before = parts[index - 1] if index else None
@@ -221,6 +231,9 @@ def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], 
         why = "is a short form of an amount"
     elif before and before[2] in SHORT_MONTHS and _is_day(core):
         why = "follows a short month name"
+    elif core.lower() in ("dollar", "dollars", "u.s", "us") and _ends_money(words, index):
+        # "$3 billion U.S. dollars" would say dollars twice. "$3 billion US" is a kind of dollar.
+        why = "follows an amount that is said with dollars already"
     elif core in ("and", "to", "or") and before and _is_money(words[index - 1]):
         # "Between $5 and $10 million" may start at five dollars or at five million.
         last = parts[index + 2][2].lower() if index + 2 < len(parts) else ""
@@ -232,6 +245,12 @@ def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], 
         why = "" if clear else "may be a day or a number"
     if why:
         raise CannotSayError(f"{core!r} {why}. Write it another way.")
+
+
+def _ends_money(words: tuple[str, ...], index: int) -> bool:
+    if index and _is_money(words[index - 1]):
+        return True
+    return index > 1 and words[index - 1].lower() in SCALES and _is_money(words[index - 2])
 
 
 def _is_day(core: str) -> bool:

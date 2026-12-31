@@ -27,7 +27,9 @@ export function Episodes() {
 
   return (
     <>
-      <p className="quiet">Sample episodes, written by hand for testing</p>
+      <p className="quiet">
+        Two samples written by hand, and the podcasts you can hear
+      </p>
       <h1>Your episodes</h1>
       <div className="episodes" aria-busy={!episodes && !failed}>
         {failed && (
@@ -49,6 +51,7 @@ export function Episodes() {
                 {episode.chapters} chapters
                 {minutes(episode.duration_ms)}
               </p>
+              {episode.label && <p className="quiet">{episode.label}</p>}
             </div>
             <div className="row">
               <span className="tag">AI-generated</span>
