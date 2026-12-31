@@ -9,6 +9,7 @@ revision: str = "0008"
 down_revision: str | None = "0007"
 
 TABLES = [
+    "line_check",
     "claim",
     "extraction",
     "quote",
@@ -136,9 +137,21 @@ create table claim (
 );
 create index claim_quote on claim (quote_id);
 
+-- What the checks said about a line, in the script or in a live answer. It never changes.
+create table line_check (
+  segment_version_id  uuid primary key references segment_version(id),
+  result              text not null check (result in ('passed', 'needs_you')),
+  claim_ids           uuid[] not null default '{}',
+  problems            jsonb not null default '[]' check (jsonb_typeof(problems) = 'array'),
+  suggestion          jsonb,
+  written_by          uuid references listener(id),  -- null: the model
+  checked_by          text not null check (checked_by <> ''),
+  created_at          timestamptz not null default now()
+);
+
 grant select, insert, update, delete on collection, document, collection_document,
   document_version, passage, extraction, claim to citecast_app;
-grant select, insert on quote to citecast_app;
+grant select, insert on quote, line_check to citecast_app;
 """)
 
 
