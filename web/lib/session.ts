@@ -57,6 +57,8 @@ export type Snapshot = {
   ended: boolean;
   rate: number;
   notice: Notice | null;
+  /** The newer published version being offered, or null if there is none or it was kept. */
+  newerOffer: string | null;
 };
 
 type Pending = {
@@ -105,6 +107,8 @@ export class Session {
   } | null = null;
   /** The newest version of the copy that this player has heard of. */
   private wanted = 0;
+  /** A newer published version is offered once. Keeping the copy does not offer it again. */
+  private offered: string | null = null;
   /** Counts what the listener does, to notice if something was done during a load. */
   private acts = 0;
   private later: Notice[] = [];
@@ -130,6 +134,7 @@ export class Session {
       ended: false,
       rate: 1,
       notice: null,
+      newerOffer: null,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
@@ -155,6 +160,7 @@ export class Session {
       (q) => q.state === "captured" || q.state === "preparing",
     );
     if (open) this.expect(open.question_id, open.text);
+    this.considerOffer();
     this.unfollow = api.follow(
       playlist.branch_id,
       playlist.version,
@@ -173,6 +179,28 @@ export class Session {
   private changed(version: number) {
     this.wanted = Math.max(this.wanted, version);
     void this.catchUp();
+  }
+
+  /**
+   * Looks for a newer published version. Publishing does not change this copy (BRN-016),
+   * so the branch version stays the same and the event stream stays quiet.
+   */
+  async look() {
+    if (this.closed) return;
+    await this.reload().catch(() => {});
+  }
+
+  /** Stay on this copy. The offer is not shown again for this newer version. */
+  keepCopy() {
+    this.set({ newerOffer: null });
+  }
+
+  /** Offer a newer published version once. The copy and its questions stay as they are. */
+  private considerOffer() {
+    const newer = this.snapshot.playlist.newer_version_id;
+    if (!newer || this.offered === newer) return;
+    this.offered = newer;
+    this.set({ newerOffer: newer });
   }
 
   /** Loads until the copy is as new as the newest version heard of. */
@@ -823,6 +851,7 @@ export class Session {
     const line = timeline.lines[index];
     const moved = same && line?.file !== lines[heard.index]?.file;
     this.set({ playlist, timeline });
+    this.considerOffer();
     this.sound.setLines(timeline.lines, index, same && !moved);
     if (moved && line) {
       // The same word, in a file with other times. For example in another voice.

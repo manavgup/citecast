@@ -15,6 +15,7 @@ import { TwoElements } from "@/lib/sound";
 import { clock } from "@/lib/timeline";
 import { AskBox } from "./ask-box";
 import { Chapters, MyQuestions } from "./lists";
+import { NewVersionOffer } from "./new-version";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
@@ -48,6 +49,9 @@ export function Listen({ version }: { version: string }) {
       ]);
       if (gone) return;
       current = new Session(api, new TwoElements(), playlist, device, place);
+      // A newer version offered on an earlier visit is not offered again.
+      const seen = rememberedOffer(playlist.branch_id);
+      if (seen && seen === playlist.newer_version_id) current.keepCopy();
       setSession(current);
     };
     start().catch((error: unknown) => {
@@ -103,6 +107,7 @@ function Player({ session }: { session: Session }) {
 
   useKeys(session);
   useLockScreen(session, playlist.title, now.playing);
+  useLookForNewer(session);
 
   // The source of the line being spoken, or of the last line that had one.
   const latest = useMemo(() => {
@@ -131,6 +136,20 @@ function Player({ session }: { session: Session }) {
           {timeline.added > 0 && <span className="tag blue">Your copy</span>}
         </div>
       </div>
+      {now.newerOffer && (
+        <div className="newer">
+          <NewVersionOffer
+            version={now.newerOffer}
+            onKeep={() => {
+              rememberOffer(playlist.branch_id, now.newerOffer ?? "");
+              session.keepCopy();
+            }}
+            onOpen={() =>
+              rememberOffer(playlist.branch_id, now.newerOffer ?? "")
+            }
+          />
+        </div>
+      )}
       <div className="deck">
         <Transport session={session} now={now} />
         <div
@@ -215,6 +234,40 @@ function Player({ session }: { session: Session }) {
       </p>
     </>
   );
+}
+
+const OFFER_KEY = "citecast-offer";
+const LOOK_MS = 15_000;
+
+function rememberedOffer(branch: string): string | null {
+  try {
+    return localStorage.getItem(`${OFFER_KEY}:${branch}`);
+  } catch {
+    return null;
+  }
+}
+
+function rememberOffer(branch: string, version: string) {
+  try {
+    localStorage.setItem(`${OFFER_KEY}:${branch}`, version);
+  } catch {
+    // Storage is switched off. The offer still appears only once in this visit.
+  }
+}
+
+/** Publishing a new version does not change this copy, so the player looks for it. */
+function useLookForNewer(session: Session) {
+  useEffect(() => {
+    const look = () => {
+      if (!document.hidden) void session.look();
+    };
+    const timer = window.setInterval(look, LOOK_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [session]);
 }
 
 function useKeys(session: Session) {
