@@ -25,6 +25,7 @@ from workers.queue import Commit, add_job
 # Longer than a player waits before it carries on without the answer (ES-01 section 4). The job is
 # put off, so that it does not keep a worker from other listeners.
 SLOW_SECONDS = 10.0
+LINE_MS = 5_000  # for each of two tries (ES-03 section 9)
 NO_ANSWER = "no_prepared_answer"
 
 log = logging.getLogger(__name__)
@@ -88,7 +89,8 @@ def _make_audio(segments: list[Segment], voices: dict[str, str]) -> None:
     for segment in segments:
         for last_try in (False, True):
             try:
-                render(engine(), store(), segment, voices[segment.speaker_id])
+                voice = voices[segment.speaker_id]
+                render(engine(), store(), segment, voice, deadline_ms=LINE_MS)
                 break
             except UnavailableError:
                 if last_try:

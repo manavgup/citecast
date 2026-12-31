@@ -151,7 +151,7 @@ def test_wrong_times_are_refused(words: tuple[SpokenWord, ...]) -> None:
 def test_every_line_gets_the_same_loudness_and_silence() -> None:
     made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
     quiet = bytes(24_000) + made.samples
-    late = tuple(SpokenWord(w.start_ms + 500, w.end_ms + 500) for w in made.words)
+    late = tuple(SpokenWord(w.start_ms + 500, w.end_ms + 500) for w in made.words or ())
     done = audio.finish(quiet, late)
     loudness, peak = audio.measure(done.samples)
     assert loudness == pytest.approx(audio.LOUDNESS, abs=1)
@@ -167,7 +167,7 @@ def test_every_line_gets_the_same_loudness_and_silence() -> None:
 
 def test_the_file_for_the_player_is_as_long_as_the_sound() -> None:
     made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
-    sound = audio.finish(made.samples, made.words).samples
+    sound = audio.finish(made.samples, made.words or ()).samples
     file = audio.for_player(sound)
     assert file == audio.for_player(sound), "The same sound is the same file"
     assert file[4:8] == b"ftyp"
@@ -192,7 +192,7 @@ def test_bad_settings_are_refused() -> None:
 def test_audio_that_failed_can_be_made_again(
     studio: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(*_: object) -> None:
+    def broken(*_: object, **__: object) -> None:
         raise RejectedError("Broken")
 
     with monkeypatch.context() as patch:

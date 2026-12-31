@@ -15,7 +15,7 @@ from api.database import engine
 from api.playback import answers, branches, events, operations, questions
 from api.playback.model import Position
 from api.playback.positions import find
-from api.speech.audio_jobs import queue_voices
+from api.speech.audio_jobs import progress, queue_voices
 from api.speech.settings import settings
 from api.storage import store
 
@@ -106,9 +106,16 @@ def _timings(ref: str) -> list[dict[str, Any]]:
 
 
 def _renders(
-    connection: Connection, segments: dict[UUID, str], voices: dict[str, str], listener: UUID
+    connection: Connection,
+    segments: dict[UUID, str],
+    voices: dict[str, str],
+    listener: UUID,
+    engine_used: str | None = None,
 ) -> dict[UUID, dict[str, Any]]:
-    """Finished audio for each line: in the chosen voice if it is ready, or else another."""
+    """Finished audio for each line of one chapter or answer: in the chosen voice if it is ready,
+    or else another. All lines come from one engine if they can, because the same voice sounds
+    different in another. engine_used is the engine of the chapter's own file, whose times differ.
+    """
     rows = connection.execute(
         text("""
             select id, segment_version_id, voice, provider, file_ref, timings_ref, duration_ms
@@ -117,10 +124,18 @@ def _renders(
         """),
         {"ids": list(segments)},
     ).all()
+    ready: dict[str, set[UUID]] = {}
+    for row in rows:
+        if row.voice == voices.get(segments[row.segment_version_id]):
+            ready.setdefault(row.provider, set()).add(row.segment_version_id)
+    whole = [name for name, lines in ready.items() if len(lines) == len(segments)]
+    if engine_used is None:
+        usual = settings().provider
+        engine_used = usual if usual in whole or not whole else whole[-1]
     best: dict[UUID, Any] = {}
     for row in rows:
         chosen = best.get(row.segment_version_id)
-        wanted = (voices.get(segments[row.segment_version_id]), settings().provider)
+        wanted = (voices.get(segments[row.segment_version_id]), engine_used)
         if chosen is None or _score(row, wanted) >= _score(chosen, wanted):
             best[row.segment_version_id] = row
     return {
@@ -145,10 +160,12 @@ def episodes(listener: Listener) -> dict[str, Any]:
     query = """
         select distinct on (v.episode_id) v.id, v.title, v.sample ->> 'about' as about,
           (select count(*) from chapter c where c.episode_version_id = v.id) as chapters,
-          (select sum(a.duration_ms) from chapter_audio a join branch m
-             on m.episode_version_id = v.id and m.listener_id is null
-           where a.episode_version_id = v.id and a.voices = m.voices
-             and a.provider = :provider) as duration_ms,
+          (select sum(one.duration_ms) from (
+             select distinct on (a.chapter) a.duration_ms from chapter_audio a join branch m
+               on m.episode_version_id = v.id and m.listener_id is null
+             where a.episode_version_id = v.id and a.voices = m.voices
+             order by a.chapter, a.provider = :provider desc, a.created_at desc
+           ) one) as duration_ms,
           (select p.percent from branch b join listening_progress p on p.branch_id = b.id
            where b.episode_version_id = v.id and b.listener_id = :listener
            order by p.saved_at desc limit 1) as percent
@@ -162,6 +179,16 @@ def episodes(listener: Listener) -> dict[str, Any]:
             .all()
         )
     return {"episodes": sorted((dict(row) for row in rows), key=lambda row: row["title"])}
+
+
+@router.get("/episode-versions/{version}/audio")
+def audio_progress(version: UUID, _: Listener) -> dict[str, Any]:
+    """Which chapters are ready, and which need a person. No screen shows it yet."""
+    with engine().connect() as connection:
+        found = progress(connection, version)
+    if found is None:
+        raise HTTPException(404, {"code": "not_found"})
+    return found
 
 
 @router.post("/episode-versions/{version}/branch")
@@ -194,10 +221,11 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
     ).one()
     chapters = connection.execute(
         text("""
-            select c.number, c.title, a.file_ref, a.starts from chapter c
-            left join chapter_audio a on a.episode_version_id = c.episode_version_id
-              and a.chapter = c.number and a.voices = cast(:voices as jsonb)
-              and a.provider = :provider
+            select c.number, c.title, a.file_ref, a.starts, a.provider from chapter c
+            left join lateral (
+              select * from chapter_audio a where a.episode_version_id = c.episode_version_id
+                and a.chapter = c.number and a.voices = cast(:voices as jsonb)
+              order by a.provider = :provider desc, a.created_at desc limit 1) a on true
             where c.episode_version_id = :id order by c.number
         """),
         version | {"voices": json.dumps(row.voices), "provider": settings().provider},
@@ -212,8 +240,15 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
         version,
     ).scalar_one_or_none()
     content = branches.read_playlist(connection, branch)
-    speakers = {item.segment.id: item.segment.speaker_id for item in content.items}
-    renders = _renders(connection, speakers, row.voices, listener)
+    files = {chapter.number: chapter.provider for chapter in chapters}
+    parts: dict[tuple[int, UUID | None], dict[UUID, str]] = {}
+    for item in content.items:
+        part = parts.setdefault((item.chapter, item.question_id), {})
+        part[item.segment.id] = item.segment.speaker_id
+    renders: dict[UUID, dict[str, Any]] = {}
+    for (number, question), lines in parts.items():
+        used = files[number] if question is None else None
+        renders |= _renders(connection, lines, row.voices, listener, used)
     asked = connection.execute(
         text("select * from question where branch_id = :id order by created_at, id"),
         {"id": branch},

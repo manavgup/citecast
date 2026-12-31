@@ -13,6 +13,10 @@ x-python: &python
     # "fake" plays tones. "make voices" fetches the real ones, and "make start" then uses them.
     SPEECH_PROVIDER: ${SPEECH_PROVIDER:-fake}
     SPEECH_FILES: /speech
+    # Another engine, and one to fall back to (ES-03 sections 3 and 9). Empty means none.
+    SPEECH_ADDRESS: ${SPEECH_ADDRESS:-}
+    SPEECH_MODEL: ${SPEECH_MODEL:-}
+    SPEECH_FALLBACK: ${SPEECH_FALLBACK:-}
   volumes: ["files:/files", "./speech-files:/speech:ro"]
 
 services:

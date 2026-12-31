@@ -1,6 +1,11 @@
-"""Audio made in the background: whole chapters, prepared answers, and a change of voice."""
+"""Audio made in the background: whole chapters, prepared answers, and a change of voice.
+
+The queue tries a job again when the engine is down. After the last try, use_fallback queues the
+whole job again for the fallback engine, so one chapter never has the voices of two engines.
+"""
 
 import json
+import logging
 from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
@@ -11,21 +16,22 @@ from api.database import engine
 from api.playback.model import Segment
 from api.playback.playlist import read_items, read_segments
 from api.speech import audio
-from api.speech.contract import SAMPLE_RATE
+from api.speech.contract import SAMPLE_RATE, BadOutputError, UnavailableError
 from api.speech.renders import render, without_audio
 from api.speech.settings import settings
 from api.storage import store
-from workers.queue import Commit, add_job, key_after_failures
+from workers.queue import Commit, Job, add_job, key_after_failures
 
 # A new speaker answers after a short breath. Each line already ends with 150 ms of silence.
 BREATH_MS = 120
+
+log = logging.getLogger(__name__)
 
 
 def queue_episode(connection: Connection, version: UUID) -> None:
     """The last of these jobs to finish publishes the episode. Safe to call again."""
     engine_name = settings().provider
-    query = "select number from chapter where episode_version_id = :id order by number"
-    for number in connection.execute(text(query), {"id": version}).scalars().all():
+    for number in _without_file(connection, version):
         payload = {"episode_version_id": str(version), "chapter": number}
         key = key_after_failures(connection, f"chapter:{engine_name}:{version}:{number}")
         add_job(connection, "background", "chapter_audio", payload, key=key)
@@ -38,6 +44,38 @@ def queue_voices(connection: Connection, branch: UUID, version: int) -> None:
     payload = {"branch_id": str(branch)}
     key = f"voices:{branch}:{version}"
     add_job(connection, "background", "voice_audio", payload, key=key)
+
+
+def use_fallback(connection: Connection, job: Job, error: Exception) -> None:
+    """After a job's last try. Only an engine that fails is replaced, not a line it refused."""
+    if job.kind not in ("chapter_audio", "answer_audio", "voice_audio"):
+        return
+    failed = isinstance(error, UnavailableError | BadOutputError)
+    if not failed or job.payload.get("fallback") or settings().fallback is None:
+        log.error("%s job %s needs a person.", job.kind, job.id)
+        return
+    log.warning("%s job %s moves to the fallback engine.", job.kind, job.id)
+    payload = job.payload | {"fallback": True}
+    add_job(connection, "background", job.kind, payload, key=f"fallback:{job.id}")
+
+
+def _engines() -> list[str]:
+    chosen = settings()
+    return [chosen.provider, *([chosen.fallback] if chosen.fallback else [])]
+
+
+def _without_file(connection: Connection, version: UUID) -> list[int]:
+    """Chapters with no file yet, from either the engine in use or its fallback."""
+    query = """
+        select c.number from chapter c where c.episode_version_id = :id and not exists (
+          select 1 from chapter_audio a where a.episode_version_id = c.episode_version_id
+            and a.chapter = c.number and a.voices = cast(:voices as jsonb)
+            and a.provider = any(:engines))
+        order by c.number
+    """
+    voices = json.dumps(_master(connection, version).voices)
+    values = {"id": version, "voices": voices, "engines": _engines()}
+    return list(connection.execute(text(query), values).scalars())
 
 
 def _master(connection: Connection, version: UUID) -> Any:
@@ -69,12 +107,14 @@ def join(parts: Sequence[tuple[Segment, bytes]]) -> tuple[bytes, dict[str, int]]
 
 def chapter_audio(payload: dict[str, Any]) -> Commit:
     version, chapter = UUID(payload["episode_version_id"]), payload["chapter"]
+    fallback = payload.get("fallback", False)
     with engine().connect() as connection:
         master = _master(connection, version)
         lines = [i.segment for i in read_items(connection, master.id) if i.chapter == chapter]
     parts: list[tuple[Segment, bytes]] = []
     for line in lines:
-        row = render(engine(), store(), line, master.voices[line.speaker_id])
+        voice = master.voices[line.speaker_id]
+        row = render(engine(), store(), line, voice, fallback=fallback)
         times = json.loads(store().read(row["timings_ref"]))
         parts.append((line, audio.from_wav(store().read(times["master_ref"]))))
     sound, starts = join(parts)
@@ -82,7 +122,7 @@ def chapter_audio(payload: dict[str, Any]) -> Commit:
         "version": version,
         "chapter": chapter,
         "voices": json.dumps(master.voices),
-        "provider": settings().provider,
+        "provider": settings(fallback).provider,
         "file": store().put(audio.for_player(sound), "m4a"),
         "duration": len(sound) // 2 * 1000 // SAMPLE_RATE,
         "starts": json.dumps(starts),
@@ -111,7 +151,8 @@ def answer_audio(payload: dict[str, Any]) -> Commit:
         voices = _master(connection, version).voices
         lines = _prepared(connection, version)
     for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+        voice = voices[line.speaker_id]
+        render(engine(), store(), line, voice, fallback=payload.get("fallback", False))
 
     def commit(connection: Connection) -> None:
         _lock(connection, version)
@@ -127,7 +168,8 @@ def voice_audio(payload: dict[str, Any]) -> Commit:
         voices = connection.execute(text(query), {"id": branch}).scalar_one()
         lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
     for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+        voice = voices[line.speaker_id]
+        render(engine(), store(), line, voice, fallback=payload.get("fallback", False))
     return lambda _: None
 
 
@@ -139,21 +181,8 @@ def _lock(connection: Connection, version: UUID) -> None:
 
 def publish_if_ready(connection: Connection, version: UUID) -> bool:
     """Publishes once every chapter and every prepared answer has its audio."""
-    master = _master(connection, version)
-    missing = connection.execute(
-        text("""
-            select count(*) from chapter c where c.episode_version_id = :id and not exists (
-              select 1 from chapter_audio a where a.episode_version_id = c.episode_version_id
-                and a.chapter = c.number and a.voices = cast(:voices as jsonb)
-                and a.provider = :provider)
-        """),
-        {
-            "id": version,
-            "voices": json.dumps(master.voices),
-            "provider": settings().provider,
-        },
-    ).scalar_one()
-    if missing or without_audio(connection, [s.id for s in _prepared(connection, version)]):
+    prepared = [line.id for line in _prepared(connection, version)]
+    if _without_file(connection, version) or without_audio(connection, prepared):
         return False
     connection.execute(
         text(
@@ -163,3 +192,50 @@ def publish_if_ready(connection: Connection, version: UUID) -> bool:
         {"id": version},
     )
     return True
+
+
+# What a person is told about a job that failed. The queue keeps only the kind of error.
+WHY = {
+    "UnavailableError": "engine_unavailable",
+    "BadOutputError": "bad_audio",
+    "RejectedError": "line_refused",
+    "NotAllowedError": "engine_not_allowed",
+}
+
+
+def progress(connection: Connection, version: UUID) -> dict[str, Any] | None:
+    """What is ready, and what needs a person because its last try failed (ES-03 section 9)."""
+    published = connection.execute(
+        text("select published_at is not null from episode_version where id = :id"), {"id": version}
+    ).scalar_one_or_none()
+    if published is None:
+        return None
+    newest = connection.execute(
+        text("""
+            select distinct on (kind, payload ->> 'chapter')
+              payload ->> 'chapter' as chapter, state, error from job
+            where kind in ('chapter_audio', 'answer_audio')
+              and payload ->> 'episode_version_id' = :id
+            order by kind, payload ->> 'chapter', created_at desc
+        """),
+        {"id": str(version)},
+    ).all()
+    jobs = {row.chapter: row for row in newest}  # The prepared answers have no chapter.
+
+    def state(chapter: str | None, waiting: bool) -> dict[str, Any]:
+        job = jobs.get(chapter)
+        if not waiting:
+            return {"state": "ready", "reason": None}
+        if job is None or job.state != "failed":
+            return {"state": "making", "reason": None}
+        return {"state": "needs_you", "reason": WHY.get(job.error, "worker_failed")}
+
+    waiting = _without_file(connection, version)
+    query = "select number from chapter where episode_version_id = :id order by number"
+    numbers = connection.execute(text(query), {"id": version}).scalars()
+    prepared = [line.id for line in _prepared(connection, version)]
+    return {
+        "published": published,
+        "chapters": [{"number": n} | state(str(n), n in waiting) for n in numbers],
+        "answers": state(None, bool(without_audio(connection, prepared))),
+    }

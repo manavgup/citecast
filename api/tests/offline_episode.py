@@ -28,8 +28,7 @@ def main() -> None:
             text = say(words, known.pronunciations).text
             request = SpeechRequest(text, known.voices[VOICES[line.speaker]])
             made = engine.synthesize(request)
-            check(request, made)
-            sound += audio.finish(made.samples, made.words).samples
+            sound += audio.finish(made.samples, check(request, made)).samples
         audio.for_player(sound)
         seconds += len(sound) // 2 // audio.SAMPLE_RATE
     print(seconds)

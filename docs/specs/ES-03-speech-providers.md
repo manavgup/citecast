@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.5, 2026-12-31. Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
+| Version | 0.6, 2026-12-31. How a second engine is set up, how good estimated word times are (section 4), and exactly when a chapter moves to the fallback or needs a person (section 9) |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -92,6 +92,8 @@ class SpeechResult:
 | `openai_compatible` | Any other server with the same style of endpoint; proves the contract |
 | `fake` | Tests: predictable tones and exact timings |
 
+`openai_compatible` calls `/v1/audio/speech` on a server of our own. `SPEECH_ADDRESS` gives its address and `SPEECH_MODEL` its exact model. The address must be plain `http` on this machine or a private network. Anything else counts as commercial and is refused, and the adapter never connects to it. It sends no key, uses no proxy and follows no redirect.
+
 ElevenLabs or a cloud provider can be added later as adapters. None is needed for any gate.
 
 ## 4. Rendering a segment
@@ -111,8 +113,18 @@ flowchart TD
 Audio is made after a line passes the automatic checks and before a person approves the script, so the reviewer can listen (decision D20). Until publication, only the creator and reviewers can fetch it. Editing a line makes a new segment version and renders only that one.
 
 1. Split text longer than `max_characters` between sentences, and join the audio before step E.
-2. If the provider gives no word times, run a local aligner on the audio and spoken text.
+2. If the provider gives no word times, estimate them from the audio and spoken text: match its pauses to the punctuation, then give each word its share of the sound between two pauses.
 3. Mark a render finished only after its file is stored and its checksum is read back. ES-02 depends on this.
+
+**Estimated times miss the 150 ms rule.** They were compared with Kokoro's own times. The word lengths were fitted to the 200 test lines, so only the two sample episodes are a fair test.
+
+| Start of a word | Words | Within 150 ms | Within 300 ms | Middle error |
+| --- | --- | --- | --- | --- |
+| Rule | | 95% | | |
+| Two sample episodes | 896 | 89% | 99% | 52 ms |
+| 200 test lines, used for fitting | 1,870 | 91% | 99% | 46 ms |
+
+The highlight is therefore sometimes a word early or late with an engine that gives no times. Kokoro is not affected. A real aligner (M4.5) is needed before such an engine becomes the default.
 
 ## 5. Text, words and times
 
@@ -235,7 +247,15 @@ Two segments with the same key may share a file. Access is always checked agains
 
 Separate workers are not enough if both use one speech server. Run a second speech process for live lines, or cap bulk requests so that one slot is always free. Proof A measures which the hardware can support.
 
-**Fallback.** Keep finished chapters. Re-render the unfinished chapter from its start with the fallback, for every speaker. If no fallback is set, stop and say so.
+**Which errors are tried again.** `Unavailable` is tried again as the table says. For bulk work the delays are 5 and 20 seconds. `BadOutput` is asked for once more at once. `Rejected` is not tried again.
+
+**Fallback.** `SPEECH_FALLBACK`, or `fallback` in the settings, names another engine. It needs a voice for every voice we offer. Keep finished chapters. Re-render the unfinished chapter from its start with the fallback, for every speaker. The next chapter tries the usual engine first. Prepared answers and a change of voices move as a whole too. If no fallback is set, stop and say so.
+
+A `Rejected` line never moves to the fallback, because the fault is in the line, and another engine might guess. A person changes the line or the pronunciation list.
+
+**Needs a person.** `GET /episode-versions/{id}/audio` says for each chapter, and for the prepared answers, `ready`, `making` or `needs_you` with a reason: `engine_unavailable`, `bad_audio`, `line_refused`, `engine_not_allowed` or `worker_failed`. The worker's log names the line. Queueing the episode again makes only what is missing.
+
+**Playing it.** A chapter's words are timed by the engine that made its file, even if another engine has also spoken some of its lines.
 
 ## 10. Checks
 
@@ -286,5 +306,5 @@ Kokoro's licence comes from its published pages. The library that turns words in
 | Point | Default until decided |
 | --- | --- |
 | Hardware for production speech | The cloud machine used for the proofs (decision D1) is slightly too slow |
-| Word aligner, if needed | Chosen in proof A |
+| Word aligner | Not needed for Kokoro. Needed for engines that give no times (section 4) |
 | How long to keep audio nobody plays | Keep; review in ES-08 |

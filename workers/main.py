@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from api.database import engine
 from api.playback.answers import answer
-from api.speech.audio_jobs import answer_audio, chapter_audio, voice_audio
+from api.speech.audio_jobs import answer_audio, chapter_audio, use_fallback, voice_audio
 from workers.queue import Handler, Pool, work
 
 HANDLERS: dict[Pool, dict[str, Handler]] = {
@@ -43,7 +43,7 @@ def run(
     with engine().connect() as connection:
         connection.execute(text("select 1 from job limit 1"))
     print(f"The {pool} worker is ready.", flush=True)
-    work(engine(), pool, handlers, stop, hold, limit)
+    work(engine(), pool, handlers, stop, hold, limit, use_fallback)
     print(f"The {pool} worker has stopped.", flush=True)
 
 

@@ -25,6 +25,8 @@ Pool = Literal["live", "background"]
 Commit = Callable[[Connection], None]
 # Does the slow part, and returns the step that saves the result.
 Handler = Callable[[dict[str, Any]], Commit]
+# Called after a job's last try, in the transaction that marks it as failed.
+GaveUp = Callable[[Connection, "Job", Exception], None]
 
 TRIES: dict[Pool, int] = {"live": 2, "background": 3}
 HOLD_SECONDS: dict[Pool, float] = {"live": 10, "background": 60}
@@ -189,11 +191,14 @@ def _finish(engine: Engine, job: Job, commit: Commit) -> None:
         commit(connection)
 
 
-def give_back(engine: Engine, pool: Pool, job: Job, error: Exception) -> None:
-    last = job.attempts >= job.max_attempts
+def give_back(
+    engine: Engine, pool: Pool, job: Job, error: Exception, gave_up: GaveUp | None = None
+) -> None:
+    """Queues the job again after a growing delay, unless trying again would not help."""
+    last = job.attempts >= job.max_attempts or not getattr(error, "retry", True)
     delay = RETRY_SECONDS[pool] * 4 ** (job.attempts - 1)
     with engine.begin() as connection:
-        connection.execute(
+        given = connection.execute(
             text("""
                 update job set state = :state, lease = null, lease_until = null, error = :error,
                        run_after = now() + make_interval(secs => :delay),
@@ -210,6 +215,8 @@ def give_back(engine: Engine, pool: Pool, job: Job, error: Exception) -> None:
                 "error": type(error).__name__,
             },
         )
+        if last and gave_up and given.rowcount == 1:
+            gave_up(connection, job, error)
 
 
 def work_once(
@@ -219,6 +226,7 @@ def work_once(
     hold: float | None = None,
     limit: float | None = None,
     too_long: Callable[[], None] = _end_process,
+    gave_up: GaveUp | None = None,
 ) -> bool:
     """Does one job. False if there was none."""
     hold = hold or HOLD_SECONDS[pool]
@@ -234,7 +242,7 @@ def work_once(
             log.warning("Job %s was taken by another worker. Its result was not saved.", job.id)
         except Exception as error:
             log.warning("Job %s failed on try %s: %s", job.id, job.attempts, type(error).__name__)
-            give_back(engine, pool, job, error)
+            give_back(engine, pool, job, error, gave_up)
     return True
 
 
@@ -245,9 +253,10 @@ def work(
     stop: threading.Event,
     hold: float | None = None,
     limit: float | None = None,
+    gave_up: GaveUp | None = None,
 ) -> None:
     """Does jobs until asked to stop. A job in progress is finished first."""
     pause = 0.1 if pool == "live" else 1.0
     while not stop.is_set():
-        if not work_once(engine, pool, handlers, hold, limit):
+        if not work_once(engine, pool, handlers, hold, limit, gave_up=gave_up):
             stop.wait(pause)
