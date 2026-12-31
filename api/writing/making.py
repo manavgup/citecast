@@ -242,7 +242,8 @@ def chapters(connection: Connection, version: UUID) -> list[Chapter]:
     overruled = set(connection.execute(text(query), who).scalars())
     query = """
         select chapter, lines, duration_ms from chapter_audio
-        where episode_version_id = :id and voices = cast(:voices as jsonb) and provider = any(:engines)
+        where episode_version_id = :id and voices = cast(:voices as jsonb)
+          and provider = any(:engines)
     """
     now = {"voices": json.dumps(branch.voices), "engines": audio_jobs.engines()}
     files = {

@@ -13,6 +13,7 @@ from api.episodes import sample
 from api.playback.playlist import read_items
 from api.speech import settings
 from api.speech.audio_jobs import queue_episode
+from api.speech.catalogue import queue_catalogue
 from api.speech.contract import (
     BadOutputError,
     RejectedError,
@@ -336,12 +337,14 @@ def test_a_change_of_voice_uses_one_engine_for_a_whole_chapter(
 ) -> None:
     making.use(SERVER, TONES)
     making.queue()
+    with making.engine.begin() as connection:
+        queue_catalogue(connection)
     making.work()
     player = Player(client("ana"), making.engine, making.version).open()
     server.lines = 2
     voices = {"host_a": "calm", "host_b": "clear"}
     body = {"branch_version": 1, "voices": voices}
-    player.http.put(f"/branches/{player.branch}/voices", json=body)
+    assert player.http.put(f"/branches/{player.branch}/voices", json=body).status_code == 200
     making.work()
     engine_of = {
         str(row.id): row.provider for row in making.rows("select id, provider from audio_render")
