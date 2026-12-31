@@ -40,12 +40,20 @@ jobs:
             tail -50 "$1"; exit 1
           }
           stop() { pkill -TERM -f "python.* -m tools.start_local"; sleep 15; ! pgrep -f "embedded-postgres|workers.main|uvicorn"; }
+          both_ready() {
+            curl -fsS -o /dev/null -c cookie -H 'Content-Type: application/json' -d '{"name": "ana", "password": "citecast"}' http://localhost:8000/sessions
+            for _ in $(seq "$1"); do
+              test "$(curl -fsS -b cookie http://localhost:8000/episodes | grep -o '"title"' | wc -l | tr -d ' ')" = 2 && return
+              sleep 5
+            done
+            echo "The episodes did not appear"; exit 1
+          }
           start first.log
+          both_ready 120
           (cd web && node evidence/screens.mjs ../reports/mac)
           stop
           start second.log
-          curl -fsS -c cookie -H 'Content-Type: application/json' -d '{"name": "ana", "password": "citecast"}' http://localhost:8000/sessions
-          test "$(curl -fsS -b cookie http://localhost:8000/episodes | grep -o '"title"' | wc -l | tr -d ' ')" = 2
+          both_ready 1
           stop
       - if: always()
         run: tail -50 *.log .local/logs/*.log
