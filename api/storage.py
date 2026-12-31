@@ -99,7 +99,8 @@ def store() -> LocalStore:
 router = APIRouter()
 
 
-@router.api_route("/files/{ref}", methods=["GET", "HEAD"])
+@router.head("/files/{ref}", operation_id="check_file")
+@router.get("/files/{ref}", operation_id="get_file")
 def get_file(
     ref: str,
     expires: int,
