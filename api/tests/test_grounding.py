@@ -63,7 +63,7 @@ SENTENCES = [
 ][:50]
 
 
-@pytest.mark.proves("T-GRD-01")
+@pytest.mark.proves("T-GRD-01", "M8.24")
 def test_fifty_quotes_are_found_in_the_right_place() -> None:
     assert len(SENTENCES) == 50
     for number, (text, sentence) in enumerate(SENTENCES):
@@ -71,7 +71,7 @@ def test_fifty_quotes_are_found_in_the_right_place() -> None:
         assert place is not None and text[slice(*place)] == sentence, (number, sentence)
 
 
-@pytest.mark.proves("T-GRD-01")
+@pytest.mark.proves("T-GRD-01", "M8.24")
 def test_fifty_changed_quotes_are_thrown_away() -> None:
     for number, (text, sentence) in enumerate(SENTENCES):
         words = sentence.split(" ")
@@ -104,7 +104,7 @@ def test_a_part_of_a_word_or_number_is_not_a_quote(quote: str, text: str) -> Non
 # --- conditions and must-keep marks
 
 
-@pytest.mark.proves("T-GRD-02")
+@pytest.mark.proves("T-GRD-02", "M8.25")
 @pytest.mark.parametrize("rule", RULES, ids=lambda rule: rule.condition)
 def test_a_condition_that_the_model_missed_is_added(rule: Rule) -> None:
     assert len(RULES) == 30
@@ -117,7 +117,7 @@ def test_a_condition_that_the_model_missed_is_added(rule: Rule) -> None:
     assert rule.text[slice(*place)].startswith(rule.condition)
 
 
-@pytest.mark.proves("T-GRD-02")
+@pytest.mark.proves("T-GRD-02", "M8.25")
 @pytest.mark.parametrize(
     "quote",
     [
@@ -142,7 +142,7 @@ def test_a_rule_is_must_keep_whatever_the_model_said(quote: str) -> None:
     assert found is not None and found.must_keep
 
 
-@pytest.mark.proves("T-GRD-02")
+@pytest.mark.proves("T-GRD-02", "M8.25")
 def test_code_only_adds_safety() -> None:
     plain = "The office is in the old mill, within the city."
     reply: dict[str, Any] = {"passage": "p1", "quote": plain, "statement": plain}
@@ -257,7 +257,7 @@ CONNECTING: list[tuple[str, list[str]]] = [
 ]
 
 
-@pytest.mark.proves("T-GRD-03")
+@pytest.mark.proves("T-GRD-03", "M8.27")
 @pytest.mark.parametrize(("passage", "text", "expected"), TABLE)
 def test_facts_in_a_sentence_are_in_its_passage(
     passage: str, text: str, expected: list[str]
@@ -267,13 +267,13 @@ def test_facts_in_a_sentence_are_in_its_passage(
     assert codes(found) == expected, found
 
 
-@pytest.mark.proves("T-GRD-03")
+@pytest.mark.proves("T-GRD-03", "M8.27")
 @pytest.mark.parametrize(("text", "expected"), CONNECTING)
 def test_a_connecting_sentence_holds_no_fact(text: str, expected: list[str]) -> None:
     assert codes(check_in_code([Sentence(text)], {}, KNOWN, SAY)) == expected
 
 
-@pytest.mark.proves("T-GRD-03")
+@pytest.mark.proves("T-GRD-03", "M8.27")
 def test_a_source_that_was_not_offered_is_refused() -> None:
     found = check_in_code([Sentence("It is safe.", ("c9",))], {"c1": source(TEAM)}, KNOWN, SAY)
     assert found == [Problem(0, "no_source", "c9")]
@@ -303,7 +303,7 @@ LINE = (Sentence("Two people review it.", ("c1",)),)
 SOURCES = {"c1": source(TEAM, quote="Two people review it.")}
 
 
-@pytest.mark.proves("T-GRD-04")
+@pytest.mark.proves("T-GRD-04", "M8.28")
 @pytest.mark.parametrize(
     "reply",
     [
@@ -320,7 +320,7 @@ def test_only_a_clear_yes_passes(monkeypatch: pytest.MonkeyPatch, reply: Any) ->
     assert codes(checks.check_line(LINE, SOURCES, KNOWN, SAY).problems) == ["support"]
 
 
-@pytest.mark.proves("T-GRD-04")
+@pytest.mark.proves("T-GRD-04", "M8.28")
 @pytest.mark.parametrize("states_fact", [True, None])
 def test_a_connecting_sentence_that_states_a_fact_fails(
     monkeypatch: pytest.MonkeyPatch, states_fact: bool | None
@@ -475,7 +475,7 @@ def test_the_fake_model_can_repair_from_the_source() -> None:
 # --- limits
 
 
-@pytest.mark.proves("M8.7")
+@pytest.mark.proves("T-EPI-02", "M8.7")
 @pytest.mark.parametrize(
     ("words", "brief", "standard", "full"),
     [(2500, 2, 4, 10), (10_000, 7, 17, 40), (25_000, 17, 42, 100), (50_000, 33, 83, 200)],
@@ -487,7 +487,7 @@ def test_the_table_in_the_product_spec(words: int, brief: int, standard: int, fu
     assert (found.estimated, found.reason, found.rules_do_not_fit) == (True, "words", False)
 
 
-@pytest.mark.proves("M8.7")
+@pytest.mark.proves("T-EPI-02", "M8.7")
 @pytest.mark.parametrize(("claims", "maximum"), [(110, 33), (60, 18), (150, 40), (133, 39)])
 def test_the_claims_can_set_the_maximum(claims: int, maximum: int) -> None:
     found = limits(10_000, claims)
@@ -496,7 +496,7 @@ def test_the_claims_can_set_the_maximum(claims: int, maximum: int) -> None:
     assert found.reason == ("words" if claims == 150 else "claims")
 
 
-@pytest.mark.proves("M8.7")
+@pytest.mark.proves("T-EPI-02", "M8.7")
 def test_standard_and_brief_are_never_above_the_maximum() -> None:
     """D-4: Risk and control allows 11 minutes, and Standard would be 17."""
     found = limits(10_000, 37)
@@ -508,7 +508,7 @@ def test_standard_and_brief_are_never_above_the_maximum() -> None:
     assert slides is not None and slides.maximum == 12
 
 
-@pytest.mark.proves("M8.7")
+@pytest.mark.proves("T-EPI-02", "M8.7")
 def test_must_keep_claims_set_the_shortest_length() -> None:
     found = limits(10_000, 110, must_keep=41)
     assert found is not None and (found.shortest, found.rules_do_not_fit) == (13, False)
@@ -517,7 +517,7 @@ def test_must_keep_claims_set_the_shortest_length() -> None:
     assert limits(249) is None and limits(250) is not None
 
 
-@pytest.mark.proves("M8.7")
+@pytest.mark.proves("T-EPI-02", "M8.7")
 def test_repeated_text_counts_once_and_a_persona_never_loses_a_rule() -> None:
     first, second = "One two three.\nFour five.", "four FIVE.\nSix."
     assert usable_words([first, second, first]) == 6

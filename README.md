@@ -46,6 +46,8 @@ make start
 
 This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. Making the audio takes a few minutes the first time, and each episode appears when it is ready. Two test people exist, `ana` and `ben`, both with the password `citecast`. `make stop` stops everything and keeps the data.
 
+To use your own document and language model, see [Try your own document](docs/try-your-own-document.md).
+
 ## Run the checks
 
 You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.

@@ -2,10 +2,19 @@
 # The passwords here are for the local machine only.
 name: citecast
 
+# Passed on from this machine only if they are set, for a company proxy.
+x-proxy: &proxy
+  HTTP_PROXY:
+  HTTPS_PROXY:
+  NO_PROXY:
+
 x-python: &python
-  build: .
+  build:
+    context: .
+    args: *proxy
   image: citecast-python
   environment: &app
+    <<: *proxy
     DATABASE_URL: postgresql+psycopg://citecast_api:citecast@db:5432/citecast
     FILES_DIR: /files
     FILE_SIGNING_KEY: local-machine-only-not-a-secret-0000
@@ -86,7 +95,8 @@ services:
     depends_on: &after_migrate
       test-data: { condition: service_completed_successfully }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready')"]
+      # Not with urllib, which would ask a company proxy for this machine's own address.
+      test: ["CMD", "python", "-c", "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8000); c.request('GET', '/ready'); exit(c.getresponse().status != 200)"]
       interval: 3s
       retries: 20
 
@@ -103,7 +113,11 @@ services:
     depends_on: *after_migrate
 
   web:
-    build: web
+    build:
+      context: web
+      args: *proxy
+      additional_contexts:
+        certificates: ./certificates
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
       api: { condition: service_healthy }

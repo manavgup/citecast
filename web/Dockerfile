@@ -4,6 +4,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Where this app passes the browser's calls on to. It is fixed when the app is built.
 ARG API_ADDRESS=http://api:8000
 ENV API_ADDRESS=$API_ADDRESS
+# A company's own certificate, if one was put there (docs/try-your-own-document.md). npm works
+# without it, and says that the file is missing.
+COPY --from=certificates . /certificates
+ENV NODE_EXTRA_CA_CERTS=/certificates/company.crt
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .

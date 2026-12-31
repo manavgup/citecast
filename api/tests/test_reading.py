@@ -30,6 +30,7 @@ def shown(found: Read) -> list[tuple[int | None, str | None, str, str | None, st
 # --- each kind
 
 
+@pytest.mark.proves("T-DOC-02", "M8.18")
 def test_a_pdf_keeps_pages_headings_and_paragraphs() -> None:
     data = files.pdf(
         [
@@ -67,6 +68,7 @@ def test_a_pdf_keeps_pages_headings_and_paragraphs() -> None:
     ]
 
 
+@pytest.mark.proves("T-DOC-02", "M8.18")
 def test_rows_of_numbers_in_a_pdf_are_marked_as_a_table() -> None:
     rows = ["Canada 45.7 46.1 12%", "United States 18.8 19.0 9%", "Other 7.7 8.1 3%"]
     found = read("pdf", files.pdf([[*FILLER, "", *rows]]))
@@ -76,6 +78,7 @@ def test_rows_of_numbers_in_a_pdf_are_marked_as_a_table() -> None:
     ]
 
 
+@pytest.mark.proves("T-DOC-02", "M8.18")
 def test_word_keeps_headings_tables_and_order() -> None:
     def fill(document: Any) -> None:
         document.add_heading("Release rules", 0)
@@ -143,6 +146,7 @@ def test_word_text_that_the_library_skips_is_still_read() -> None:
     assert text == "\n".join(["Changes need approval", "Text in a form field stays.", *FILLER])
 
 
+@pytest.mark.proves("T-DOC-02", "M8.18")
 def test_slides_keep_numbers_tables_and_speaker_notes() -> None:
     def first(slide: Any) -> None:
         slide.shapes.title.text = "Who approves"
@@ -173,6 +177,7 @@ def test_slides_keep_numbers_tables_and_speaker_notes() -> None:
     ]
 
 
+@pytest.mark.proves("T-DOC-02", "M8.18")
 def test_markdown_and_text() -> None:
     markdown = (
         "# Policy\n\nEvery **change** starts\nwith a [spec](https://example.com/a).\n\n"
@@ -200,6 +205,7 @@ def test_markdown_and_text() -> None:
     )
 
 
+@pytest.mark.proves("T-DOC-02", "M8.18")
 def test_no_passage_is_longer_than_two_hundred_words_and_no_word_is_lost() -> None:
     sentences = [f"Sentence number {n} says that the limit is {n} percent." for n in range(90)]
     found = read("txt", (" ".join(sentences) + "\n\n" + "word " * 450).encode())
@@ -211,6 +217,7 @@ def test_no_passage_is_longer_than_two_hundred_words_and_no_word_is_lost() -> No
 # --- text that is not used
 
 
+@pytest.mark.proves("T-DOC-04", "M8.18")
 def test_what_does_not_count_as_usable_is_marked() -> None:
     def page(number: int, *lines: files.PdfLine | str) -> list[files.PdfLine | str]:
         return ["Example Company policy", "", *lines, "", f"Page {number} of 5"]
@@ -340,6 +347,7 @@ def test_a_file_is_refused_before_it_is_stored(name: str, data: bytes, problem: 
 # --- harmful files
 
 
+@pytest.mark.proves("T-DOC-11")
 def test_a_file_that_unpacks_to_too_much_is_refused() -> None:
     out = io.BytesIO()
     with (
@@ -352,6 +360,7 @@ def test_a_file_that_unpacks_to_too_much_is_refused() -> None:
     assert read("docx", out.getvalue()).problem == "too_large"
 
 
+@pytest.mark.proves("T-DOC-11")
 def test_a_file_that_points_outside_opens_nothing() -> None:
     """An address and a local file, asked for inside the text of a Word file."""
 
