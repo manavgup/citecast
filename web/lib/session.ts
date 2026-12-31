@@ -120,6 +120,9 @@ export class Session {
   } | null = null;
   /** The newest version of the copy that this player has heard of. */
   private wanted = 0;
+  /** How many loads of the copy have begun, and the newest one that was used. */
+  private loads = 0;
+  private loaded = 0;
   /** New addresses are being loaded. Whether to play after that is what the listener did last. */
   private recovering: { play: boolean } | null = null;
   /** Where a file failed, to notice that it fails there again. */
@@ -159,6 +162,14 @@ export class Session {
         ? this.snapshot.playing
         : sound.playing || !!this.recovering?.play;
       this.set({ heard, playing, ended });
+      // Heard past the place that failed. If it fails there again later, that is a new failure.
+      const { broken } = this;
+      if (
+        sound.playing &&
+        broken?.file === this.line()?.file &&
+        heard.time > (broken?.time ?? 0) + 1
+      )
+        this.broken = null;
       const key = this.line()?.key;
       const inside = this.finishing.some((line) => line.key === key);
       // Later, because the sound may be in the middle of a move.
@@ -393,6 +404,7 @@ export class Session {
       const { lines } = this.snapshot.timeline;
       const place = back && findPosition(lines, back.position);
       if (place) this.sound.go(place.index, place.time);
+      this.forgetFailure();
       return false;
     });
   }
@@ -604,8 +616,10 @@ export class Session {
     const place = back && findPosition(lines, back.position);
     if (place) this.sound.go(place.index, place.time);
     if (back) this.setHold(null);
-    if (back && !back.playing) this.rest();
-    else this.start();
+    if (back && !back.playing) {
+      this.sound.pause();
+      this.rest();
+    } else this.start();
   }
 
   /** Stops waiting. The answer is offered when it comes (PLY-012). */
@@ -933,6 +947,7 @@ export class Session {
   }
 
   private async reload() {
+    const load = ++this.loads;
     let playlist: Playlist;
     try {
       playlist = await this.api.playlist(this.snapshot.playlist.branch_id);
@@ -941,8 +956,10 @@ export class Session {
       throw error;
     }
     // Two loads can overlap, and the older one can come last.
-    if (this.over() || playlist.version < this.snapshot.playlist.version)
-      return;
+    // New audio does not change the version, so the loads are numbered too.
+    if (this.over() || load < this.loaded) return;
+    if (playlist.version < this.snapshot.playlist.version) return;
+    this.loaded = load;
     this.lay(playlist, this.snapshot.original);
     // An answer that was removed can no longer be played.
     this.drop(
@@ -984,7 +1001,14 @@ export class Session {
       if (place) this.sound.go(place.index, place.time);
     }
     if (ended && same) this.set({ ended });
+    this.forgetFailure();
     this.applyHold();
+  }
+
+  /** The listener is in another file now, so what failed no longer matters. */
+  private forgetFailure() {
+    const other = this.line()?.file !== this.broken?.file;
+    if (other && this.snapshot.problem === "failed") this.tellProblem(null);
   }
 
   /** An audio address ran out, or a file did not load. Try once more, with new addresses. */

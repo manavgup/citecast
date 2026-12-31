@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from api.episodes import sample
-from api.speech import catalogue, fake, renders, settings
+from api.speech import audio_jobs, catalogue, fake, renders, settings
 from api.speech.catalogue import offered, queue_catalogue
 from api.speech.contract import RejectedError
 from api.tests.api_client import client
@@ -165,3 +165,23 @@ def test_a_reply_that_is_not_added_is_said_in_the_chosen_voices(
     assert asked["state"] == "not_covered"
     heard = {(line["speaker_id"], line["render"]["voice"]) for line in asked["say"]}
     assert heard == {("host_a", "calm"), ("host_b", "clear")}
+
+
+@pytest.mark.proves("M6.12")
+def test_one_line_that_cannot_be_said_does_not_keep_the_others(
+    player: Player, studio: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said: list[str] = []
+
+    def picky(_engine: Any, _store: Any, line: Any, voice: str) -> None:
+        said.append(voice)
+        if len(said) == 2:
+            raise RejectedError("No")
+
+    with studio.connect() as connection:
+        count = "select count(distinct segment_version_id) from playlist_item where branch_id = :b"
+        lines = connection.execute(text(count), {"b": player.branch}).scalar_one()
+    monkeypatch.setattr(audio_jobs, "render", picky)
+    with pytest.raises(RejectedError):
+        audio_jobs.voice_audio({"branch_id": player.branch})
+    assert len(said) == lines > 2

@@ -38,8 +38,15 @@ def say(words: str) -> None:
 
 
 def run(*command: str | Path, folder: Path = ROOT, env: dict[str, str] | None = None) -> None:
-    done = subprocess.run([str(part) for part in command], cwd=folder, env=env, check=False)  # noqa: S603
-    if done.returncode:
+    # In a group of its own, so that stopping also reaches what the step started.
+    words = [str(part) for part in command]
+    step = subprocess.Popen(words, cwd=folder, env=env, start_new_session=True)  # noqa: S603
+    try:
+        failed = step.wait()
+    except KeyboardInterrupt:
+        os.killpg(step.pid, signal.SIGTERM)
+        raise
+    if failed:
         raise CannotStartError(f"This step failed: {' '.join(str(part) for part in command[:4])}")
 
 

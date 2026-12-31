@@ -14,6 +14,8 @@ import { SPEAKERS } from "./transcript";
 // The address of a preview works for 15 minutes.
 const FRESH_MS = 10 * 60_000;
 const FIRST_LOOK_MS = 2000;
+/** With no new line for this long, it stops looking and says so. */
+const STUCK_MS = 180_000;
 const LONGEST_LOOK_MS = 30_000;
 
 /** Plays one preview at a time. The podcast pauses for it and goes on after it. */
@@ -83,7 +85,10 @@ export function VoicesPanel({
   const shared = new Set(Object.values(chosen)).size < speakers.length;
   const save = async () => {
     const { voices } = now.playlist;
-    if (speakers.every((one) => chosen[one] === voices[one])) return onClose();
+    const { ready, total } = linesReady(now.playlist);
+    // The same voices again is a new try, if some lines could not be made.
+    if (ready === total && speakers.every((one) => chosen[one] === voices[one]))
+      return onClose();
     setSaving(true);
     try {
       await saveVoices(session, chosen);
@@ -121,6 +126,11 @@ export function VoicesPanel({
       {!!offered?.length &&
         speakers.map((speaker) => {
           const host = SPEAKERS[speaker] ?? speaker;
+          // A copy keeps its voice, even if that is no longer offered.
+          const kept = now.playlist.voices[speaker];
+          const choices = offered.some((voice) => voice.id === kept)
+            ? offered
+            : [...offered, { id: kept ?? "", label: "The voice in use now" }];
           const pick = (voice: string) =>
             setChosen({ ...chosen, [speaker]: voice });
           const preview = (voice: Voice | undefined, word: string) => {
@@ -147,7 +157,7 @@ export function VoicesPanel({
                   value={chosen[speaker]}
                   onChange={(event) => pick(event.target.value)}
                 >
-                  {offered.map((voice) => (
+                  {choices.map((voice) => (
                     <option key={voice.id} value={voice.id}>
                       {voice.label}
                     </option>
@@ -159,7 +169,7 @@ export function VoicesPanel({
                 )}
               </div>
               {/* A phone shows every voice instead of a menu. */}
-              {offered.map((voice) => (
+              {choices.map((voice) => (
                 <div className="option" key={voice.id}>
                   <label>
                     <input
@@ -170,7 +180,7 @@ export function VoicesPanel({
                     />
                     {voice.label}
                   </label>
-                  {preview(voice, "Play")}
+                  {"preview" in voice && preview(voice, "Play")}
                 </div>
               ))}
             </fieldset>
@@ -204,15 +214,19 @@ export function VoicesProgress({
 }) {
   const { ready, total } = linesReady(now.playlist);
   const done = ready === total;
+  const [stuck, setStuck] = useState(-1);
 
   // Starts again with each line that is ready, and looks less often if there is none.
   useEffect(() => {
     if (done) return;
     let timer = 0;
     let gone = false;
+    let waited = 0;
     const look = (wait: number) => {
       timer = window.setTimeout(async () => {
         await session.refresh().catch(() => {});
+        waited += wait;
+        if (waited > STUCK_MS && !gone) return setStuck(ready);
         if (!gone) look(Math.min(wait * 2, LONGEST_LOOK_MS));
       }, wait);
     };
@@ -224,6 +238,13 @@ export function VoicesProgress({
   }, [session, ready, done]);
 
   if (done) return null;
+  if (stuck === ready)
+    return (
+      <p className="quiet new-voices" role="status">
+        {total - ready} of {total} lines are not in the new voice yet. They play
+        in the old one. To try again, open Voices and press Done.
+      </p>
+    );
   return (
     <div className="new-voices">
       <p className="quiet">

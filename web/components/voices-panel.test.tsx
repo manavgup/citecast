@@ -186,3 +186,34 @@ test("it says so if no voice is ready, or a choice is not saved [M6.12]", async 
   await screen.findByText("Your choice was not saved. Try again.");
   expect(onClose).not.toHaveBeenCalled();
 });
+
+test("a voice that is no longer offered is shown as the one in use [M6.12]", async () => {
+  offered = VOICES.filter((voice) => voice.id !== "warm");
+  await open();
+  expect(radio("host_a", "The voice in use now").checked).toBe(true);
+  fireEvent.click(radio("host_a", LABELS.calm));
+  press("Done");
+  await waitFor(() => expect(sent).toHaveLength(1));
+});
+
+test("lines that cannot be made end the progress, and Done tries again [M6.12]", async () => {
+  vi.useFakeTimers();
+  server = inVoice("warm", 1, 1);
+  session = new Session(
+    {
+      playlist: async () => server,
+      follow: () => () => {},
+      saveProgress: async () => {},
+    } as unknown as Api,
+    new SilentSound(),
+    server,
+    "device",
+  );
+  render(<Panel />);
+  await act(() => vi.advanceTimersByTimeAsync(300_000));
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  screen.getByText(/2 of 3 lines are not in the new voice yet/);
+  press("Done");
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(sent).toHaveLength(1);
+});
