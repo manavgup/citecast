@@ -3,7 +3,7 @@ name = "citecast"
 version = "0.0.0"
 description = "Turns documents into a grounded podcast that answers questions"
 requires-python = ">=3.13,<3.14"
-dependencies = ["alembic", "fastapi", "psycopg[binary]", "sqlalchemy"]
+dependencies = ["alembic", "fastapi", "psycopg[binary]", "sqlalchemy", "uvicorn"]
 
 [dependency-groups]
 dev = [
@@ -26,16 +26,16 @@ extend-exclude = ["*.md"]
 select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101"]
+"**/tests/**" = ["S101", "S603", "S608"]
 
 [tool.pyright]
 typeCheckingMode = "strict"
-include = ["api", "tools"]
+include = ["api", "conftest.py", "tools", "workers"]
 venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests", "tools/tests"]
+testpaths = ["api/tests", "tools/tests", "workers/tests"]
 pythonpath = ["."]
 addopts = "--strict-markers"
 filterwarnings = ["error"]

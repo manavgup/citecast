@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Version 0.2 approved by Manav Gupta, 2026-12-30. Version 0.3 is approved when pull request 2 is merged |
-| Version | 0.3, 2026-12-30. A host says the question aloud (D22); one file for each chapter (D23) |
+| Status | Approved by Manav Gupta. The version on `main` is the approved one |
+| Version | 0.4, 2026-12-30. Each device now keeps its own place. Before, the latest save won on every device |
 | Requirement prefix | PLY |
 | Phase | 1 |
 | Depends on | ES-02 Playlists and branches; the timings contract in ES-03 |
@@ -175,7 +175,25 @@ Save every 10 seconds while playing, and on pause, seek, question, tab hidden an
 }
 ```
 
-The latest save received wins. If another device saved within the last hour, offer "Continue from the other device" and do not jump. Saving progress does not change the branch version.
+```sql
+create table listening_progress (
+  branch_id           uuid not null references branch(id),
+  device_id           uuid not null,
+  segment_version_id  uuid not null references segment_version(id),
+  sentence_id         text not null,
+  word                int  not null,
+  percent             int  not null,      -- 0 to 100
+  saved_at            timestamptz not null default now(),
+  primary key (branch_id, device_id)
+);
+```
+
+Each device keeps its own row.
+
+- A device that has a row resumes at its own place. If another device saved after it, and within the last hour, offer "Continue from the other device" and do not jump.
+- A device with no row starts at the latest save from any device.
+
+Saving progress does not change the branch version.
 
 If a saved sentence is gone because its answer was removed, resume at the script sentence that followed it.
 

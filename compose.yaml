@@ -1,4 +1,13 @@
-# The local database. The web app, API and workers join it in M2.1.
+# Runs everything on one machine: docker compose up --build --wait
+# The passwords here are for the local machine only.
+name: citecast
+
+x-python: &python
+  build: .
+  image: citecast-python
+  environment: &app
+    DATABASE_URL: postgresql+psycopg://citecast_api:citecast@db:5432/citecast
+
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -6,13 +15,64 @@ services:
       POSTGRES_USER: citecast
       POSTGRES_PASSWORD: citecast
       POSTGRES_DB: citecast
-    ports:
-      - "127.0.0.1:5432:5432"
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U citecast"]
-      interval: 5s
-      retries: 10
+      # Over the network, so it stays unhealthy until the first-time setup has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "citecast"]
+      interval: 2s
+      retries: 30
+
+  roles:
+    image: pgvector/pgvector:pg17
+    command: ["psql", "-h", "db", "-U", "citecast", "-v", "ON_ERROR_STOP=1", "-f", "/local-roles.sql"]
+    environment:
+      PGPASSWORD: citecast
+    volumes:
+      - ./api/migrations/local-roles.sql:/local-roles.sql:ro
+    depends_on:
+      db: { condition: service_healthy }
+
+  migrate:
+    <<: *python
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://citecast:citecast@db:5432/citecast
+    depends_on:
+      roles: { condition: service_completed_successfully }
+
+  api:
+    <<: *python
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: &after_migrate
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 3s
+      retries: 20
+
+  worker-live:
+    <<: *python
+    command: ["python", "-m", "workers.main", "live"]
+    restart: on-failure
+    depends_on: *after_migrate
+
+  worker-background:
+    <<: *python
+    command: ["python", "-m", "workers.main", "background"]
+    restart: on-failure
+    depends_on: *after_migrate
+
+  web:
+    build: web
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      retries: 20
+
 volumes:
   db:

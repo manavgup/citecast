@@ -2,7 +2,7 @@
 
 An interactive document podcast that turns a set of documents into audio that says only what they support. Listeners can interrupt with a question, and the checked answer becomes part of their own copy.
 
-**Status:** specs only. There is no application code yet.
+**Status:** the project starts and its database is being built. There is nothing to play yet.
 
 ## Where things are
 
@@ -22,9 +22,9 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.3 | 1 |
-| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.3 | 1 |
-| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.3 | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.4 | 1 |
+| ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.4 | 1 |
+| ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.4 | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |
 
 Read ES-02 first. The other two use its terms.
@@ -35,25 +35,35 @@ Read ES-02 first. The other two use its terms.
 2. Build the playlist engine, then the player (M3 to M6).
 3. Test the joining method on a locked iPhone before building screens on it (M5.5).
 
+## Start it
+
+You need Docker with Compose 2, and `make`. On a Mac, `xcode-select --install` provides `make`. Ports 3000, 5432 and 8000 must be free.
+
+```bash
+make start
+```
+
+This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. There is nothing to play yet. `make stop` stops everything and keeps the data.
+
 ## Run the checks
 
 You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.
 
 ```bash
-docker compose up -d --wait
 make setup
-DATABASE_URL=postgresql+psycopg://citecast:citecast@localhost:5432/citecast make check
+make check
 ```
 
-The database test empties the local database. Without `DATABASE_URL` it is skipped.
+The tests use their own database, `citecast_test`, and empty it. They do not touch the one that `make start` uses.
 
-Every pull request runs the same checks, plus a security scan. "All checks" passes only when each of them does.
+Every pull request runs the same checks, plus a security scan and a clean start. "All checks" passes only when each of them does.
 
 ## Working rules
 
 - Every requirement has an ID and a test. IDs are never reused.
+- The version of a spec on `main` is the approved one.
 - `main` changes only through a pull request, including for the owner (D21).
-- Pull requests name the requirement IDs they meet.
+- Pull requests name the requirement IDs they meet, and are [proved and reviewed](docs/review.md) before a merge.
 - A person approves every merge. An agent may write code but may not approve it.
 - Use public documents only, until models and hosting are approved for internal ones.
 - Numbers for speed and quality are targets until a test in this repository measures them.

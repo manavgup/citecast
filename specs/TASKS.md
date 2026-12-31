@@ -56,12 +56,12 @@ First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md)
 
 ## M2. Project and data layer
 
-- [ ] **M2.1** Create the project layout from the plan, with one command that starts the web app, API, workers and database. *Check:* a new machine starts it from the README.
+- [x] **M2.1** Create the project layout from the plan, with one command that starts the web app, API, workers and database. *Check:* a new machine starts it from the README.
 - [ ] **M2.2** Run format, type and test checks on every pull request. *Check:* a failing test blocks merging.
-- [ ] **M2.3** Add tables for episode versions and segment versions. *Check:* migrations run forwards and back on an empty database.
-- [ ] **M2.4** Add tables for branches, playlist items, questions and events. *Check:* unique and range rules reject bad rows.
-- [ ] **M2.5** Add tables for audio renders and listening progress.
-- [ ] **M2.6** Block changes to published versions in the database. *Check:* T-BRN-01.
+- [x] **M2.3** Add tables for episode versions and segment versions. *Check:* migrations run forwards and back on an empty database.
+- [x] **M2.4** Add tables for branches, playlist items, questions and events. *Check:* unique and range rules reject bad rows.
+- [x] **M2.5** Add tables for audio renders and listening progress.
+- [x] **M2.6** Block changes to published versions in the database. *Check:* T-BRN-01.
 - [ ] **M2.7** Store files behind an interface, with short-lived addresses. *Check:* an expired address is refused.
 - [ ] **M2.8** Add basic sign-in with two test users. *Check:* a signed-out request to any endpoint is refused.
 - [ ] **M2.9** Load a hand-written sample episode: 3 chapters, two hosts, citations, one link. *Check:* its master playlist reads back in order.
@@ -83,7 +83,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
 - [ ] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
 - [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
-- [ ] **M3.12** Save and return listening progress. *Check:* two devices; the latest save wins.
+- [ ] **M3.12** Save and return listening progress. *Check:* two devices each keep their place; a third starts at the latest save.
 - [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
 - [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
 

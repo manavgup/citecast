@@ -43,7 +43,13 @@ jobs:
       - name: Types
         run: uv run pyright
       - name: Tests, including database changes forwards and back
-        run: uv run pytest
+        run: uv run pytest --junitxml=reports/python.xml
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-python
+          path: reports/python.xml
+          retention-days: 7
 
   web:
     name: Web
@@ -71,7 +77,13 @@ jobs:
       - name: Types
         run: npm run types
       - name: Tests
-        run: npm test
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=../reports/web.xml
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-web
+          path: reports/web.xml
+          retention-days: 7
       - name: Build
         run: npm run build
 
@@ -92,6 +104,69 @@ jobs:
           PR_TEXT: "${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}"
         run: python3 -m tools.check_specs --pr-text
 
+  proof:
+    name: Proof
+    if: always()
+    needs: [python, web, start]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: reports
+          merge-multiple: true
+      - name: Every finished task has a test that passed
+        env:
+          PR_TEXT: "${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}"
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          START: ${{ needs.start.result }}
+        run: |
+          set -o pipefail
+          python3 -m tools.proof --python reports/python.xml --web reports/web.xml \
+            --job "M2.1=$START" | tee proof.md
+      - if: always()
+        run: cat proof.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof
+          path: proof.md
+          retention-days: 7
+
+  comment:
+    name: Proof table
+    # Only this job may write to the pull request, and it runs no code from it.
+    if: >-
+      !cancelled() && github.event_name == 'pull_request'
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [proof]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: proof
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          comments="repos/$GITHUB_REPOSITORY/issues"
+          id=$(gh api "$comments/$PR/comments" --paginate --jq '.[]
+            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- proof -->")))
+            | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "$comments/comments/$id" -F body=@proof.md --silent
+          else
+            gh api "$comments/$PR/comments" -F body=@proof.md --silent
+          fi
+
   packages:
     name: Packages
     runs-on: ubuntu-24.04
@@ -109,6 +184,43 @@ jobs:
       - name: Licences
         run: uv run python -m tools.check_licences
 
+  start:
+    name: Starts with one command
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make start
+      - run: make verify-start
+      - name: Stopping keeps the data
+        run: |
+          sql() { docker compose exec -T db psql -qtA -v ON_ERROR_STOP=1 -U citecast -c "$1"; }
+          sql "create table kept (word text); insert into kept values ('still here')"
+          make stop
+          make start
+          make verify-start
+          sql "select word from kept" | grep -x "still here"
+      - name: A database made before these roles existed still starts
+        run: |
+          docker compose down --volumes
+          cat > /tmp/old.yaml <<'OLD'
+          services:
+            db:
+              image: pgvector/pgvector:pg17
+              environment: { POSTGRES_USER: citecast, POSTGRES_PASSWORD: citecast, POSTGRES_DB: citecast }
+              volumes: ["db:/var/lib/postgresql/data"]
+              healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1"], interval: 2s, retries: 30 }
+          volumes: { db: }
+          OLD
+          docker compose -p citecast -f /tmp/old.yaml up -d --wait
+          docker compose -p citecast -f /tmp/old.yaml down
+          make start
+          make verify-start
+      - if: failure()
+        run: docker compose ps -a && docker compose logs
+
   security:
     name: Security
     uses: ./.github/workflows/security.yml
@@ -120,7 +232,7 @@ jobs:
     name: All checks
     # The only check that the rule on main needs to require.
     if: always()
-    needs: [python, web, specs, packages, security]
+    needs: [python, web, specs, proof, packages, start, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

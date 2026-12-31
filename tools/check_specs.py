@@ -8,15 +8,48 @@ import os
 import re
 import sys
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REQUIREMENT_ROW = re.compile(r"^\| ([A-Z]{3})-(\d{3}) \|", re.M)
 TEST_ROW = re.compile(r"^\| (T-[A-Z]{3}-\d{2}) \| ([^|]+) \|", re.M)
 PREFIX = re.compile(r"^\| Requirement prefix \| ([A-Z]{3}) \|", re.M)
-TASK = re.compile(r"^- \[[ x]\] \*\*(M\d+\.\d+)\*\*", re.M)
+TASK = re.compile(r"\s*- \[([ xX])\] \*\*(M(\d+)\.\d+)\*\* (.*)")
+BOX = re.compile(r"^\s*[-*+] \[[ xX]\]", re.M)
 LINK = re.compile(r"\]\((?!https?://|mailto:|#)([^)#\s]+)")
 REFERENCE = re.compile(r"\b(?:[A-Z]{3}-\d{3}|M\d+\.\d+|D\d+)\b")
+
+
+@dataclass(frozen=True)
+class Task:
+    name: str
+    milestone: int
+    done: bool
+    text: str
+
+
+def read_tasks(text: str) -> list[Task]:
+    """A task runs to the next blank line, heading or list item, so wrapped lines are kept."""
+    tasks: list[Task] = []
+    open_task = False
+    for line in text.splitlines():
+        if found := TASK.fullmatch(line):
+            box, name, milestone, words = found.groups()
+            tasks.append(Task(name, int(milestone), box != " ", words))
+            open_task = True
+        elif not line.strip() or re.match(r"\s*([-*+#|]|\d+\.)", line):
+            open_task = False
+        elif open_task:
+            last = tasks.pop()
+            joined = f"{last.text} {line.strip()}"
+            tasks.append(Task(last.name, last.milestone, last.done, joined))
+    return tasks
+
+
+def visible(text: str) -> str:
+    """Pull request text without hidden comments, such as those in the template."""
+    return re.sub(r"<!--.*?(-->|\Z)", "", text, flags=re.S)
 
 
 def check_spec(name: str, text: str) -> list[str]:
@@ -53,8 +86,11 @@ def check_tasks(tasks: str, specs: dict[str, str]) -> list[str]:
     used = set(re.findall(r"\bT-[A-Z]{3}-\d{2}\b", tasks))
     problems = [f"TASKS.md: {test} has no task" for test in sorted(defined - used)]
     problems += [f"TASKS.md: {test} is not in any spec" for test in sorted(used - defined)]
-    counts = Counter(TASK.findall(tasks))
+    parsed = read_tasks(tasks)
+    counts = Counter(task.name for task in parsed)
     problems += [f"TASKS.md: {task} is used twice" for task, count in counts.items() if count > 1]
+    if len(BOX.findall(tasks)) != len(parsed):
+        problems.append("TASKS.md: a tick box is not written as '- [ ] **M1.1** Text'")
     return problems
 
 
@@ -69,7 +105,7 @@ def check_links(root: Path) -> list[str]:
 
 
 def check_pull_request(text: str, known: str) -> list[str]:
-    named = set(REFERENCE.findall(text))
+    named = set(REFERENCE.findall(visible(text)))
     if not named:
         return ["Pull request: name a requirement (PLY-001), task (M2.1) or decision (D21)"]
     return [

@@ -10,6 +10,10 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     groups: { web: { update-types: [minor, patch] } }
+    ignore:
+      # The linter does not support TypeScript 7 yet. Node's types must match the Node we run.
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
@@ -18,3 +22,12 @@ updates:
     directory: /
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+  - package-ecosystem: docker
+    directories: [/, /web]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # A person changes these, together with pyproject.toml, package.json and the workflows.
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
