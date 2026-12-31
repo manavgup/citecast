@@ -1019,7 +1019,6 @@ mark {
     background: #fff;
     color: var(--ink);
     text-align: left;
-    white-space: normal;
   }
   .marks .button:hover:enabled,
   .marks .button:focus-visible {
@@ -1073,11 +1072,23 @@ mark {
     display: none;
   }
   .controls .added {
-    display: inline;
+    display: block;
     font-size: 12px;
+    text-align: right;
   }
   .parts {
     gap: 8px;
+  }
+  .parts button {
+    color: var(--quiet);
+  }
+  .parts button[aria-current] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  /* The line above shows how far it is, and the transcript needs the room. */
+  .parts i {
+    display: none;
   }
   .parts span {
     font-size: 12px;

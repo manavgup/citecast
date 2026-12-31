@@ -143,6 +143,16 @@ export function Transcript({
     if (following) follow(box.current);
     // Also when other lines are shown around the same word, or something covers it.
   }, [following, current, shown.word, now.notice, now.problem, timeline]);
+  // An offer above it, or a letter type that loads late, moves the word without changing it.
+  useEffect(() => {
+    if (!following || typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(() => follow(box.current));
+    for (const name of [".deck", ".ask", "main"]) {
+      const part = document.querySelector(name);
+      if (part) sizes.observe(part);
+    }
+    return () => sizes.disconnect();
+  }, [following]);
 
   const turn = (one: Turn) => {
     const inside = shown.index - one.first;
