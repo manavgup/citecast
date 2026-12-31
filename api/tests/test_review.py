@@ -13,9 +13,9 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from api.models.fake import REPLIES
 from api.review.access import uses, withdraw_uses
+from api.speech.catalogue import queue_catalogue
 from api.speech.contract import SpeechRequest, SpeechResult
 from api.speech.fake import FakeProvider
-from api.speech.catalogue import queue_catalogue
 from api.tests.api_client import client
 from api.tests.making import Maker, count, manual, planting
 from api.tests.misbehaving import stubborn
