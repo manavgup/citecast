@@ -34,7 +34,7 @@ const FIRST_LINE =
 // ----- invented documents
 
 /** A small PDF. A page is a list of lines, and "picture" puts a grey box on it. */
-function pdf(pages) {
+function pdf(pages, padding = 0) {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "",
@@ -61,6 +61,11 @@ function pdf(pages) {
     );
     kids.push(`${objects.length} 0 R`);
   }
+  // Like a photo that no page shows. Only for the size of the file.
+  if (padding)
+    objects.push(
+      `<< /Length ${padding} >>\nstream\n${"0".repeat(padding)}\nendstream`,
+    );
   objects[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
   let out = `%PDF-1.4\n%${run}\n`;
   const places = objects.map((one, n) => {
@@ -124,7 +129,8 @@ function handbook() {
       paragraphs.push("", ...wrap(text.slice(at, at + 4).join(" ")));
     return [`# ${head}`, ...paragraphs];
   });
-  return pdf(pages);
+  // Over 10 MB, because the web server once stopped there (the limit is 50 MB).
+  return pdf(pages, 12_000_000);
 }
 const file = (name, buffer) => ({
   name: `${name.replace(".", ` ${run}.`)}`,
