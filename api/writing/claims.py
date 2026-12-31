@@ -226,6 +226,16 @@ def _batches(connection: Connection, version: UUID) -> list[Range]:
     return batches
 
 
+def all_read(connection: Connection, versions: Sequence[UUID]) -> bool:
+    """Not if one of them has only just been added, and nobody has started to read it."""
+    query = """
+        select count(*) from extraction
+        where document_version_id = any(:versions) and made_by = :made_by and waiting = 0
+    """
+    values = {"versions": list(versions), "made_by": _made_by()}
+    return connection.execute(text(query), values).scalar_one() == len(set(versions))
+
+
 def progress(connection: Connection, versions: Sequence[UUID]) -> tuple[int, int]:
     """Batches done and batches in all, for "Reading your documents: 4 of 12 parts"."""
     query = """

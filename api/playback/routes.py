@@ -81,6 +81,9 @@ def refuse(error: Exception) -> NoReturn:
             raise HTTPException(409, detail) from None
         case questions.TooManyWaitingError():
             raise HTTPException(429, {"code": "too_many_waiting"}) from None
+        case questions.RefusedError():
+            status = 429 if error.code == "too_many_questions" else 409
+            raise HTTPException(status, {"code": error.code}) from None
         case questions.NotAllowedError():
             raise HTTPException(409, {"code": "not_allowed", "state": error.state}) from None
         case branches.NotFoundError():
@@ -94,6 +97,7 @@ REFUSALS = (
     branches.NotFoundError,
     questions.RequestIdReusedError,
     questions.NotAllowedError,
+    questions.RefusedError,
     questions.TooManyWaitingError,
     operations.AnchorNotFoundError,
     operations.ParentNotFoundError,
@@ -281,6 +285,9 @@ def playlist_of(connection: Connection, row: Any, listener: UUID) -> dict[str, A
         "title": episode.title,
         "about": episode.sample.get("about", ""),
         "label": label(connection, row.episode_version_id),
+        # Whether the answers were written by hand, with the episode.
+        "prepared": "sources" in episode.sample,
+        "asking": questions.asking(connection, row.episode_version_id),
         "chapters": [
             {
                 "number": chapter.number,
@@ -348,6 +355,7 @@ def _question(
     return {
         "question_id": row.id,
         "state": row.state,
+        "step": row.step if row.state == "preparing" else None,
         "text": row.text,
         "input": row.input,
         "parent_question_id": row.parent_question_id,
@@ -568,3 +576,17 @@ def _place(row: Any) -> dict[str, Any] | None:
         "sentence_id": row.sentence_id,
         "word": row.word,
     }
+
+
+class Questions(Strict):
+    on: bool
+
+
+@router.put("/episodes/{episode}/questions", status_code=204)
+def switch_questions(episode: UUID, body: Questions, owner: Listener) -> None:
+    """Works at once, also for a published episode (ASK-015)."""
+    query = "update episode set live_questions = :on where id = :id and owner_id = :owner"
+    with engine().begin() as connection:
+        values = {"on": body.on, "id": episode, "owner": owner}
+        if not connection.execute(text(query), values).rowcount:
+            raise HTTPException(404, {"code": "not_found"})

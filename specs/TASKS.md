@@ -202,22 +202,22 @@ An indented task is one step of the task above it. The task above is ticked when
 ## M9. Live questions (phase 3)
 
 - [ ] **M9.1** Write and approve ES-10, and extend ES-03 for speech-to-text. Draw B10 and B11. ES-10 describes them in words (D37).
-- [ ] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage, T-ASK-05.
+- [x] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage, T-ASK-05.
 - [ ] **M9.3** Decide: answerable, partly covered, covered later or not covered. *Check:* 20 outside questions, no invented answer.
-  - [ ] **M9.11** The four results in code, with planted replies. *Check:* T-ASK-06.
+  - [x] **M9.11** The four results in code, with planted replies. *Check:* T-ASK-06.
   - [ ] **M9.12** Covered later, with a jump and a way back. *Check:* T-ASK-07.
 - [ ] **M9.4** Write and check the answer, then use the existing insert. *Check:* 27 of 30 expert questions correct.
-  - [ ] **M9.13** The `answer` job in four steps, with checks and one repair. *Check:* T-ASK-01.
-  - [ ] **M9.14** Restart and failure at each step. *Check:* T-ASK-02.
-  - [ ] **M9.15** The question said aloud, without personal details. *Check:* T-ASK-09.
+  - [x] **M9.13** The `answer` job in four steps, with checks and one repair. *Check:* T-ASK-01.
+  - [x] **M9.14** Restart and failure at each step. *Check:* T-ASK-02.
+  - [x] **M9.15** The question said aloud, without personal details. *Check:* T-ASK-09.
 - [ ] **M9.5** Replace canned answers in the player. *Check:* T-ASK-04.
   - [ ] **M9.16** Switch questions off, and the screens for off and no model. *Check:* T-ASK-11.
 - [ ] **M9.6** Record, transcribe, confirm and delete the clip. *Check:* no clip remains after the text is accepted, T-ASK-12.
   - [ ] **M9.17** Speech-to-text contract, its fake and one local adapter. *Check:* T-SPK-13.
 - [ ] **M9.7** Recording and "Is this what you asked?" views, desktop and phone. *Check:* T-ASK-13.
 - [ ] **M9.8** Follow-ups and a waiting second question with real answers. *Check:* T-ASK-03.
-- [ ] **M9.9** Hostile documents and questions. *Check:* no rule changes, and no outside call, T-ASK-08.
-- [ ] **M9.18** Questions never wait behind episode work. *Check:* T-ASK-10.
+- [x] **M9.9** Hostile documents and questions. *Check:* no rule changes, and no outside call, T-ASK-08.
+- [x] **M9.18** Questions never wait behind episode work. *Check:* T-ASK-10.
 - [ ] **M9.19** Measure real answers with the owner's model. *Check:* T-ASK-14 and T-ASK-15. Needs D2. M9.3 and M9.4 are ticked with it.
 - [ ] **M9.20** Try spoken questions on real phones. *Check:* T-ASK-17.
 - [ ] **M9.10** Gate: answer times within target while a 45-minute episode is being made. *Check:* T-ASK-16.

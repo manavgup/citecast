@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import Connection, text
 
+from api.models.contract import ModelError
+from api.models.settings import model
 from api.playback import operations
 from api.playback.branches import (
     NotFoundError,
@@ -44,6 +46,8 @@ MOVES: dict[State, tuple[State, ...]] = {
 STUCK = "2 minutes"
 # The player sends one at a time. A second device may send one too.
 MOST_WAITING = 3
+# So that one person cannot use up a model that everyone shares (ES-10 section 10).
+MOST_IN_AN_HOUR = 60
 
 
 class RequestIdReusedError(Exception):
@@ -52,6 +56,14 @@ class RequestIdReusedError(Exception):
 
 class TooManyWaitingError(Exception):
     """One question is prepared at a time (ES-01 section 4). The player keeps the others."""
+
+
+class RefusedError(Exception):
+    """Live questions are off for this episode, no model is set, or too many were asked."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 class NotAllowedError(Exception):
@@ -121,6 +133,9 @@ def ask(
         return earlier.id, False
     if row.version != seen:
         current_branch(connection, branch, listener, seen)
+    if (state := asking(connection, row.episode_version_id)) != "on":
+        raise RefusedError("questions_off" if state == "off" else "no_model")
+    _not_too_many(connection, listener)
     give_up_stuck(connection, branch)
     waiting = """
         select count(*) from question where branch_id = :b and state in ('captured', 'preparing')
@@ -157,11 +172,41 @@ def ask(
     return new.id, True
 
 
+def asking(connection: Connection, version: UUID) -> Literal["on", "off", "no_model"]:
+    """Whether this episode takes questions. The samples have answers of their own."""
+    query = """
+        select e.live_questions from episode_version v join episode e on e.id = v.episode_id
+        where v.id = :id
+    """
+    on = connection.execute(text(query), {"id": version}).scalar_one_or_none()
+    if on is None:
+        return "on"
+    try:
+        model()
+    except ModelError:
+        return "no_model" if on else "off"
+    return "on" if on else "off"
+
+
+def _not_too_many(connection: Connection, listener: UUID) -> None:
+    query = """
+        select count(*) from question q join branch b on b.id = q.branch_id
+        where b.listener_id = :listener and q.created_at > now() - interval '1 hour'
+    """
+    if connection.execute(text(query), {"listener": listener}).scalar_one() >= MOST_IN_AN_HOUR:
+        raise RefusedError("too_many_questions")
+
+
 def _now(connection: Connection) -> Any:
     return connection.execute(text("select now()")).scalar_one()
 
 
-def insert_answer(connection: Connection, question: UUID, answer: operations.Answer) -> bool:
+def insert_answer(
+    connection: Connection,
+    question: UUID,
+    answer: operations.Answer,
+    result: dict[str, Any] | None = None,
+) -> bool:
     """Steps 1 to 7 of section 7.3, in the caller's transaction.
 
     False, and no change, if the question is no longer waiting, for example after a cancel.
@@ -187,7 +232,7 @@ def insert_answer(connection: Connection, question: UUID, answer: operations.Ans
     )
     after = operations.insert(before, asked, answer)
     save_items(connection, owner, before.items, after.items)
-    move(connection, question, "inserted")
+    move(connection, question, "inserted", result)
     old = {item.id for item in before.items}
     payload = {
         "question_id": str(question),

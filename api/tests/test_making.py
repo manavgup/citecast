@@ -587,3 +587,11 @@ def test_parts_are_written_in_order(maker: Maker) -> None:
     with maker.engine.connect() as connection:
         found = list(connection.execute(text(written)).scalars())
     assert [one for n, one in enumerate(found) if n == 0 or found[n - 1] != one] == order
+
+
+def test_a_new_document_beside_one_that_was_read_before(maker: Maker) -> None:
+    """The claims of only one of them are known, so they cannot set the maximum."""
+    maker.add(manual(60))
+    maker.written(minutes=2)
+    maker.add(manual(400), "long.md")
+    assert maker.ask(minutes=20).status_code == 202

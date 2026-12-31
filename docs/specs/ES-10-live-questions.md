@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.1, 2026-12-31 |
+| Version | 0.2, 2026-12-31. 0.2 says when a question points at what was heard, gives the repair its own task, counts the time limits together, and names the local transcriber |
 | Requirement prefix | ASK |
 | Phase | 3 |
 | Depends on | ES-01 to ES-05. Tables and jobs are in the [data model](data-model.md) |
@@ -66,11 +66,11 @@ A hand-written sample has no documents in the database. It keeps its prepared an
 
 This is done in code. A model is used only for the search vector, and in step 5.
 
-1. **What to search for.** The question. If fewer than two of its content words are in the episode's documents, or it starts with a word such as "that", "this" or "it", add the transcript of the last two minutes. For a follow-up, add the parent's question and answer.
+1. **What to search for.** The question. Some questions point at what was just heard. They start with a word such as "that", "this" or "it", or fewer than two of their content words are in the episode's documents and they are very short ("Why?") or have such a word in them. For these, add the transcript of the last two minutes, which is 300 words. For a follow-up, add the parent's question and answer.
 2. **Near the listener first.** Take the passages cited by the line being heard, and by the lines of the last two minutes.
 3. **Then everywhere.** Search all pinned documents (ES-04 section 7).
 4. **Choose.** At most 8 passages: up to 3 from step 2, then the best of step 3. Add the claims that rest on them, with their conditions.
-5. If nothing is found and no search model is set, the listener may just have used other words. Ask the model once for up to 8 other search words (task `search_words`), and search again.
+5. If step 3 finds nothing, the listener may just have used other words. Ask the model once for up to 8 other search words (task `search_words`), and search again.
 6. If nothing is found now, the question is not covered.
 
 The two minutes are counted backwards from the anchor, in the listener's own copy.
@@ -99,7 +99,7 @@ One call does both, because two would take too long. Task `answer`:
 | Covered later | At most 40 words, then "There is more on this in chapter three." | `inserted`, with `later: {segment_version_id, sentence_id}` |
 | Not covered | "The documents do not cover that, so we will not guess." | `not_covered`, with a reason. Nothing is inserted |
 
-**Covered later** is decided by code, before the call. It is true if the best passage is cited by a script line after the anchor and by none before it. The place is the first such line.
+**Covered later** is decided by code, before the call. It is dropped if the answer then does not cite that passage. In the same chapter, the line is "There is more on this later in this chapter." It is true if the best passage is cited by a script line after the anchor and by none before it. The place is the first such line.
 
 Reasons for not covered: `not_in_documents` and `not_supported`. The second means an answer was written, but failed the checks.
 
@@ -107,7 +107,7 @@ Reasons for not covered: `not_in_documents` and `not_supported`. The second mean
 
 1. Each quote is found in its passage, or the sentence fails (ES-05 section 3).
 2. Every sentence gets the checks of ES-05 section 5. A claim whose quote overlaps the cited text brings its conditions with it.
-3. Failed sentences go back once, all together (`repair`).
+3. If any sentence failed, the whole answer goes back once, with its problems (`repair_answer`). The reply has new quotes, which the task `repair` of ES-05 does not ask for. A quote has at least three words.
 4. Sentences that fail again are dropped. Then the whole answer is checked once more, because a dropped sentence could have held a condition.
 5. If no factual sentence is left, the result is not covered, with `not_supported`. No person is asked, because the listener is waiting.
 6. The speech rules run here too. A refused sentence counts as failed.
@@ -120,10 +120,10 @@ A host says the question before the answer (D22). The aim is to start within hal
 
 1. The opening line, "We have a question", is ready-made in every voice (SPK-012). The player starts it as soon as the current sentence ends.
 2. The question is spoken as typed if it has at most 25 words, passes the speech rules, and has no sign of personal details. The signs are a mail address, a phone or account number, or a name that is not in the documents.
-3. Otherwise task `say_question` makes a short version. Code checks that the removed details are gone, and that it holds no number or name that the listener did not write.
+3. Otherwise task `say_question` makes a short version. Code checks that the removed details are gone, and that it holds no word that means something, number or name that the listener did not write. Rude words are removed in the same way. A name typed in small letters cannot be told from another word.
 4. If that fails, only the opening line is spoken. The question stays on screen as written.
 
-This runs at the same time as section 4. When the audio of the question is ready, the event `question` is sent with `heard: true`, and the player may play it while it waits.
+This may run at the same time as section 4, to start sooner. Until it does, it runs after section 6. When the audio of the question is ready, the event `question` is sent with `heard: true`, and the player may play it while it waits.
 
 ## 8. Follow-ups and waiting
 
@@ -139,7 +139,7 @@ ES-01 section 4 and ES-02 7.3 hold the rules. Three things are added.
 | --- | --- | --- |
 | Finding | 0.3 s | 3 s without the search vector, then by keyword only |
 | Answering | 2 s | 15 s |
-| Checking, with a repair | 1 s | 15 s |
+| Checking, with a repair | 1 s | 15 s for each call, and 35 s for all calls of the question |
 | First line of audio | 0.7 s | 5 s for each line (ES-03) |
 | All | 4 s, or 8 s in the worst 5% | 45 s, then `failed` |
 

@@ -281,10 +281,10 @@ def _states(words: str, condition: Condition, source: Source, line: str) -> bool
         return False
     place = locate(condition.text, source.quote)
     rest = source.quote[: place[0]] + source.quote[place[1] :] if place else source.quote
-    return bool((_content(condition.text) - _content(rest)) & _content(words))
+    return bool((content(condition.text) - content(rest)) & content(words))
 
 
-def _content(text: str) -> set[str]:
+def content(text: str) -> set[str]:
     """Numbers, and words that mean something, without their endings."""
     words = {
         re.sub(r"(ing|ed|es|al|s|e)$", "", word) if len(word) > 4 else word

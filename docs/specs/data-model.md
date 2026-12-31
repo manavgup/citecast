@@ -228,4 +228,4 @@ Jobs use `workers/queue.py` as it is. Each has a slow part, and one commit that 
 
 ## 4. Where the code goes
 
-`api/documents` reads and searches. `api/models` talks to the language model. `api/writing` holds claims, checks, plans and scripts. `api/review` holds approvals. `api/playback/answers.py` stays the live job, and calls `api/questions` for evidence and answers.
+`api/documents` reads and searches. `api/models` talks to the language model. `api/writing` holds claims, checks, plans and scripts. `api/review` holds approvals. `api/questions` holds the live job, evidence and answers. `api/playback/answers.py` keeps the prepared answers of the samples, and the audio and insert that both use.

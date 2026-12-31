@@ -2,6 +2,7 @@
 
 import logging
 import re
+import time
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -18,11 +19,15 @@ def ask[T: BaseModel](
 ) -> T:
     """Asks, and checks that the reply has the right shape. It asks once more if it does not.
 
+    `seconds` is for both together.
+
     `rules` are our own words only. Everything from a document or a person goes in `data`.
     """
     refused = None
+    end = time.monotonic() + seconds
     for _ in range(2):
-        request = ModelRequest(task, rules, data, reply.model_json_schema(), seconds, refused)
+        left = max(1.0, end - time.monotonic())
+        request = ModelRequest(task, rules, data, reply.model_json_schema(), left, refused)
         text = model().complete(request)
         fenced = FENCE.fullmatch(text)
         try:

@@ -103,8 +103,7 @@ def lengths(
         raise NotAllowedError("document_not_ready")
     words = usable_words(passages(connection, documents))
     found = claims.read_claims(connection, documents)
-    done, every = claims.progress(connection, documents)
-    if not every or done < every:
+    if not claims.all_read(connection, documents):
         return limits(words)
     kinds = choices().personas[persona].kinds
     used = [claim for claim in found if used_by(kinds, claim.kind, claim.must_keep)]
