@@ -506,7 +506,7 @@ describe("the listener's place [M3.12]", () => {
     expect(sound.playing).toBe(true);
     sound.onTrouble("load", true);
     await settle();
-    expect(kind()).toBe("trouble");
+    expect(session.read().problem).toBe("failed");
   });
 
   test("a file that fails while paused does not start to play", async () => {

@@ -37,8 +37,11 @@ export type Notice =
       unsent?: Asked;
     }
   | { kind: "remove"; question: string; followups: number }
-  | { kind: "blocked" }
   | { kind: "trouble" };
+
+/** What stops the sound, or what the listener must know. Told apart from a question. */
+export type Problem =
+  "waiting" | "blocked" | "failed" | "removed" | "microphone";
 
 /** These wait for the listener. A message about progress must not push them away. */
 const NEEDS_ACTION: Notice["kind"][] = [
@@ -57,6 +60,7 @@ export type Snapshot = {
   ended: boolean;
   rate: number;
   notice: Notice | null;
+  problem: Problem | null;
 };
 
 type Pending = {
@@ -107,6 +111,11 @@ export class Session {
   private wanted = 0;
   /** Counts what the listener does, to notice if something was done during a load. */
   private acts = 0;
+  /** New addresses are being loaded. Whether to play after that is what the listener did last. */
+  private recovering: { play: boolean } | null = null;
+  /** Where a file failed, to notice that it fails there again. */
+  private broken: { file: string; time: number } | null = null;
+  private micTold = false;
   private later: Notice[] = [];
   private stops: Record<string, () => void> = {};
   private speaking: Speech | null = null;
@@ -130,11 +139,26 @@ export class Session {
       ended: false,
       rate: 1,
       notice: null,
+      problem: null,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
       const ended = this.snapshot.ended && !sound.playing;
-      this.set({ heard, playing: sound.playing, ended });
+      const playing = this.speaking
+        ? this.snapshot.playing
+        : sound.playing || !!this.recovering?.play;
+      this.set({ heard, playing, ended });
+      const { broken } = this;
+      if (
+        sound.playing &&
+        broken?.file === this.line()?.file &&
+        heard.time > (broken?.time ?? 0) + 1
+      )
+        this.broken = null;
+    };
+    sound.onWait = (waiting) => {
+      if (waiting) this.tellProblem("waiting");
+      else if (this.snapshot.problem === "waiting") this.tellProblem(null);
     };
     sound.onHeld = () => this.held();
     sound.onEnd = () => {
@@ -143,8 +167,8 @@ export class Session {
     };
     sound.onTrouble = (kind, wasPlaying) => {
       if (kind === "blocked") {
-        this.set({ playing: false });
-        this.show({ kind });
+        this.rest();
+        this.tellProblem("blocked");
       } else void this.recover(wasPlaying);
     };
     const place = start ? findPosition(timeline.lines, start) : null;
@@ -179,7 +203,7 @@ export class Session {
   private async catchUp(wait = 500) {
     if (this.closed || this.snapshot.playlist.version >= this.wanted) return;
     // Playback goes on with what is loaded if this fails (PLY-005).
-    await this.reload().catch(() => {});
+    await this.reload().catch((error: unknown) => this.checkAccess(error));
     if (this.closed || this.snapshot.playlist.version >= this.wanted) return;
     this.after("catchUp", wait, () => this.catchUp(Math.min(wait * 2, 30_000)));
   }
@@ -222,6 +246,16 @@ export class Session {
     if (now && which(now)) this.dismiss();
   }
 
+  private tellProblem(problem: Problem | null) {
+    // Nothing that happens later gives access back.
+    if (this.snapshot.problem !== "removed") this.set({ problem });
+  }
+
+  /** The page has closed, or the listener may no longer hear this episode. */
+  private over(): boolean {
+    return this.closed || this.snapshot.problem === "removed";
+  }
+
   private line(): Line | undefined {
     return this.snapshot.timeline.lines[this.snapshot.heard.index];
   }
@@ -229,7 +263,10 @@ export class Session {
   // --- Play controls ---------------------------------------------------------------------------
 
   play() {
+    if (this.over()) return;
     this.acts++;
+    // Pressing Play again is a new try.
+    if (this.snapshot.problem === "failed") this.broken = null;
     if (this.speaking) {
       this.speaking.play();
       this.set({ playing: true });
@@ -248,9 +285,26 @@ export class Session {
   private start() {
     // Something that was being loaded or sent can end after the page has closed.
     if (this.closed) return;
-    this.sound.play();
+    if (this.over()) return this.rest();
+    if (
+      this.snapshot.problem !== "waiting" &&
+      this.snapshot.problem !== "microphone"
+    )
+      this.tellProblem(null);
     this.set({ playing: true, ended: false });
+    // The file that failed would fail again before its new address is here.
+    if (this.recovering) {
+      this.recovering.play = true;
+      this.tellProblem("waiting");
+    } else this.sound.play();
     this.saveSoon();
+  }
+
+  /** Nothing plays, and nothing starts by itself. */
+  private rest() {
+    if (this.recovering) this.recovering.play = false;
+    if (this.snapshot.problem === "waiting") this.tellProblem(null);
+    this.set({ playing: false });
   }
 
   pause() {
@@ -265,7 +319,7 @@ export class Session {
         this.carryOn();
       }
     } else this.sound.pause();
-    this.set({ playing: false });
+    this.rest();
     this.save();
   }
 
@@ -297,6 +351,7 @@ export class Session {
   }
 
   private goTo(index: number, time: number) {
+    if (this.over()) return;
     this.acts++;
     const { playing, ended } = this.snapshot;
     // Silent only because an answer was being looked for. Seeking ends that wait (rule 2).
@@ -308,9 +363,46 @@ export class Session {
     this.setHold(null);
     this.sound.go(index, time);
     this.set({ ended: false });
+    if (this.snapshot.problem === "failed") this.tellProblem(null);
     if (waited || ended || (interrupted && playing)) this.start();
     this.save();
     if (interrupted) this.askNext();
+  }
+
+  /** Goes on after the file that does not load. */
+  skipPart() {
+    if (this.over()) return;
+    const { lines } = this.snapshot.timeline;
+    const { index } = this.snapshot.heard;
+    const file = lines[index]?.file;
+    const next = lines.findIndex((line, n) => n > index && line.file !== file);
+    const stop = lines.findIndex((line) => line.key === this.hold);
+    if (this.snapshot.problem === "failed") this.tellProblem(null);
+    if (stop >= index && (next < 0 || stop < next)) {
+      const after = lines[stop + 1];
+      if (after) this.sound.go(stop + 1, after.start);
+      this.held();
+    } else if (next < 0) this.set({ playing: false, ended: true });
+    else if (stop < 0) {
+      this.goTo(next, lines[next]?.start ?? 0);
+      this.start();
+    } else {
+      this.sound.go(next, lines[next]?.start ?? 0);
+      this.applyHold();
+      this.start();
+    }
+    this.save();
+  }
+
+  /** Keep playing; explain once. The view then focuses the text box. */
+  microphoneRefused() {
+    if (this.micTold) return;
+    this.micTold = true;
+    this.tellProblem("microphone");
+  }
+
+  dismissProblem() {
+    if (this.snapshot.problem === "microphone") this.tellProblem(null);
   }
 
   private setHold(key: string | null) {
@@ -352,17 +444,17 @@ export class Session {
 
   // --- Asking ----------------------------------------------------------------------------------
 
-  async ask(text: string) {
+  async ask(text: string): Promise<boolean> {
     const words = text.trim();
     const line = this.line();
-    if (!words || !line) return;
+    if (!words || !line || this.over()) return false;
     const anchor = positionOf(line, this.snapshot.heard.word);
     const asked = { text: words, anchor, request: this.clock.newId() };
     if (this.pending) {
       // Rule 8: one question at a time. It keeps the place where it was asked.
       this.queue.push(() => void this.sendLate(asked));
       this.status({ kind: "waiting", text: words });
-      return;
+      return true;
     }
     const wasPlaying = this.snapshot.playing;
     this.pending = {
@@ -378,20 +470,23 @@ export class Session {
       notice: { kind: wasPlaying ? "next" : "checking", text: words },
     });
     if (wasPlaying) this.setHold(this.holdAt());
-    await this.submit(this.pending, asked);
+    return this.submit(this.pending, asked);
   }
 
-  private async submit(pending: Pending, asked: Asked) {
+  private async submit(pending: Pending, asked: Asked): Promise<boolean> {
     try {
       pending.id = await this.send(asked);
       // Cancelled while it was being sent.
       if (this.pending !== pending) void this.api.cancel(pending.id);
       else this.poll();
-    } catch {
-      if (this.pending !== pending) return;
+      return true;
+    } catch (error) {
+      this.checkAccess(error);
+      if (this.pending !== pending) return false;
       const { text } = asked;
       this.finish({ kind: "failed", text, question: null, unsent: asked });
       this.askNext();
+      return false;
     }
   }
 
@@ -450,8 +545,9 @@ export class Session {
         // Loaded first, so that a failure here is tried again like any other.
         if (this.pending === pending && question.state === "inserted")
           await this.reload();
-      } catch {
-        if (!this.closed) this.poll(again);
+      } catch (error) {
+        this.checkAccess(error);
+        if (!this.closed && !this.over()) this.poll(again);
         return;
       }
       if (this.closed || this.pending !== pending) return;
@@ -464,6 +560,10 @@ export class Session {
   /** Playback reached the line it had to stop after. */
   private held() {
     this.hold = null;
+    if (this.snapshot.problem === "removed") {
+      this.rest();
+      return;
+    }
     const { pending } = this;
     if (pending && !pending.held && !pending.late) {
       pending.held = true;
@@ -484,7 +584,7 @@ export class Session {
 
   /** On with the podcast: where a late answer was asked for, or right here. */
   private carryOn() {
-    if (this.closed) return;
+    if (this.closed || this.over()) return;
     const back = this.returnTo;
     this.returnTo = null;
     const { lines } = this.snapshot.timeline;
@@ -803,6 +903,8 @@ export class Session {
         await this.reload();
         return this.remove(question, followups);
       }
+      this.checkAccess(error);
+      if (this.over()) return;
       if (error.code !== "not_allowed") {
         this.show({ kind: "trouble" });
         return;
@@ -813,6 +915,7 @@ export class Session {
 
   private async reload() {
     const playlist = await this.api.playlist(this.snapshot.playlist.branch_id);
+    if (this.over()) return;
     const now = this.snapshot;
     // Two loads can overlap, and the older one can come last.
     if (this.closed || playlist.version < now.playlist.version) return;
@@ -839,37 +942,65 @@ export class Session {
     this.applyHold();
   }
 
-  /** An audio address ran out, or a file did not load. Try once with new addresses. */
+  /** An audio address ran out, or a file did not load. Try twice, then pause. */
   private async recover(wasPlaying: boolean) {
-    if (this.stops.recovering) {
-      this.set({ playing: false });
-      this.show({ kind: "trouble" });
+    if (this.over()) return this.rest();
+    if (this.recovering) {
+      this.recovering.play ||= wasPlaying;
       return;
     }
-    this.after("recovering", 5000, () => {
-      delete this.stops.recovering;
-    });
-    const { acts } = this;
+    const { time } = this.snapshot.heard;
+    const file = this.line()?.file ?? "";
+    const { broken } = this;
+    if (broken?.file === file && Math.abs(broken.time - time) < 1) {
+      this.rest();
+      this.tellProblem("failed");
+      this.save();
+      return;
+    }
+    this.broken = { file, time };
+    const now = { play: wasPlaying };
+    this.recovering = now;
+    if (wasPlaying) {
+      this.set({ playing: true });
+      this.tellProblem("waiting");
+    }
     try {
       await this.reload();
-    } catch {
-      this.set({ playing: false });
-      this.show({ kind: "trouble" });
-      return;
+    } catch (error) {
+      this.checkAccess(error);
     }
-    if (this.closed) return;
+    this.recovering = null;
+    if (this.over()) return this.rest();
     const { heard, playing } = this.snapshot;
     this.sound.go(heard.index, heard.time);
     this.applyHold();
     // The listener may have paused or moved while it loaded.
-    if (acts === this.acts ? wasPlaying : playing) this.start();
+    if (now.play && (wasPlaying || playing)) this.start();
+    else if (!now.play) this.rest();
+  }
+
+  private checkAccess(error: unknown) {
+    const refused =
+      error instanceof ApiError && [401, 403, 404].includes(error.status);
+    if (!refused || this.over()) return;
+    // The line that is playing ends first (ES-01 section 9).
+    this.unfollow();
+    Object.values(this.stops).forEach((stop) => stop());
+    this.pending = null;
+    this.returnTo = null;
+    this.queue = [];
+    this.later = [];
+    this.set({ notice: null, problem: "removed" });
+    if (this.sound.playing) this.setHold(this.line()?.key ?? null);
+    else if (!this.speaking) this.rest();
   }
 
   // --- Keeping the place -----------------------------------------------------------------------
 
   save() {
     const line = this.line();
-    if (!line || this.closed) return;
+    if (!line || this.over()) return;
     const { playlist, timeline, heard } = this.snapshot;
     // During a late answer, the place to keep is where the listener goes back to.
     const back = this.returnTo?.position;
@@ -883,7 +1014,7 @@ export class Session {
         percent: this.snapshot.ended ? 100 : Math.round(share * 100),
         device_id: this.device,
       })
-      .catch(() => {});
+      .catch((error: unknown) => this.checkAccess(error));
   }
 
   private saveSoon() {

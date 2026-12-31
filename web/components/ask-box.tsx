@@ -1,20 +1,38 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { ProblemView } from "./problem";
+import { Button, Field } from "./ui";
 
 export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   const [draft, setDraft] = useState("");
-  const { notice, playlist } = now;
+  const box = useRef<HTMLInputElement>(null);
+  const { notice, playlist, problem } = now;
   const ask = (text: string) => {
     if (!text.trim()) return;
     setDraft("");
-    void session.ask(text);
+    void session.ask(text).then((sent) => {
+      if (!sent) setDraft(text);
+    });
   };
   const edit = (text: string) => {
     void session.cancel();
     setDraft(text);
+  };
+  const talk = async () => {
+    const wasPlaying = now.playing;
+    session.pause();
+    try {
+      const media = navigator.mediaDevices;
+      if (!media?.getUserMedia) throw new Error("no microphone");
+      const stream = await media.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+    } catch {
+      if (wasPlaying) session.play();
+      session.microphoneRefused();
+    }
   };
   const asked = new Set(
     playlist.questions
@@ -23,48 +41,53 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   );
   const ideas = playlist.suggestions.filter((s) => !asked.has(s.toLowerCase()));
 
+  useEffect(() => {
+    if (problem === "microphone") box.current?.focus();
+  }, [problem]);
+
   return (
     <section className="ask" aria-label="Ask a question">
-      <div aria-live="polite">
+      <div aria-live="polite" className="notices">
+        {problem && <ProblemView session={session} problem={problem} />}
         {notice && (
           <NoticeView session={session} notice={notice} onEdit={edit} />
         )}
       </div>
-      {!notice && ideas.length > 0 && (
+      {!notice && !problem && ideas.length > 0 && (
         <>
           <p className="quiet">
             This demonstration has prepared answers to a few questions. Try one:
           </p>
           <div className="suggestions">
             {ideas.map((idea) => (
-              <button
-                key={idea}
-                type="button"
-                className="button"
-                onClick={() => ask(idea)}
-              >
+              <Button key={idea} onClick={() => ask(idea)}>
                 {idea}
-              </button>
+              </Button>
             ))}
           </div>
         </>
       )}
       <form
+        hidden={problem === "removed"}
         onSubmit={(event) => {
           event.preventDefault();
           ask(draft);
         }}
       >
-        <input
-          aria-label="Your question"
+        <Field
+          ref={box}
+          label="Your question"
           placeholder="Ask about this podcast"
           maxLength={1000}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button className="primary" disabled={!draft.trim()}>
+        <Button type="button" onClick={() => void talk()}>
+          Talk
+        </Button>
+        <Button variant="primary" type="submit" disabled={!draft.trim()}>
           Ask
-        </button>
+        </Button>
       </form>
     </section>
   );
@@ -80,18 +103,10 @@ function NoticeView({
   onEdit: (text: string) => void;
 }) {
   const close = (label = "Close") => (
-    <button type="button" className="button" onClick={() => session.dismiss()}>
-      {label}
-    </button>
+    <Button onClick={() => session.dismiss()}>{label}</Button>
   );
   const cancel = (label: string) => (
-    <button
-      type="button"
-      className="button"
-      onClick={() => void session.cancel()}
-    >
-      {label}
-    </button>
+    <Button onClick={() => void session.cancel()}>{label}</Button>
   );
   const box = (
     label: string,
@@ -128,13 +143,7 @@ function NoticeView({
         said(notice.text),
         <>
           {cancel("Cancel and resume")}
-          <button
-            type="button"
-            className="button"
-            onClick={() => onEdit(notice.text)}
-          >
-            Edit question
-          </button>
+          <Button onClick={() => onEdit(notice.text)}>Edit question</Button>
         </>,
       );
     case "later":
@@ -152,13 +161,12 @@ function NoticeView({
         "Your answer is ready",
         said(notice.text),
         <>
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => session.playLate(notice.question)}
           >
             Play it
-          </button>
+          </Button>
           {close("Later")}
         </>,
       );
@@ -204,30 +212,48 @@ function NoticeView({
         "Answer ready, audio failed",
         said(notice.said),
         <>
-          <button
-            type="button"
-            className="button"
+          <Button
             onClick={() => void session.retry(notice.question, notice.text)}
           >
             Try audio again
-          </button>
+          </Button>
           {close()}
         </>,
       );
     case "failed":
+      if (notice.unsent)
+        return box(
+          "Not sent",
+          "amber",
+          "Your question could not be sent",
+          <>
+            {said(notice.text)}
+            <p className="quiet">
+              Your text is kept, and the podcast still plays.
+            </p>
+          </>,
+          <>
+            <Button
+              variant="primary"
+              onClick={() => void session.retry(null, notice.text)}
+            >
+              Send again
+            </Button>
+            {close()}
+          </>,
+        );
       return box(
         "Failed",
         "red",
         "Your question could not be answered",
         said(notice.text),
         <>
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => void session.retry(notice.question, notice.text)}
           >
             Try again
-          </button>
+          </Button>
           {close()}
         </>,
       );
@@ -241,31 +267,25 @@ function NoticeView({
           `Its ${notice.followups} ${many} will be removed too. The podcast goes back to how it was.`,
         ),
         <>
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => void session.remove(notice.question, true)}
           >
             Remove all
-          </button>
+          </Button>
           {close("Keep")}
         </>,
       );
     }
-    case "blocked":
-      return box(
-        "Paused",
-        "",
-        "Your browser stopped the sound",
-        <p>Press Play to start it.</p>,
-        close(),
-      );
     case "trouble":
       return box(
         "Problem",
         "red",
-        "This part could not load",
-        <p>Check your connection, then press Play.</p>,
+        "That did not work",
+        <p>
+          Citecast could not be reached. The podcast still plays. Try again in a
+          moment.
+        </p>,
         close(),
       );
   }

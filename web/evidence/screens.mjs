@@ -183,6 +183,15 @@ for (const { name, who, ...size } of SIZES) {
     "Removing it puts the script back",
   );
   console.log(`${name}: removed, and the episode is as it was`);
+
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException("denied", "NotAllowedError");
+    };
+  });
+  await button("Talk").click();
+  await page.getByText("The microphone was refused").waitFor();
+  await picture("Microphone refused, and the question box is ready");
   await context.close();
 }
 await browser.close();

@@ -1,17 +1,17 @@
-import type { InputHTMLAttributes } from "react";
+import { forwardRef, type InputHTMLAttributes } from "react";
 
-export function Field({
-  label,
-  className,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+export const Field = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { label: string }
+>(function Field({ label, className, ...props }, ref) {
   return (
     <label>
       {label}
       <input
+        ref={ref}
         className={className ? `field ${className}` : "field"}
         {...props}
       />
     </label>
   );
-}
+});

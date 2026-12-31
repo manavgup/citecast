@@ -131,6 +131,7 @@ export class SilentSound implements Sound {
   onHeld: Sound["onHeld"] = () => {};
   onEnd: Sound["onEnd"] = () => {};
   onTrouble: Sound["onTrouble"] = () => {};
+  onWait: Sound["onWait"] = () => {};
   playing = false;
   rate = 1;
   heard: Heard = { index: 0, word: 0, time: 0 };

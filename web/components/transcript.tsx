@@ -98,7 +98,7 @@ export function Transcript({
   }, [onScrollAway]);
   useEffect(() => {
     if (following) follow(box.current);
-  }, [following, current, heard.word, now.notice]);
+  }, [following, current, heard.word, now.notice, now.problem]);
 
   const turn = (one: Turn) => {
     const inside = heard.index - one.first;

@@ -10,6 +10,8 @@ export interface Sound {
   onHeld: () => void;
   onEnd: () => void;
   onTrouble: (kind: "blocked" | "load", wasPlaying: boolean) => void;
+  /** It should play, but the audio has not loaded yet. False again when it is heard, or stops. */
+  onWait: (waiting: boolean) => void;
   readonly playing: boolean;
   readonly heard: Heard;
   setLines(lines: Line[], index: number, same: boolean): void;
@@ -26,6 +28,7 @@ export class TwoElements implements Sound {
   onHeld: Sound["onHeld"] = () => {};
   onEnd: Sound["onEnd"] = () => {};
   onTrouble: Sound["onTrouble"] = () => {};
+  onWait: Sound["onWait"] = () => {};
 
   playing = false;
   heard: Heard = { index: 0, word: 0, time: 0 };
@@ -37,6 +40,7 @@ export class TwoElements implements Sound {
   private pair: [HTMLAudioElement, HTMLAudioElement];
   private files: [string, string] = ["", ""];
   private active = 0;
+  private waiting = 0;
 
   constructor() {
     this.pair = [new Audio(), new Audio()];
@@ -51,6 +55,12 @@ export class TwoElements implements Sound {
           this.pause();
           this.onTrouble("load", wasPlaying);
         }
+      });
+      element.addEventListener("waiting", () => {
+        if (n === this.active && this.playing) this.expectSound();
+      });
+      element.addEventListener("playing", () => {
+        if (n === this.active) this.stopWaiting();
       });
       // For example a phone call, or the pause key on a headset.
       element.addEventListener("pause", () => {
@@ -87,8 +97,10 @@ export class TwoElements implements Sound {
   private start() {
     const element = this.now;
     element.playbackRate = this.rate;
+    this.expectSound();
     element.play().then(
       () => {
+        this.stopWaiting();
         this.prepare();
         this.watch();
       },
@@ -100,9 +112,20 @@ export class TwoElements implements Sound {
     );
   }
 
+  private expectSound() {
+    this.waiting ||= window.setTimeout(() => this.onWait(true), 300);
+  }
+
+  private stopWaiting() {
+    clearTimeout(this.waiting);
+    this.waiting = 0;
+    this.onWait(false);
+  }
+
   pause() {
     this.playing = false;
     clearTimeout(this.timer);
+    this.stopWaiting();
     this.now.pause();
     this.onMove(this.heard);
   }
@@ -141,6 +164,7 @@ export class TwoElements implements Sound {
   close() {
     this.playing = false;
     clearTimeout(this.timer);
+    clearTimeout(this.waiting);
     this.pair.forEach((element) => {
       element.pause();
       element.removeAttribute("src");
@@ -207,6 +231,7 @@ export class TwoElements implements Sound {
       this.now.pause();
       if (next) this.go(last + 1, next.start);
       else this.onMove(this.heard);
+      this.stopWaiting();
       if (held) this.onHeld();
       else this.onEnd();
       return;
