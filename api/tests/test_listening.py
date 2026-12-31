@@ -2,11 +2,12 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import Engine, text
 
+from api.episodes import sample
 from api.main import app
 from api.playback import answers
 from api.playback.branches import open_branch
@@ -198,7 +199,7 @@ def test_removing_through_the_api_puts_the_script_back(player: Player) -> None:
 def test_a_late_answer_lands_where_it_was_asked(
     player: Player, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(answers, "SLOW_SECONDS", 0.2)
+    monkeypatch.setattr(answers, "SLOW_SECONDS", 1e-6)
     before = player.spoken()
     asked = player.ask("Who has to review my change?", player.place(1)).json()["question_id"]
     # Meanwhile the listener seeks to chapter 3 and that place is saved.
@@ -286,7 +287,7 @@ def test_every_kind_of_prepared_answer(
     state: str,
     result: dict[str, str],
 ) -> None:
-    monkeypatch.setattr(answers, "SLOW_SECONDS", 0.2)
+    monkeypatch.setattr(answers, "SLOW_SECONDS", 1e-6)
     before = player.content()
     asked = player.ask_and_wait(words, player.place(1))
     assert (asked["state"], asked["result"], asked["text"]) == (state, result, words)
@@ -297,6 +298,55 @@ def test_every_kind_of_prepared_answer(
         assert all(line["render"] for line in asked["say"])
     if state != "inserted":
         assert (player.content(), player.playlist["version"]) == (before, 1)
+
+
+@pytest.mark.proves("M3.14")
+def test_each_prepared_answer_has_the_question_as_a_host_says_it() -> None:
+    for file in sample.FILES:
+        for one in sample.read(file).answers:
+            opening = [
+                line.sentences[0][0] for line in one.lines if line.origin == "acknowledgement"
+            ]
+            assert opening == ["We have a question.", one.asks[0]]
+
+
+@pytest.mark.proves("M3.14")
+def test_a_slow_answer_does_not_keep_the_worker_from_others(player: Player, studio: Engine) -> None:
+    slow = player.ask("Who has to review my change?", player.place(1)).json()["question_id"]
+    ben = Player(client("ben"), studio, player.version).open()
+    assert ben.ask_and_wait(STANDARD, ben.place(1))["state"] == "inserted"
+    assert player.question(slow)["state"] == "preparing"
+
+
+@pytest.mark.proves("M3.7")
+def test_only_a_few_questions_wait_at_once(player: Player, studio: Engine) -> None:
+    sent = [player.ask(STANDARD, player.place(1)).status_code for _ in range(4)]
+    assert sent == [202, 202, 202, 429]
+    drain(studio, "live")
+    player.load()
+    assert player.ask(STANDARD, player.place(0)).status_code == 202
+
+
+@pytest.mark.proves("M3.12")
+def test_only_the_latest_devices_are_kept(player: Player, studio: Engine) -> None:
+    for number in range(23):
+        body = {"position": player.place(0), "percent": number, "device_id": str(uuid4())}
+        address = f"/branches/{player.branch}/progress"
+        assert player.http.put(address, json=body).status_code == 204
+    assert count(studio, "listening_progress") == 20
+
+
+@pytest.mark.proves("M3.8")
+def test_an_answer_made_during_a_voice_change_follows_it(player: Player, studio: Engine) -> None:
+    question = UUID(player.ask(STANDARD, player.place(1)).json()["question_id"])
+    commit = answers.answer({"question_id": str(question)})
+    body = {"branch_version": 1, "voices": {"host_a": "calm", "host_b": "clear"}}
+    assert player.http.put(f"/branches/{player.branch}/voices", json=body).status_code == 200
+    drain(studio, "background")
+    with studio.begin() as connection:
+        commit(connection)
+    drain(studio, "background")
+    assert {i["render"]["voice"] for i in player.load().items} == {"calm", "clear"}
 
 
 @pytest.mark.proves("M3.9")
@@ -341,7 +391,9 @@ def test_a_question_that_nothing_finishes_fails_after_two_minutes(
         with studio.begin() as owner:
             change = "update question set changed_at = now() - make_interval(mins => :m)"
             owner.execute(text(change), {"m": minutes})
-        assert player.question(asked)["state"] == state
+        # Opening the episode again is enough. Nobody has to ask for this question.
+        (seen,) = player.load().playlist["questions"]
+        assert (seen["question_id"], seen["state"]) == (asked, state)
     # The worker comes back too late. It must not add an answer to a question that failed.
     drain(studio, "live")
     assert player.load().playlist["version"] == 1

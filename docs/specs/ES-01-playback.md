@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.4, 2026-12-30. Each device now keeps its own place. Before, the latest save won on every device |
+| Version | 0.5, 2026-12-31. Rule 1 finishes the interrupted sentence before the answer, so nothing is skipped. Rule 8 says how a waiting question keeps its place |
 | Requirement prefix | PLY |
 | Phase | 1 |
 | Depends on | ES-02 Playlists and branches; the timings contract in ES-03 |
@@ -137,14 +137,14 @@ stateDiagram-v2
 
 **Rules**
 
-1. If the listener asks while paused, the answer plays when ready and then playback pauses again.
+1. If the listener asks while paused, playback starts when the answer is ready: the rest of the sentence, the answer, and then it pauses again. Without the rest of the sentence, those words would never be heard.
 2. Playing or seeking in Asking moves to Playing. The question continues in the background and becomes a late answer (PLY-011).
 3. After 8 seconds in Asking, play the bridge "I will add that when it is ready" and resume.
 4. Not covered: play the spoken reply, show the reason, then resume. Nothing is added to the playlist.
 5. Text only: show the checked text, then resume.
 6. A late answer appears as a notice with "Play it" and "Later". "Play it" plays the answer without its bridge, then returns to the saved position.
 7. A question asked during an answer is a follow-up. The rest of the answer plays while the follow-up is prepared.
-8. Only one question is prepared at a time. A second waits, and its notice says so.
+8. Only one question is prepared at a time. A second waits, and its notice says so. It keeps the place where it was asked. Its answer plays when playback reaches it, or is offered if playback has passed it.
 9. A spoken question appears as text only after the listener stops talking. Nothing is shown word by word (decision D16).
 10. Confirming appears only when recognition is unsure. ES-10 sets the threshold. The question is not sent until the listener accepts the text.
 11. "Edit question" cancels the pending question and puts its text back in the box. Sending it again uses a new request ID.

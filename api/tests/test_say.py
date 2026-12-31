@@ -1,9 +1,10 @@
 """How the script is read aloud, and what an engine must return (ES-03 sections 3 and 5)."""
 
 import pytest
+from sqlalchemy import Engine, text
 
 from api.episodes import sample
-from api.speech import audio
+from api.speech import audio, audio_jobs
 from api.speech.contract import (
     BadOutputError,
     RejectedError,
@@ -16,6 +17,8 @@ from api.speech.fake import FakeProvider
 from api.speech.kokoro import KokoroProvider
 from api.speech.say import CannotSayError, say
 from api.speech.settings import read, settings
+from api.tests import listening
+from workers import queue
 
 WORDS = {"CET1": "C E T one", "CI/CD": "C I C D", "U.S.": "U S", "ROE": "R O E"}
 
@@ -126,3 +129,29 @@ def test_bad_settings_are_refused() -> None:
             read(good | {"voices": voices}, None)
     with pytest.raises(ValueError):
         read(good, "unknown")
+
+
+@pytest.mark.usefixtures("people")
+def test_audio_that_failed_can_be_made_again(
+    studio: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise RejectedError("Broken")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(audio_jobs, "render", broken)
+        patch.setattr(queue, "RETRY_SECONDS", {"live": 0, "background": 0})
+        version = listening.publish(studio)
+    states = text("select state, count(*) from job group by state order by state")
+    published = text("select published_at is not null from episode_version where id = :v")
+    with studio.connect() as connection:
+        assert [tuple(row) for row in connection.execute(states)] == [("failed", 4)]
+        assert connection.execute(published, {"v": version}).scalar_one() is False
+    assert listening.publish(studio) == version
+    with studio.connect() as connection:
+        assert [tuple(r) for r in connection.execute(states)] == [("done", 4), ("failed", 4)]
+        assert connection.execute(published, {"v": version}).scalar_one() is True
+    # Once more changes nothing.
+    listening.publish(studio)
+    with studio.connect() as connection:
+        assert [tuple(r) for r in connection.execute(states)] == [("done", 4), ("failed", 4)]

@@ -47,7 +47,10 @@ def main() -> int:
         model = tools.load(folder / "kokoro-v1.0.onnx")
         kind = tools.TensorProto.FLOAT
         model.graph.output.append(tools.helper.make_tensor_value_info(LENGTHS, kind, None))
-        tools.save(model, target)
+        # Renamed when it is whole, so stopping partway cannot leave half a model.
+        partial = target.with_suffix(".partial")
+        tools.save(model, partial)
+        partial.replace(target)
     print(f"The voices are ready in {folder}")
     return 0
 

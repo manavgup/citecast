@@ -9,7 +9,7 @@ export interface Sound {
   /** Playback reached the end of the line it was asked to stop after. */
   onHeld: () => void;
   onEnd: () => void;
-  onTrouble: (kind: "blocked" | "load") => void;
+  onTrouble: (kind: "blocked" | "load", wasPlaying: boolean) => void;
   readonly playing: boolean;
   readonly heard: Heard;
   setLines(lines: Line[], index: number, same: boolean): void;
@@ -47,8 +47,9 @@ export class TwoElements implements Sound {
       });
       element.addEventListener("error", () => {
         if (n === this.active && element.src) {
+          const wasPlaying = this.playing;
           this.pause();
-          this.onTrouble("load");
+          this.onTrouble("load", wasPlaying);
         }
       });
       // For example a phone call, or the pause key on a headset.
@@ -94,7 +95,7 @@ export class TwoElements implements Sound {
       (error: DOMException) => {
         if (error.name !== "NotAllowedError") return;
         this.pause();
-        this.onTrouble("blocked");
+        this.onTrouble("blocked", true);
       },
     );
   }

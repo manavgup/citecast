@@ -113,6 +113,15 @@ export function MyQuestions({
                     {inside ? "Play answer" : "Go to this point"}
                   </button>
                 )}
+                {["failed", "text_only"].includes(question.state) && (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => void session.retry(id, question.text)}
+                  >
+                    Try again
+                  </button>
+                )}
                 {inside && (
                   <button
                     type="button"

@@ -88,9 +88,18 @@
       "asks": ["How long do I watch a release?"],
       "kind": "text_only",
       "lines": [
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["How long do I watch a release?"]] },
         { "speaker": "host_a", "origin": "answer", "sentences": [["Watch it for 30 minutes after release.", "p6"]] }
       ]
     },
-    { "asks": ["What happens when everything breaks?"], "kind": "failed" }
+    {
+      "asks": ["What happens when everything breaks?"],
+      "kind": "failed",
+      "lines": [
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["What happens when everything breaks?"]] }
+      ]
+    }
   ]
 }
