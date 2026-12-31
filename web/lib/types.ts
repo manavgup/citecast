@@ -97,8 +97,8 @@ export type Playlist = {
   >;
   passages: Record<string, Passage>;
   suggestions: string[];
-  /** The answers were written by hand, with the episode. */
-  prepared: boolean;
+  /** If not, its answers were written by hand, with the episode. */
+  made_from_documents: boolean;
   asking: "on" | "off" | "no_model";
   /** Spoken questions can be turned into text. */
   voice: boolean;

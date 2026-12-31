@@ -130,7 +130,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.11** Chapters tab.
 - [x] **M6.12** Voices panel with previews.
 - [x] **M6.13** "Hear the original" and "Back to my copy".
-- [ ] **M6.14** Microphone refused. It needs the talk button (M6.7). The other problems are M6.19.
+- [x] **M6.14** Microphone refused. It needs the talk button (M6.7). The other problems are M6.19.
 - [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
 - [ ] **M6.16** Phone layouts for M6.3 to M6.15 and M6.17 to M6.19. *Check:* on a real iPhone and a real Android phone.
 - [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer". *Check:* T-PLY-18.
@@ -205,15 +205,15 @@ An indented task is one step of the task above it. The task above is ticked when
 - [x] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage, T-ASK-05.
 - [ ] **M9.3** Decide: answerable, partly covered, covered later or not covered. *Check:* 20 outside questions, no invented answer.
   - [x] **M9.11** The four results in code, with planted replies. *Check:* T-ASK-06.
-  - [ ] **M9.12** Covered later, with a jump and a way back. *Check:* T-ASK-07.
+  - [x] **M9.12** Covered later, with a jump and a way back. *Check:* T-ASK-07.
 - [ ] **M9.4** Write and check the answer, then use the existing insert. *Check:* 27 of 30 expert questions correct.
   - [x] **M9.13** The `answer` job in four steps, with checks and one repair. *Check:* T-ASK-01.
   - [x] **M9.14** Restart and failure at each step. *Check:* T-ASK-02.
   - [x] **M9.15** The question said aloud, without personal details. *Check:* T-ASK-09.
-- [ ] **M9.5** Replace canned answers in the player. *Check:* T-ASK-04.
-  - [ ] **M9.16** Switch questions off, and the screens for off and no model. *Check:* T-ASK-11.
-- [ ] **M9.6** Record, transcribe, confirm and delete the clip. *Check:* no clip remains after the text is accepted, T-ASK-12.
-  - [ ] **M9.17** Speech-to-text contract, its fake and one local adapter. *Check:* T-SPK-13.
+- [x] **M9.5** Replace canned answers in the player. *Check:* T-ASK-04.
+  - [x] **M9.16** Switch questions off, and the screens for off and no model. *Check:* T-ASK-11.
+- [x] **M9.6** Record, transcribe, confirm and delete the clip. *Check:* no clip remains after the text is accepted, T-ASK-12.
+  - [x] **M9.17** Speech-to-text contract, its fake and one local adapter. *Check:* T-SPK-13.
 - [ ] **M9.7** Recording and "Is this what you asked?" views, desktop and phone. *Check:* T-ASK-13.
 - [ ] **M9.8** Follow-ups and a waiting second question with real answers. *Check:* T-ASK-03.
 - [x] **M9.9** Hostile documents and questions. *Check:* no rule changes, and no outside call, T-ASK-08.

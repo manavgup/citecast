@@ -87,7 +87,7 @@ export function playlist(asked: Asked[] = [], version = 1): Playlist {
     );
   return {
     branch_id: "branch",
-    prepared: true,
+    made_from_documents: false,
     asking: "on",
     voice: false,
     version,

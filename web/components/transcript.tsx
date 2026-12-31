@@ -186,9 +186,9 @@ function AnswerView({
         </p>
       )}
       <p className="quiet">
-        {now.playlist.prepared
-          ? "Example answer, written ahead of time."
-          : "Checked against sources by AI. Not expert-reviewed."}{" "}
+        {now.playlist.made_from_documents
+          ? "Checked against sources by AI. Not expert-reviewed."
+          : "Example answer, written ahead of time."}{" "}
         {question?.result.test_model && <span className="tag">Test model</span>}
       </p>
       {question?.result.partly && (

@@ -126,3 +126,9 @@ Send us:
 Tested on Linux: each error in part 3 against a small server on the same machine, a proxy that passes calls on, a certificate from a private authority, and every setting reaching the app through `compose.yaml`.
 
 Not tested, because we had no way to: a Mac, a real company proxy, the build of the images with your certificate, and any real language model.
+
+## Measure your model
+
+Once a podcast is published, `make measure` asks your model the questions that you write in `measure.toml`, and checks the lines in it. The first run makes that file from an example. The result is a table in `measure.md`, with a last column for you: is the answer right, and does its source support it? The questions, the lines and the documents' text go to your model and nowhere else. Both files stay out of Git.
+
+For spoken questions, run `make listener` once (about 640 MB). It works without a network after that, and no recording leaves the computer.

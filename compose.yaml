@@ -26,6 +26,8 @@ x-python: &python
     TRANSCRIBER: ${TRANSCRIBER:-}
     # The models, from .env (see .env.example). Without them, no text leaves this machine.
     MODEL_PROVIDER: ${MODEL_PROVIDER:-}
+    # Only "make evidence" sets this. Without it, the test model is refused.
+    ALLOW_TEST_MODEL: ${ALLOW_TEST_MODEL:-}
     MODEL_ADDRESS: ${MODEL_ADDRESS:-}
     MODEL_NAME: ${MODEL_NAME:-}
     MODEL_KEY: ${MODEL_KEY:-}

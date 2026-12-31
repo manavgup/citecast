@@ -180,14 +180,20 @@ export function Talk({
               className="button"
               onPointerDown={(event) => {
                 if (event.button) return;
-                pressed.current = Date.now();
+                // When it happened, not when a busy page got to it.
+                pressed.current = event.timeStamp;
                 released.current = false;
-                const up = () => {
-                  if (Date.now() - pressed.current < TAP_MS) return;
+                const over = new AbortController();
+                const up = (end: Event) => {
+                  over.abort();
+                  // The phone took the touch away. "Done" is on the screen.
+                  if (end.type === "pointercancel") return;
+                  if (end.timeStamp - pressed.current < TAP_MS) return;
                   released.current = true;
                   void finish();
                 };
-                window.addEventListener("pointerup", up, { once: true });
+                for (const end of ["pointerup", "pointercancel"])
+                  window.addEventListener(end, up, { signal: over.signal });
                 void start();
               }}
               onClick={(event) => {

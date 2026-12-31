@@ -288,8 +288,7 @@ def playlist_of(connection: Connection, row: Any, listener: UUID) -> dict[str, A
         "title": episode.title,
         "about": episode.sample.get("about", ""),
         "label": label(connection, row.episode_version_id),
-        # Whether the answers were written by hand, with the episode.
-        "prepared": "sources" in episode.sample,
+        "made_from_documents": "sources" not in episode.sample,
         "asking": questions.asking(connection, row.episode_version_id),
         "voice": can_hear(),
         "chapters": [

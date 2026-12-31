@@ -172,6 +172,7 @@ def test_whisper_hears_a_question(monkeypatch: pytest.MonkeyPatch) -> None:
     hear.transcriber.cache_clear()
     if not hear.can_hear():
         pytest.skip("make listener")
+    sound = b""
     for voice, words in {
         "am_michael": "How many people review every pull request?",
         "af_heart": "What happens when a check has failed?",

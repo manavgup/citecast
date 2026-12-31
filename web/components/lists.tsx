@@ -85,7 +85,7 @@ export function MyQuestions({
         {asked.map((question) => {
           const [state, colour] = STATES[question.state] ?? ["", ""];
           const label =
-            question.state === "inserted" && now.playlist.prepared
+            question.state === "inserted" && !now.playlist.made_from_documents
               ? "Example answer"
               : state;
           const inside = lines.find((l) => l.question === question.question_id);

@@ -62,6 +62,12 @@ const press = async (name: string) => {
   });
 };
 
+const at = (timeStamp: number, name: string, on: Element | Window) => {
+  const event = new MouseEvent(name, { bubbles: true, button: 0 });
+  Object.defineProperty(event, "timeStamp", { value: timeStamp });
+  fireEvent(on, event);
+};
+
 test("talk pauses first, and what was heard is asked where it was pressed [M9.7]", async () => {
   const session = show();
   screen.getByText(/deleted as soon as it is turned into text/);
@@ -76,15 +82,26 @@ test("talk pauses first, and what was heard is asked where it was pressed [M9.7]
 
 test("hold to talk, and let go to send [M9.7]", async () => {
   const session = show();
-  const now = vi.spyOn(Date, "now").mockReturnValue(1000);
   await act(async () => {
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Talk" }));
+    at(1000, "pointerdown", screen.getByRole("button", { name: "Talk" }));
   });
-  now.mockReturnValue(3000);
   await act(async () => {
-    fireEvent.pointerUp(window);
+    at(3000, "pointerup", window);
   });
   expect(session.ask).toHaveBeenCalledWith("What is it?", place);
+});
+
+test("a touch that the phone takes away goes on until “Done” [M9.7]", async () => {
+  const session = show();
+  await act(async () => {
+    at(1000, "pointerdown", screen.getByRole("button", { name: "Talk" }));
+  });
+  await act(async () => {
+    at(3000, "pointercancel", window);
+    at(3001, "pointerup", window);
+  });
+  expect(session.ask).not.toHaveBeenCalled();
+  screen.getByRole("button", { name: "Done" });
 });
 
 test("if it is unsure, the listener can correct the text first [M9.7]", async () => {

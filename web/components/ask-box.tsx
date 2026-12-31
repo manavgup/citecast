@@ -215,7 +215,8 @@ function NoticeView({
       );
     case "more": {
       const { chapter } = notice.place;
-      const title = chapters.find((one) => one.number === chapter)?.title;
+      const found = chapters.find((one) => one.number === chapter)?.title;
+      const title = found === `Chapter ${chapter}` ? null : found;
       return box(
         "More later",
         "blue",
