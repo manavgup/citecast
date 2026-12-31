@@ -108,6 +108,9 @@ def read(file: Path = FILE) -> Sample:
         raise ValueError(f"No voice for {sorted(unknown)}")
     if unknown := {link.segment for link in sample.links} - set(names):
         raise ValueError(f"A link names a missing segment: {sorted(unknown)}")
+    first = sample.chapters[0].segments[0].sentences[0][0]
+    if "AI-generated" not in first:
+        raise ValueError("The first spoken line must say that the episode is AI-generated.")
     asks = [plain(ask) for answer in sample.answers for ask in answer.asks]
     if len(asks) != len(set(asks)):
         raise ValueError("Two answers have the same question.")

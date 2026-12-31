@@ -102,10 +102,24 @@ for (const { name, who, ...size } of SIZES) {
   await button("Sign in").click();
   await page.getByRole("heading", { name: "Your episodes" }).waitFor();
   await page.getByRole("heading", { name: EPISODE }).waitFor();
+  assert.ok(
+    (await page.getByText("AI-generated").count()) >= 1,
+    "The episode list says AI-generated",
+  );
   await picture("Your episodes");
 
   await page.getByRole("link", { name: EPISODE }).click();
   await page.locator(".turn").first().waitFor();
+  assert.ok(
+    await page.getByText("AI-generated").first().isVisible(),
+    "The player says AI-generated",
+  );
+  const opening = await page.locator(".said").first().innerText();
+  assert.match(
+    opening,
+    /AI-generated/,
+    "The first spoken line says AI-generated",
+  );
   // Left over if an earlier run was stopped partway.
   while (await button("Remove from my copy").count()) {
     const left = await button("Remove from my copy").count();
@@ -140,6 +154,14 @@ for (const { name, who, ...size } of SIZES) {
     .locator(".answer .turn.now", { hasText: "They do disagree" })
     .waitFor();
   await page.locator(".answer .turn.now .cite").first().waitFor();
+  assert.equal(
+    await page
+      .locator(".answer")
+      .getByText("Example answer", { exact: true })
+      .count(),
+    1,
+    "A canned answer says Example answer",
+  );
   await picture("The answer, added where it was asked");
   assert.notEqual(await total(), length, "The added time is counted");
   await page.locator(".answer .cite").first().click();

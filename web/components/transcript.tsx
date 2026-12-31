@@ -6,6 +6,8 @@ import type { Session, Snapshot } from "@/lib/session";
 import { clock, type Line } from "@/lib/timeline";
 import type { Passage } from "@/lib/types";
 
+import { Tag } from "./ui";
+
 const SPEAKERS: Record<string, string> = { host_a: "Host A", host_b: "Host B" };
 
 /** Neighbouring sentences by one speaker, shown as one paragraph. */
@@ -181,9 +183,8 @@ function AnswerView({
           Follow-up: {followups.map((q) => q.text).join(" · ")}
         </p>
       )}
-      <p className="quiet">
-        Example answer, written ahead of time. Live answers will say: Checked
-        against sources by AI. Not expert-reviewed.
+      <p>
+        <Tag tone="green">Example answer</Tag>
       </p>
       <div className="row">
         <button

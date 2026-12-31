@@ -4,6 +4,8 @@ import type { Session, Snapshot } from "@/lib/session";
 import { clock, findPosition } from "@/lib/timeline";
 import type { QuestionState } from "@/lib/types";
 
+import { Tag, type TagTone } from "./ui";
+
 export function Chapters({
   now,
   onPlay,
@@ -48,7 +50,7 @@ export function Chapters({
   );
 }
 
-const STATES: Partial<Record<QuestionState, [string, string]>> = {
+const STATES: Partial<Record<QuestionState, [string, TagTone]>> = {
   captured: ["Being prepared", "blue"],
   preparing: ["Being prepared", "blue"],
   inserted: ["Example answer", "green"],
@@ -81,7 +83,7 @@ export function MyQuestions({
       <h2>My questions</h2>
       <div className="list">
         {asked.map((question) => {
-          const [label, colour] = STATES[question.state] ?? ["", ""];
+          const [label, tone] = STATES[question.state] ?? ["", "neutral"];
           const inside = lines.find((l) => l.question === question.question_id);
           const place = findPosition(lines, question.anchor);
           const at = inside?.at ?? (place && lines[place.index]?.at);
@@ -96,7 +98,7 @@ export function MyQuestions({
                   {at !== null && at !== undefined && clock(at)}
                   {question.parent_question_id && ", follow-up"}
                 </span>
-                <span className={`tag ${colour}`}>{label}</span>
+                <Tag tone={tone}>{label}</Tag>
               </div>
               <p className="question">{question.text}</p>
               {question.result.text && <p>{question.result.text}</p>}

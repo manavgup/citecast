@@ -18,6 +18,7 @@ import { Chapters, MyQuestions } from "./lists";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
+import { Tag } from "./ui";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
 function deviceId(): string {
@@ -127,8 +128,8 @@ function Player({ session }: { session: Session }) {
           <h1>{playlist.title}</h1>
         </div>
         <div className="row">
-          <span className="tag">AI-generated</span>
-          {timeline.added > 0 && <span className="tag blue">Your copy</span>}
+          <Tag>AI-generated</Tag>
+          {timeline.added > 0 && <Tag tone="blue">Your copy</Tag>}
         </div>
       </div>
       <div className="deck">
