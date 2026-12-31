@@ -141,7 +141,11 @@ async function originalAndProblems(context, url, script, picture, inView) {
   await moves();
   await picture("A question that was not sent", page);
   await page.unroute(services);
-  await press("Close");
+  // On a desktop the source beside it has a "Close" too.
+  await page
+    .getByRole("region", { name: "Ask a question" })
+    .getByRole("button", { name: "Close", exact: true })
+    .press("Enter");
 
   await page.evaluate(() => {
     HTMLMediaElement.prototype.play = () =>
