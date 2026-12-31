@@ -38,6 +38,8 @@ extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
+# Turning a line of words into a list of 12 strings makes it harder to read.
+ignore = ["SIM905"]
 # Scripts use typographic quotation marks and dashes.
 allowed-confusables = ["‘", "’", "–"]
 
@@ -55,4 +57,5 @@ venv = ".venv"
 testpaths = ["api/tests", "tools/tests", "workers/tests"]
 pythonpath = ["."]
 addopts = "--strict-markers"
+markers = ["voices: uses the real voice files, and is slow"]
 filterwarnings = ["error"]

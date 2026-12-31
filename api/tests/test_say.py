@@ -36,9 +36,18 @@ WORDS = {"CET1": "C E T one", "CI/CD": "C I C D", "U.S.": "U S", "ROE": "R O E"}
         ("the U.S. market.", "the U S market."),
         ('"Yes," he (really) said…', "Yes, he really said…"),
         ("don’t stop", "don't stop"),
+        ("December 3, 2026", "December third, twenty twenty-six"),
+        ("On May 21 we", "On May twenty-first we"),
+        (
+            "the 5th, 12th, 20th and 101st",
+            "the fifth, twelfth, twentieth and one hundred and first",
+        ),
+        ("Q4 FY2026 and H1", "Q four F Y twenty twenty-six and H one"),
+        ("In March 2,000 people", "In March two thousand people"),
         ("1,083 and 5 million", "one thousand eighty-three and five million"),
     ],
 )
+@pytest.mark.proves("M4.2")
 def test_script_words_become_spoken_words(script: str, spoken: str) -> None:
     result = say(tuple(script.split()), WORDS)
     assert result.text == spoken
@@ -47,7 +56,8 @@ def test_script_words_become_spoken_words(script: str, spoken: str) -> None:
     assert min(result.counts) >= 1
 
 
-@pytest.mark.parametrize("word", ["A/B", "3x", "--", "US$3", "50¢", "~330", "Q4", "1.2.3"])
+@pytest.mark.parametrize("word", ["A/B", "3x", "--", "US$3", "50¢", "~330", "Q12a", "1.2.3"])
+@pytest.mark.proves("M4.2")
 def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
     with pytest.raises(CannotSayError):
         say((word,), {})

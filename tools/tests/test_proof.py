@@ -110,7 +110,7 @@ def test_hidden_comments_name_nothing() -> None:
 def test_missing_results_are_reported(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--python", "none.xml", "--web", "none.xml"]) == 1
     text = capsys.readouterr().out
-    assert "The Python tests did not run" in text and "The web tests did not run" in text
+    assert "The Python (none) tests did not run" in text and "The web tests did not run" in text
 
 
 def test_a_row_written_by_hand_reads_clearly() -> None:

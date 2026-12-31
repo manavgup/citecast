@@ -176,7 +176,7 @@ def report(
 
 def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--python", type=Path, required=True)
+    parser.add_argument("--python", type=Path, action="append", required=True)
     parser.add_argument("--web", type=Path, required=True)
     parser.add_argument("--job", action="append", default=[], metavar="TASK=OUTCOME")
     options = parser.parse_args(arguments)
@@ -195,7 +195,8 @@ def main(arguments: list[str]) -> int:
     proofs = by_hand
     total = Result()
     tested: dict[str, Result] = {}
-    for label, file, titles in (("Python", options.python, False), ("web", options.web, True)):
+    reports = [(f"Python ({file.stem})", file, False) for file in options.python]
+    for label, file, titles in [*reports, ("web", options.web, True)]:
         found = read_report(file, names_in_titles=titles)
         if found is None or not found[1].passed:
             problems.append(f"The {label} tests did not run")

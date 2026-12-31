@@ -89,13 +89,13 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 
 ## M4. Speech service
 
-- [ ] **M4.1** Provider contract, shared test suite and the `fake` provider. *Check:* the suite passes on `fake`.
-- [ ] **M4.2** Normalization and the word map. *Check:* `CI/CD`, amounts, dates and quotes keep one time for each script word.
-- [ ] **M4.3** Pronunciation list. *Check:* T-SPK-07.
-- [ ] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
+- [x] **M4.1** Provider contract, shared test suite and the `fake` provider. *Check:* the suite passes on `fake`.
+- [x] **M4.2** Normalization and the word map. *Check:* `CI/CD`, amounts, dates and quotes keep one time for each script word.
+- [x] **M4.3** Pronunciation list. *Check:* T-SPK-07.
+- [x] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [ ] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
-- [ ] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
+- [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
 - [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.

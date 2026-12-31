@@ -121,8 +121,9 @@ def proof_table(markdown: str) -> str:
 
 def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> tuple[str, bool]:
     shown, written = pictures(options.folder), logs(options.folder)
-    python, python_count, python_bad = tests(options.python, "Python")
-    web, web_count, web_bad = tests(options.web, "Web")
+    results = [tests(file, f"Python ({file.stem})") for file in options.python]
+    results.append(tests(options.web, "Web"))
+    count = sum(ran for _, ran, _ in results)
     proof = options.proof.read_text(encoding="utf-8") if options.proof.is_file() else ""
 
     jobs = [job.partition("=") for job in options.job]
@@ -133,7 +134,9 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
     ]
     problems += [] if shown else ["There is no picture of the app."]
     problems += [] if written else ["There is no log from the running app."]
-    problems += ["Some tests did not pass or did not run."] if python_bad or web_bad else []
+    problems += (
+        ["Some tests did not pass or did not run."] if any(bad for *_, bad in results) else []
+    )
     problems += ["The proof table is missing."] if "<td>" not in proof_table(proof) else []
     problems += ["The proof table shows something not proved."] if "**❌" in proof else []
 
@@ -141,7 +144,7 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
         verdict = "".join(f'<p class="bad">{escape(problem)}</p>' for problem in problems)
     else:
         verdict = (
-            f'<p class="good">All {python_count + web_count} tests passed, and so did these '
+            f'<p class="good">All {count} tests passed, and so did these '
             f"checks: {escape(', '.join(name for name, _, _ in jobs))}.</p>"
         )
     made = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
@@ -158,7 +161,7 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
 <h2>The app, as it looked in this run</h2>{"".join(shown) or none}
 <h2>What it did</h2>{"".join(written) or none}
 <h2>What this change proves</h2>{proof_table(proof) or none}
-<h2>Every test</h2>{python}{web}
+<h2>Every test</h2>{"".join(page for page, *_ in results)}
 <p class="quiet">Made by tools/evidence.py from files this run produced.
 The independent review is a comment on the pull request.</p>
 </body></html>
@@ -168,7 +171,8 @@ The independent review is a comment on the pull request.</p>
 
 def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser()
-    for name in ("folder", "proof", "python", "web", "out"):
+    parser.add_argument("--python", type=Path, action="append", required=True)
+    for name in ("folder", "proof", "web", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--job", action="append", required=True, metavar="NAME=RESULT")
     options = parser.parse_args(arguments)

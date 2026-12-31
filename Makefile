@@ -55,7 +55,8 @@ check:
 	uv run ruff format --check .
 	uv run ruff check .
 	uv run pyright
-	uv run pytest --junitxml=reports/python.xml
+	uv run pytest -m "not voices" --junitxml=reports/python.xml
+	uv run pytest -m voices --junitxml=reports/voices.xml
 	python3 -m tools.check_specs
 	uv run pip-audit
 	npm --prefix web audit --audit-level=moderate
@@ -64,5 +65,5 @@ check:
 	npm --prefix web run lint
 	npm --prefix web run types
 	npm --prefix web test -- --reporter=default --reporter=junit --outputFile.junit=../reports/web.xml
-	uv run python -m tools.proof --python reports/python.xml --web reports/web.xml --job M2.1=github-only
+	uv run python -m tools.proof --python reports/python.xml --python reports/voices.xml --web reports/web.xml --job M2.1=github-only
 	npm --prefix web run build

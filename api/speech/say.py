@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 # Part of the key that finds stored audio. Change it whenever this file changes what is said.
-VERSION = "1"
+VERSION = "2"
 
 ONES = [
     "zero",
@@ -35,7 +35,34 @@ TENS = ["zero", "ten", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
 SCALES = ("hundred", "thousand", "million", "billion", "trillion")
 UNITS = {"%": "percent", "$": "dollars"}
 NUMBER = re.compile(r"([$]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(%?)")
-ORDINALS = {"1st": "first", "2nd": "second", "3rd": "third", "5th": "fifth", "8th": "eighth"}
+ORDINAL = re.compile(r"(\d{1,3})(?:st|nd|rd|th)")
+QUARTER = re.compile(r"(Q|H|FY)(\d{1,4})")
+MONTHS = frozenset(
+    [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
+)
+# Those that do not just add "th".
+IRREGULAR = {
+    "one": "first",
+    "two": "second",
+    "three": "third",
+    "five": "fifth",
+    "eight": "eighth",
+    "nine": "ninth",
+    "twelve": "twelfth",
+}
 EDGES = re.compile(r"^([\"“‘(\[]*)(.*?)([\"”’)\].,;:!?…]*)$", re.S)
 
 
@@ -63,6 +90,14 @@ def number(value: int) -> str:
     high, rest = divmod(value, size)
     joined = " and " if size == 100 else " "
     return f"{number(high)} {name}" + (joined + number(rest) if rest else "")
+
+
+def ordinal(value: int) -> str:
+    words = number(value)
+    cut = max(words.rfind(" "), words.rfind("-")) + 1
+    last = words[cut:]
+    regular = f"{last[:-1]}ieth" if last.endswith("y") else f"{last}th"
+    return words[:cut] + IRREGULAR.get(last, regular)
 
 
 def year(value: int) -> str:
@@ -116,8 +151,15 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
             text, end = pronunciations[f"{core}."], end[1:]
         elif core in pronunciations:
             text = pronunciations[core] + owner
-        elif core in ORDINALS:
-            text = ORDINALS[core]
+        elif match := ORDINAL.fullmatch(core):
+            text = ordinal(int(match[1]))
+        elif match := QUARTER.fullmatch(core):
+            # "Q4" is said "Q four", and "FY2026" is said "F Y twenty twenty-six".
+            value = int(match[2])
+            said = year(value) if value >= 1900 else number(value)
+            text = f"{' '.join(match[1])} {said}"
+        elif index and cores[index - 1] in MONTHS and _is_day(core):
+            text = ordinal(int(core))
         elif match := NUMBER.fullmatch(core):
             text = _amount(match, after)
         elif re.search(r"[\d$%&/+=<>~#@*_|\\]", core) or not re.search(r"[^\W_]", core):
@@ -129,6 +171,10 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
         spoken.append(text + end)
     counts = tuple(len(text.split()) for text in spoken)
     return Spoken(" ".join(" ".join(spoken).split()), counts)
+
+
+def _is_day(core: str) -> bool:
+    return core.isdecimal() and 1 <= int(core) <= 31
 
 
 def _is_money(word: str) -> bool:
