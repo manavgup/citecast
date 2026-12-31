@@ -127,6 +127,16 @@ def from_wav(data: bytes) -> bytes:
         return file.readframes(file.getnframes())
 
 
+def from_any_wav(data: bytes) -> bytes:
+    """Another program's WAV file, in our own format."""
+    command = ["ffmpeg", "-hide_banner", "-nostats", "-f", "wav", "-i", "pipe:0", "-f", "s16le"]
+    command += ["-ar", str(SAMPLE_RATE), "-ac", "1", "pipe:1"]
+    done = subprocess.run(command, input=data, capture_output=True, timeout=60, check=False)  # noqa: S603
+    if done.returncode:
+        raise BadOutputError("The audio is not a WAV file that can be read.")
+    return done.stdout
+
+
 def measure_file(file: Path) -> tuple[float, float]:
     """Measures the file that the listener gets, because encoding changes peaks."""
     try:

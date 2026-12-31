@@ -2,10 +2,19 @@
 # The passwords here are for the local machine only.
 name: citecast
 
+# Passed on from this machine only if they are set, for a company proxy.
+x-proxy: &proxy
+  HTTP_PROXY:
+  HTTPS_PROXY:
+  NO_PROXY:
+
 x-python: &python
-  build: .
+  build:
+    context: .
+    args: *proxy
   image: citecast-python
   environment: &app
+    <<: *proxy
     DATABASE_URL: postgresql+psycopg://citecast_api:citecast@db:5432/citecast
     FILES_DIR: /files
     FILE_SIGNING_KEY: local-machine-only-not-a-secret-0000
@@ -13,7 +22,35 @@ x-python: &python
     # "fake" plays tones. "make voices" fetches the real ones, and "make start" then uses them.
     SPEECH_PROVIDER: ${SPEECH_PROVIDER:-fake}
     SPEECH_FILES: /speech
-  volumes: ["files:/files", "./speech-files:/speech:ro"]
+    # The models, from .env (see .env.example). Without them, no text leaves this machine.
+    MODEL_PROVIDER: ${MODEL_PROVIDER:-}
+    # Only "make evidence" sets this. Without it, the test model is refused.
+    ALLOW_TEST_MODEL: ${ALLOW_TEST_MODEL:-}
+    MODEL_ADDRESS: ${MODEL_ADDRESS:-}
+    MODEL_NAME: ${MODEL_NAME:-}
+    MODEL_KEY: ${MODEL_KEY:-}
+    MODEL_KEY_HEADER: ${MODEL_KEY_HEADER:-}
+    MODEL_KEY_PREFIX: ${MODEL_KEY_PREFIX-Bearer}
+    MODEL_HEADERS: ${MODEL_HEADERS:-}
+    MODEL_QUERY: ${MODEL_QUERY:-}
+    MODEL_JSON: ${MODEL_JSON:-}
+    MODEL_TIMEOUT: ${MODEL_TIMEOUT:-}
+    MODEL_CA_FILE: ${MODEL_CA_FILE:-}
+    EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-}
+    EMBEDDING_ADDRESS: ${EMBEDDING_ADDRESS:-}
+    EMBEDDING_NAME: ${EMBEDDING_NAME:-}
+    EMBEDDING_KEY: ${EMBEDDING_KEY:-}
+    EMBEDDING_KEY_HEADER: ${EMBEDDING_KEY_HEADER:-}
+    EMBEDDING_KEY_PREFIX: ${EMBEDDING_KEY_PREFIX-Bearer}
+    EMBEDDING_HEADERS: ${EMBEDDING_HEADERS:-}
+    EMBEDDING_QUERY: ${EMBEDDING_QUERY:-}
+    EMBEDDING_TIMEOUT: ${EMBEDDING_TIMEOUT:-}
+    EMBEDDING_CA_FILE: ${EMBEDDING_CA_FILE:-}
+    # Another engine, and one to fall back to (ES-03 sections 3 and 9). Empty means none.
+    SPEECH_ADDRESS: ${SPEECH_ADDRESS:-}
+    SPEECH_MODEL: ${SPEECH_MODEL:-}
+    SPEECH_FALLBACK: ${SPEECH_FALLBACK:-}
+  volumes: ["files:/files", "./speech-files:/speech:ro", "./certificates:/certificates:ro"]
 
 services:
   db:
@@ -64,7 +101,8 @@ services:
     depends_on: &after_migrate
       test-data: { condition: service_completed_successfully }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready')"]
+      # Not with urllib, which would ask a company proxy for this machine's own address.
+      test: ["CMD", "python", "-c", "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8000); c.request('GET', '/ready'); exit(c.getresponse().status != 200)"]
       interval: 3s
       retries: 20
 
@@ -81,7 +119,11 @@ services:
     depends_on: *after_migrate
 
   web:
-    build: web
+    build:
+      context: web
+      args: *proxy
+      additional_contexts:
+        certificates: ./certificates
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
       api: { condition: service_healthy }

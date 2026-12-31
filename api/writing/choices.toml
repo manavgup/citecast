@@ -1,0 +1,35 @@
+# What a creator can choose (ES-06 section 3). A new persona or format is a new entry here.
+
+# "kinds" ranks the kinds of claim, highest first. A kind that is missing is left out, unless the
+# claim is must-keep.
+[personas.engineering]
+label = "Engineering"
+about = "How it works, step by step, with its limits."
+kinds = ["technical_detail", "step", "decision", "number", "concept", "obligation"]
+words = "Use technical terms freely."
+asks = "What happens when that fails?"
+
+[personas.business]
+label = "Business"
+about = "What it is for, and what changes in daily work."
+kinds = ["outcome", "decision", "concept", "number", "obligation"]
+words = "Use plain words. Explain each term the first time."
+asks = "What does my team do differently?"
+
+[formats.explainer]
+label = "Explainer"
+about = "An expert explains a new idea to a curious newcomer."
+shape = "host_a knows the subject. host_b is new to it and curious. Each chapter has one idea."
+
+[formats.what_changed]
+label = "What changed"
+about = "The old way, the new way, and what to do now."
+shape = "Go through the old way, then the new way, then what to do now."
+
+[tones.conversational]
+label = "Conversational"
+words = "Two colleagues talking. Short sentences. No jokes about the subject."
+
+[tones.formal]
+label = "Formal"
+words = "Calm and exact. Full sentences, and no small talk."

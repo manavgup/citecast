@@ -4,10 +4,18 @@ export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/cit
 # Real voices if they have been fetched, or else test tones.
 export SPEECH_PROVIDER ?= $(if $(wildcard speech-files/kokoro-v1.0-lengths.onnx),kokoro,fake)
 
-.PHONY: voices start start-local stop verify-start evidence setup check
+.PHONY: voices listener model-check start start-local stop verify-start evidence setup check
 # About 350 MB, once.
 voices:
 	uv run --with onnx==1.24.0 python -m tools.get_voices
+
+# One tiny request to the model that .env names. Says in plain words what is wrong.
+model-check:
+	docker compose run --build --rm --no-deps -T api python -m api.models.check
+
+# About 640 MB, once. Only needed to check finished audio with tools/listen_back.py.
+listener:
+	uv run python -m tools.get_listener
 
 start:
 	mkdir -p speech-files
@@ -45,6 +53,12 @@ evidence:
 	rm -rf reports/evidence
 	mkdir -p reports/evidence/logs
 	cd web && node evidence/screens.mjs ../reports/evidence/screens 2>&1 | tee "../reports/evidence/logs/01 Screens opened in a browser.log"
+	# Studio needs a model, so the app starts again with the test model. Whatever happens then,
+	# also Ctrl-C, the trap puts it back as it was.
+	trap 'trap "" INT TERM; docker compose up --wait' EXIT; trap 'exit 130' INT TERM; \
+	  MODEL_PROVIDER=fake ALLOW_TEST_MODEL=yes EMBEDDING_PROVIDER=none docker compose up --wait; \
+	  cd web; node evidence/studio.mjs ../reports/evidence/screens 2>&1 \
+	    | tee "../reports/evidence/logs/01b From an upload to a podcast, with the test model.log"; cd ..
 	docker compose exec -T api python - < tools/show_playlist.py 2>&1 | tee "reports/evidence/logs/02 The playlist engine on the sample episode.log"
 	$(MAKE) --no-print-directory verify-start 2>&1 | tee "reports/evidence/logs/03 Checks on the running app.log"
 	docker compose logs --no-color --tail 40 api worker-live worker-background > "reports/evidence/logs/04 Log of the API and the workers.log"
@@ -60,9 +74,9 @@ check:
 	uv run ruff check .
 	uv run pyright
 	uv run pytest -m "not voices" --junitxml=reports/python.xml
-	uv run pytest -m voices --junitxml=reports/voices.xml
+	uv run --group listen pytest -m voices --junitxml=reports/voices.xml
 	python3 -m tools.check_specs
-	uv run pip-audit
+	uv run python -m tools.audit
 	npm --prefix web audit --audit-level=moderate
 	uv run python -m tools.check_licences
 	npm --prefix web run format

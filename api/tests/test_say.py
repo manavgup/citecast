@@ -1,5 +1,7 @@
 """How the script is read aloud, and what an engine must return (ES-03 sections 3 and 5)."""
 
+import time
+
 import pytest
 from sqlalchemy import Engine, text
 
@@ -96,6 +98,8 @@ def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
         "on Dec 3",
         "$5 bn more",
         "between $5 and $10 million",
+        "$3 billion U.S. dollars",
+        "$5 US a share",
         "$5 hundred million",
         "$20 million-a-year",
     ],
@@ -123,8 +127,10 @@ def test_the_local_voices_know_every_word_of_the_samples() -> None:
 
 
 def test_an_unknown_word_is_refused() -> None:
-    with pytest.raises(RejectedError, match="Zqxv"):
-        KokoroProvider()._sounds("Hello Zqxv.")  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(RejectedError) as refused:
+        KokoroProvider()._sounds("Hello Zqxv, and Blorfty.")  # pyright: ignore[reportPrivateUsage]
+    assert refused.value.words == ("Zqxv", "Blorfty")
+    assert "Zqxv" not in str(refused.value), "The message goes into logs."
 
 
 REQUEST = SpeechRequest("one two", "low")
@@ -151,7 +157,7 @@ def test_wrong_times_are_refused(words: tuple[SpokenWord, ...]) -> None:
 def test_every_line_gets_the_same_loudness_and_silence() -> None:
     made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
     quiet = bytes(24_000) + made.samples
-    late = tuple(SpokenWord(w.start_ms + 500, w.end_ms + 500) for w in made.words)
+    late = tuple(SpokenWord(w.start_ms + 500, w.end_ms + 500) for w in made.words or ())
     done = audio.finish(quiet, late)
     loudness, peak = audio.measure(done.samples)
     assert loudness == pytest.approx(audio.LOUDNESS, abs=1)
@@ -167,7 +173,7 @@ def test_every_line_gets_the_same_loudness_and_silence() -> None:
 
 def test_the_file_for_the_player_is_as_long_as_the_sound() -> None:
     made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
-    sound = audio.finish(made.samples, made.words).samples
+    sound = audio.finish(made.samples, made.words or ()).samples
     file = audio.for_player(sound)
     assert file == audio.for_player(sound), "The same sound is the same file"
     assert file[4:8] == b"ftyp"
@@ -192,7 +198,7 @@ def test_bad_settings_are_refused() -> None:
 def test_audio_that_failed_can_be_made_again(
     studio: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(*_: object) -> None:
+    def broken(*_: object, **__: object) -> None:
         raise RejectedError("Broken")
 
     with monkeypatch.context() as patch:
@@ -216,3 +222,10 @@ def test_audio_that_failed_can_be_made_again(
     listening.publish(studio)
     with studio.connect() as connection:
         assert [tuple(r) for r in connection.execute(states)] == [("done", 4), ("failed", 4)]
+
+
+def test_a_long_row_of_marks_is_not_slow() -> None:
+    before = time.monotonic()
+    with pytest.raises(CannotSayError):
+        say(("!" * 200_000 + "#",), {})
+    assert time.monotonic() - before < 1
