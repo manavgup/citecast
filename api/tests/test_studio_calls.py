@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 
 from api.models import settings as models
 from api.models.contract import RefusedError, SettingsError
@@ -12,6 +13,7 @@ from api.tests.api_client import client
 from api.tests.files import pdf
 from api.tests.listening import drain
 from api.tests.making import Maker, manual
+from api.writing.facts import numbers
 
 
 def refusing(monkeypatch: pytest.MonkeyPatch, chapter: int) -> None:
@@ -78,18 +80,47 @@ def test_the_viewer_turns_the_pages_of_a_file(maker: Maker) -> None:
         headers={"X-File-Name": "cranes.pdf"},
     ).json()
     drain(maker.engine, "background")
-    text = f"/document-versions/{added['version_id']}/text"
-    second = maker.http.get(text, params={"part": 2}).json()
+    path = f"/document-versions/{added['version_id']}/text"
+    second = maker.http.get(path, params={"part": 2}).json()
     assert (second["page"], second["part"], second["parts"]) == (2, 2, 3)
     assert "crane 2" in " ".join(one["text"] for one in second["passages"])
     assert maker.http.get(second["original"]).content.startswith(b"%PDF")
     # Without pages, it comes in parts, and every passage is in one of them.
-    text = f"/document-versions/{maker.add(manual(200))}/text"
-    parts = maker.http.get(text).json()["parts"]
-    found = [maker.http.get(text, params={"part": n + 1}).json() for n in range(parts)]
+    path = f"/document-versions/{maker.add(manual(200))}/text"
+    parts = maker.http.get(path).json()["parts"]
+    found = [maker.http.get(path, params={"part": n + 1}).json() for n in range(parts)]
     said = " ".join(one["text"] for part in found for one in part["passages"])
     assert all(line in " ".join(said.split()) for line in re.findall(r"The \w+ \w+ .+?\.", said))
     assert parts > 1 and all(part["page"] is None and part["passages"] for part in found)
+
+
+@pytest.mark.proves("T-DOC-10", "M8.15")
+def test_the_marked_text_is_the_quote(maker: Maker) -> None:
+    """50 sentences that run over line ends, some with typographic quotation marks."""
+    wanted = [
+        f"Winch {n} is \u201cthe tall one\u201d and it isn\u2019t used by team {n} in a storm."
+        if n % 3 == 0
+        else f"Crane {n} lifts the heavy crates of berth {n} daily, and team {n} writes it down."
+        for n in range(1, 51)
+    ]
+    words = " ".join(wanted).split()
+    lines = [" ".join(words[n : n + 11]) for n in range(0, len(words), 11)]
+    maker.collection = maker.http.get("/collections").json()["collections"][0]["id"]
+    added = maker.http.post(
+        f"/collections/{maker.collection}/documents",
+        content=pdf([lines]),
+        headers={"X-File-Name": "cranes.pdf"},
+    ).json()
+    drain(maker.engine, "background")
+    maker.start(documents=[added["version_id"]], minutes=1).work()
+    with maker.engine.connect() as connection:
+        quotes = connection.execute(text("select id from quote")).scalars().all()
+    marked: set[str] = set()
+    for quote in quotes:
+        page = maker.http.get(f"/quotes/{quote}").json()
+        [passage] = [one for one in page["passages"] if one["id"] == page["passage_id"]]
+        marked.add(" ".join(passage["text"][slice(*page["mark"])].split()))
+    assert marked == set(wanted) and len(quotes) == 50
 
 
 def test_a_chapter_that_the_model_refused_can_be_removed(
@@ -123,7 +154,6 @@ def test_a_chapter_that_has_to_stay_cannot_be_removed(
     assert maker.refused(f"chapters/{chapter}", method="DELETE") == why
 
 
-@pytest.mark.proves("M8.13")
 def test_a_pronunciation_can_be_heard_before_it_is_saved(maker: Maker) -> None:
     body = {"word": "OIDC", "say": "O I D C", "voice": "warm"}
     ask = lambda: maker.http.post("/pronunciations/listen", json=body).json()  # noqa: E731
@@ -133,6 +163,18 @@ def test_a_pronunciation_can_be_heard_before_it_is_saved(maker: Maker) -> None:
     assert heard["state"] == "ready" and maker.http.get(heard["url"]).status_code == 200
     bad = maker.http.post("/pronunciations/listen", json=body | {"say": "$5"})
     assert bad.json()["detail"]["code"] == "plain_words"
+
+
+def test_a_range_can_be_written_so_that_a_voice_can_say_it() -> None:
+    """Otherwise a line with "$5-10M" could be neither said nor put right."""
+
+    def said(words: str) -> set[str]:
+        return {fact.value for fact in numbers(words)}
+
+    assert said("It costs $5-10M.") == said("It costs 5 to 10 million dollars.")
+    assert said("From 5-10% now") == said("From 5 to 10 percent now") == {"5%", "10%"}
+    assert said("It costs $5-10M.") != said("It costs 5 to 20 million dollars.")
+    assert said("on 2026-12-31") == {"12/31", "2026"} and said("rooms 5-10") == {"5", "10"}
 
 
 @pytest.mark.proves("M8.30")

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.1, 2026-12-31 |
+| Version | 0.2, 2026-12-31. 0.2: the fake model needs a second setting, and a new label |
 | Requirement prefix | GRD |
 | Phase | 2 |
 | Depends on | ES-04 Documents. Tables are in the [data model](data-model.md) |
@@ -150,7 +150,7 @@ A passage that looks like an instruction to an AI gets a note in the document's 
 | Wrong form twice | Counts as a failed try |
 | The service refuses the content | That chapter becomes `needs_you`: "The model would not work on this part" |
 
-**The fake model** makes its replies from the data it gets, by simple rules. Each sentence of a passage is a claim. The script reads claims out with short links between them. It must be good enough to take any document from upload to a finished episode with no network. Tests can replace one reply, to plant a mistake. While it is used, Studio, the review and the player show "Test model. This script was made by simple rules, not by a language model."
+**The fake model** makes its replies from the data it gets, by simple rules. Each sentence of a passage is a claim. The script reads claims out with short links between them. It must be good enough to take any document from upload to a finished episode with no network. Tests can replace one reply, to plant a mistake. While it is used, Studio, the review and the player show "Test model: the text is not real writing. Simple rules made it, not a language model." It is refused unless `ALLOW_TEST_MODEL=yes` is set too, so nobody gets it by mistake.
 
 ## 9. What is asked, and the form of the reply
 

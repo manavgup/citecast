@@ -10,12 +10,16 @@ import {
 } from "react";
 
 import { api, ApiError } from "@/lib/api";
-import { Session } from "@/lib/session";
+import { Session, type Snapshot } from "@/lib/session";
 import { TwoElements } from "@/lib/sound";
+import { previewApi } from "@/lib/studio";
 import { clock } from "@/lib/timeline";
 import { AskBox } from "./ask-box";
 import { Chapters, MyQuestions } from "./lists";
+import { ProblemView } from "./problem";
 import { SourcePanel } from "./source-panel";
+import { TestModel } from "./studio/parts";
+import { SourceViewer } from "./studio/source-viewer";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
 import { VoicesPanel, VoicesProgress } from "./voices-panel";
@@ -33,24 +37,41 @@ function deviceId(): string {
   return made;
 }
 
-export function Listen({ version }: { version: string }) {
+export function Listen({
+  version,
+  preview = false,
+  chapter = 1,
+}: {
+  version: string;
+  /** The finished chapters of a podcast that nobody has approved yet. */
+  preview?: boolean;
+  /** Where a preview starts. */
+  chapter?: number;
+}) {
   const [session, setSession] = useState<Session | null>(null);
-  const [problem, setProblem] = useState<"" | "missing" | "failed">("");
+  const [problem, setProblem] = useState<"" | "missing" | "failed" | "empty">(
+    "",
+  );
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let current: Session | null = null;
     let gone = false;
     const start = async () => {
-      const branch = await api.open(version);
+      const calls = preview ? previewApi(version) : api;
+      const branch = preview ? version : await api.open(version);
       const device = deviceId();
       const [playlist, place] = await Promise.all([
-        api.playlist(branch),
+        calls.playlist(branch),
         // Not opened without it. The start would then be saved over the listener's place.
-        api.progress(branch, device),
+        calls.progress(branch, device),
       ]);
       if (gone) return;
-      current = new Session(api, new TwoElements(), playlist, device, place);
+      if (!playlist.items.length) return setProblem("empty");
+      current = new Session(calls, new TwoElements(), playlist, device, place);
+      const { chapters } = current.read().timeline;
+      const start = chapters.find((one) => one.number === chapter);
+      if (preview && start) current.seek(start.at + 0.01);
       setSession(current);
     };
     start().catch((error: unknown) => {
@@ -69,7 +90,7 @@ export function Listen({ version }: { version: string }) {
       window.removeEventListener("pagehide", leave);
       current?.close();
     };
-  }, [version, tries]);
+  }, [version, preview, chapter, tries]);
 
   if (problem)
     return (
@@ -77,7 +98,9 @@ export function Listen({ version }: { version: string }) {
         <p style={{ marginBottom: 12 }}>
           {problem === "missing"
             ? "This episode does not exist, or you do not have access to it."
-            : "This episode could not open. Your place is saved."}
+            : problem === "empty"
+              ? "No chapter is finished yet."
+              : "This episode could not open. Your place is saved."}
         </p>
         <div className="row">
           {problem === "failed" && (
@@ -92,19 +115,26 @@ export function Listen({ version }: { version: string }) {
               Try again
             </button>
           )}
-          <Link className="button" href="/">
-            Back to episodes
+          <Link className="button" href={preview ? `/studio/${version}` : "/"}>
+            {preview ? "Back" : "Back to episodes"}
           </Link>
         </div>
       </div>
     );
   if (!session) return <p role="status">Opening the episode</p>;
-  return <Player session={session} />;
+  return <Player session={session} preview={preview ? version : null} />;
 }
 
 const TABS = ["Transcript", "Chapters", "My questions"] as const;
 
-function Player({ session }: { session: Session }) {
+function Player({
+  session,
+  preview,
+}: {
+  session: Session;
+  /** The version that is only previewed. */
+  preview: string | null;
+}) {
   const now = useSyncExternalStore(
     session.subscribe,
     session.read,
@@ -114,6 +144,7 @@ function Player({ session }: { session: Session }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Transcript");
   const [following, setFollowing] = useState(true);
   const [cited, setCited] = useState<string | null>(null);
+  const [page, setPage] = useState<string | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const [voices, setVoices] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -153,12 +184,15 @@ function Player({ session }: { session: Session }) {
       <div className="player-head">
         <div>
           <p className="quiet">
-            Sample episode
+            {playlist.made_from_documents
+              ? "Made from documents"
+              : "Sample episode"}
             {chapter &&
-              ` · Chapter ${chapter.number} of ${timeline.chapters.length}`}
+              ` · Chapter ${timeline.chapters.indexOf(chapter) + 1} of ${timeline.chapters.length}`}
             {timeline.added >= 0.5 && ` · ${clock(timeline.added)} added`}
           </p>
           <h1>{playlist.title}</h1>
+          {playlist.label && <p className="quiet">{playlist.label}</p>}
         </div>
         <div className="row">
           <span className="tag">AI-generated</span>
@@ -186,12 +220,19 @@ function Player({ session }: { session: Session }) {
               </button>
             </>
           )}
-          {voicesButton("button voices-head")}
+          {!preview && voicesButton("button voices-head")}
         </div>
       </div>
+      {playlist.test_model && <TestModel />}
       <div className="deck">
+        {preview && (
+          <p className="preview-note between">
+            Preview, not approved
+            <Link href={`/studio/${preview}`}>Back to Studio</Link>
+          </p>
+        )}
         <Transport session={session} now={now} />
-        <VoicesProgress session={session} now={now} />
+        {!preview && <VoicesProgress session={session} now={now} />}
         <div
           className="tabs"
           role="tablist"
@@ -220,7 +261,7 @@ function Player({ session }: { session: Session }) {
               {name}
             </button>
           ))}
-          {voicesButton("plain voices-deck")}
+          {!preview && voicesButton("plain voices-deck")}
           {tab === "Transcript" && !following && (
             <button
               type="button"
@@ -278,15 +319,33 @@ function Player({ session }: { session: Session }) {
           <SourcePanel
             passage={passage}
             chosen={cited !== null}
+            onOpen={() => setPage(passage.id)}
             onClose={() => setCited(null)}
           />
         )}
       </div>
-      <AskBox session={session} now={now} />
+      {page && (
+        <SourceViewer open={{ quote: page }} onClose={() => setPage(null)} />
+      )}
+      {preview ? (
+        <PreviewFoot session={session} now={now} />
+      ) : (
+        <AskBox session={session} now={now} />
+      )}
       <p className="quiet" style={{ margin: "4px 0 20px" }}>
         {playlist.about}
       </p>
     </>
+  );
+}
+
+/** In place of the question box. What goes wrong with the sound is still told. */
+function PreviewFoot({ session, now }: { session: Session; now: Snapshot }) {
+  return (
+    <section className="ask" aria-label="Questions">
+      {now.problem && <ProblemView session={session} problem={now.problem} />}
+      <p className="quiet">Questions open after publication</p>
+    </section>
   );
 }
 
