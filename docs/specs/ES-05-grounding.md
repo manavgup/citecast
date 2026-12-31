@@ -85,7 +85,7 @@ A line is one speaker's turn. Each sentence is checked, then the line as a whole
 | `number` | A number, amount, percentage or date in it is not in a cited passage. "$1.2M", "1.2 million dollars" and "one point two million dollars" are equal. Rounding is not |
 | `name` | A proper name or an acronym in it is not in a cited passage or a document's name |
 | `address` | It holds a web or mail address. Hosts never read one aloud |
-| `condition` | A cited claim has a condition, and the model could not show which words of the line state it |
+| `condition` | A cited claim has a condition, and the judge neither showed which words state it nor gave an accepted reason to leave it out |
 | `cannot_say` | `api/speech/say.py` refuses it (ES-06 section 7) |
 
 Proper names are words with a capital that do not start a sentence, and words that mix capitals and digits. A first word counts only if the same word has a capital elsewhere in the documents, mid-sentence.
@@ -93,7 +93,7 @@ Proper names are words with a capital that do not start a sentence, and words th
 **By the model, second** (`support`). It sees the sentence, the cited passages and the conditions, and nothing about who wrote it. It answers:
 
 - Does the text support this sentence? One of `yes`, `partly`, `no`. Only `yes` passes.
-- For each condition: which words of the line state it? Code confirms that those words are in the line. The answer may also be "the line is true without it", with a reason. The reviewer sees that reason as a warning.
+- For each condition: which words of the line state it? Code confirms that those words are in the line, and share a number or a content word with the condition. The answer may also be "the line is true without it", with a reason. The reviewer sees that reason as a warning. For a must-keep claim that answer is refused: its conditions are always said.
 - For a connecting sentence: does it state a fact? If it does, it fails.
 
 **Warnings** do not fail a line. The reviewer sees them: a number from a PDF table, a condition judged not needed, and a "not" or "never" in the quote that is missing from the line.

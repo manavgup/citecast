@@ -168,17 +168,25 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
   - [ ] **M8.28** The judge, one repair, then cut or ask. *Check:* T-GRD-04 and T-GRD-06.
   - [ ] **M8.29** Hidden conditions. *Check:* T-GRD-05.
   - [ ] **M8.30** Hostile text, and the test model label. *Check:* T-GRD-08 and T-GRD-10.
-- [ ] **M8.7** Length limits by persona. *Check:* the worked examples in the product spec, and D-4.
+- [ ] **M8.7** Length limits by persona. *Check:* the worked examples in the product spec, D-4, and T-EPI-02.
 - [ ] **M8.8** Create flow: goal and persona.
 - [ ] **M8.9** Create flow: format, length and voices.
+  - [ ] **M8.32** The calls behind the create flow, with every refusal. *Check:* T-EPI-01.
 - [ ] **M8.10** Outline, with its review view and approval.
+  - [ ] **M8.33** Plan the chapters, and make the model's outline right in code. *Check:* T-EPI-03 and T-EPI-04.
 - [ ] **M8.11** Chapter scripts with a claim ledger. *Check:* at most 5% of claims repeated.
-- [ ] **M8.12** Making-progress view, with stop, needs you and recovery.
+  - [ ] **M8.34** Write one chapter: lines, checks, ledger, one commit. *Check:* T-EPI-05.
+  - [ ] **M8.35** Lines and words that the voices cannot say. *Check:* T-EPI-06.
+  - [ ] **M8.36** Preview of a finished chapter, and the last check of length and coverage. *Check:* T-EPI-09 and T-EPI-11.
+  - [ ] **M8.37** Series. *Check:* T-EPI-10.
+- [ ] **M8.12** Making-progress view, with stop, needs you and recovery. *Check:* T-EPI-12.
+  - [ ] **M8.38** Stop, continue and recovery in the jobs. *Check:* T-EPI-07 and T-EPI-08.
 - [ ] **M8.13** Script review view: approve, edit, cut, use suggestion. *Check:* editing one line renders one line.
 - [ ] **M8.14** Publication view and versions.
 - [ ] **M8.15** Source viewer with the passage marked. *Check:* T-DOC-10.
 - [ ] **M8.22** Measure with real documents and a real search model. *Check:* T-DOC-07 and T-DOC-13. Needs the owner's model.
 - [ ] **M8.31** Measure the owner's model on claims, checks and hostile text, and record the numbers. *Check:* T-GRD-11, T-GRD-12, T-GRD-13 and T-GRD-14. Needs D2 and M2.11.
+- [ ] **M8.39** Measure two real podcasts, and compare the personas. *Check:* T-EPI-13 and T-EPI-14. Needs D2.
 - [ ] **M8.16** Gate: a 10-minute and a 45-minute episode; 100 sampled lines, none unsupported; no dropped exception.
 
 ## M9. Live questions (phase 3)

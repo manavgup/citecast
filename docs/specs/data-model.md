@@ -114,7 +114,7 @@ create table episode (
 
 create table making (
   episode_version_id uuid primary key references episode_version(id),
-  goal text not null, persona text not null, template text not null, request text,
+  goal text not null, persona text not null, template text not null, tone text not null, request text,
   wanted_minutes int not null,
   status text not null check (status in
     ('draft','being_made','needs_you','stopped','failed','ready')),
