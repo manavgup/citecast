@@ -110,7 +110,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing. Waiting is added with M5.6, and Capturing with the talk button. Loading and Error belong to the page.
 - [x] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
 - [x] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
-- [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
+- [x] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests. Passing: `it says that it waits, and goes on without another tap [M5.6]`, `the files of the next 30 seconds are loaded in order, one at a time [M5.6]`, `an expired address is replaced once, and it goes on by itself [M5.6]`, and `loaded audio keeps playing to the end of the playlist [T-PLY-05] [PLY-005]`.
 - [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.
 
 ## M6. Player screens, one at a time

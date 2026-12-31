@@ -57,6 +57,8 @@ export type Snapshot = {
   ended: boolean;
   rate: number;
   notice: Notice | null;
+  /** Audio is not ready. The listener is told, and playback goes on by itself. */
+  waiting: boolean;
 };
 
 type Pending = {
@@ -107,6 +109,14 @@ export class Session {
   private wanted = 0;
   /** Counts what the listener does, to notice if something was done during a load. */
   private acts = 0;
+  /** New addresses are being loaded. Whether to play after that is what the listener did last. */
+  private recovering: { play: boolean } | null = null;
+  /** Where a file failed, to notice that it fails there again. */
+  private broken: { file: string; time: number } | null = null;
+  /** The listener asked to hear, even if the sound is waiting. */
+  private wantsPlay = false;
+  /** Playback reached the last ready line while later audio is still being made. */
+  private holdingForAudio = false;
   private later: Notice[] = [];
   private stops: Record<string, () => void> = {};
   private speaking: Speech | null = null;
@@ -130,20 +140,47 @@ export class Session {
       ended: false,
       rate: 1,
       notice: null,
+      waiting: false,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
       const ended = this.snapshot.ended && !sound.playing;
-      this.set({ heard, playing: sound.playing, ended });
+      const playing = this.speaking
+        ? this.snapshot.playing
+        : sound.playing || !!this.recovering?.play || this.snapshot.waiting;
+      this.set({ heard, playing, ended });
+      const { broken } = this;
+      if (
+        sound.playing &&
+        broken?.file === this.line()?.file &&
+        heard.time > (broken?.time ?? 0) + 1
+      )
+        this.broken = null;
+    };
+    sound.onWait = (waiting) => {
+      if (waiting && this.wantsPlay) this.set({ waiting: true, playing: true });
+      else if (!waiting && this.snapshot.waiting) {
+        this.set({ waiting: false });
+        if (this.wantsPlay && !this.closed) this.start();
+      }
     };
     sound.onHeld = () => this.held();
     sound.onEnd = () => {
-      this.set({ playing: false, ended: true });
+      if (this.missingAudio()) {
+        this.wantsPlay = true;
+        this.holdingForAudio = true;
+        this.set({ playing: true, ended: false, waiting: true });
+        this.awaitAudio();
+        return;
+      }
+      this.wantsPlay = false;
+      this.set({ playing: false, ended: true, waiting: false });
       this.save();
     };
     sound.onTrouble = (kind, wasPlaying) => {
       if (kind === "blocked") {
-        this.set({ playing: false });
+        this.wantsPlay = false;
+        this.set({ playing: false, waiting: false });
         this.show({ kind });
       } else void this.recover(wasPlaying);
     };
@@ -230,6 +267,9 @@ export class Session {
 
   play() {
     this.acts++;
+    this.wantsPlay = true;
+    this.broken = null;
+    if (this.snapshot.notice?.kind === "trouble") this.dismiss();
     if (this.speaking) {
       this.speaking.play();
       this.set({ playing: true });
@@ -248,13 +288,21 @@ export class Session {
   private start() {
     // Something that was being loaded or sent can end after the page has closed.
     if (this.closed) return;
-    this.sound.play();
-    this.set({ playing: true, ended: false });
+    this.wantsPlay = true;
+    this.set({ playing: true, ended: false, waiting: false });
+    // The file that failed would fail again before its new address is here.
+    if (this.recovering) {
+      this.recovering.play = true;
+      this.set({ waiting: true });
+    } else this.sound.play();
     this.saveSoon();
   }
 
   pause() {
     this.acts++;
+    this.wantsPlay = false;
+    this.holdingForAudio = false;
+    if (this.recovering) this.recovering.play = false;
     const { pending } = this;
     if (this.speaking) this.speaking.pause();
     else if (pending?.held && !pending.late) {
@@ -265,7 +313,7 @@ export class Session {
         this.carryOn();
       }
     } else this.sound.pause();
-    this.set({ playing: false });
+    this.set({ playing: false, waiting: false });
     this.save();
   }
 
@@ -308,7 +356,7 @@ export class Session {
     this.setHold(null);
     this.sound.go(index, time);
     this.set({ ended: false });
-    if (waited || ended || (interrupted && playing)) this.start();
+    if (waited || ended || playing || (interrupted && playing)) this.start();
     this.save();
     if (interrupted) this.askNext();
   }
@@ -837,32 +885,64 @@ export class Session {
         !timeline.lines.some((line) => line.question === n.question),
     );
     this.applyHold();
+    if (this.holdingForAudio && this.wantsPlay && !this.missingAudio()) {
+      this.holdingForAudio = false;
+      const next = timeline.lines[index + 1];
+      if (next) this.sound.go(index + 1, next.start);
+      this.set({ waiting: false });
+      this.start();
+    }
   }
 
-  /** An audio address ran out, or a file did not load. Try once with new addresses. */
-  private async recover(wasPlaying: boolean) {
-    if (this.stops.recovering) {
-      this.set({ playing: false });
-      this.show({ kind: "trouble" });
-      return;
-    }
-    this.after("recovering", 5000, () => {
-      delete this.stops.recovering;
+  /** A later item has no audio yet, so the playlist is not finished. */
+  private missingAudio(): boolean {
+    return this.snapshot.playlist.items.some((item) => !item.render);
+  }
+
+  /** Reloads until the next part is ready, then continues without another tap. */
+  private awaitAudio(wait = 500) {
+    this.after("audio", wait, async () => {
+      if (this.closed || !this.wantsPlay) return;
+      await this.reload().catch(() => {});
+      if (this.closed || !this.wantsPlay) return;
+      if (this.missingAudio()) this.awaitAudio(Math.min(wait * 2, 5000));
     });
-    const { acts } = this;
-    try {
-      await this.reload();
-    } catch {
-      this.set({ playing: false });
-      this.show({ kind: "trouble" });
+  }
+
+  /** An audio address ran out, or a file did not load. Reload the playlist once and continue. */
+  private async recover(wasPlaying: boolean) {
+    if (this.recovering) {
+      this.recovering.play ||= wasPlaying;
       return;
     }
+    const { time } = this.snapshot.heard;
+    const file = this.line()?.file ?? "";
+    const { broken } = this;
+    if (broken?.file === file && Math.abs(broken.time - time) < 1) {
+      this.wantsPlay = false;
+      this.set({ playing: false, waiting: false });
+      this.show({ kind: "trouble" });
+      this.save();
+      return;
+    }
+    this.broken = { file, time };
+    const now = { play: wasPlaying };
+    this.recovering = now;
+    const { acts } = this;
+    if (wasPlaying) {
+      this.wantsPlay = true;
+      this.set({ playing: true, waiting: true });
+    }
+    // If this fails, the old address may still work. The question service can be down by itself.
+    await this.reload().catch(() => {});
+    this.recovering = null;
     if (this.closed) return;
     const { heard, playing } = this.snapshot;
     this.sound.go(heard.index, heard.time);
     this.applyHold();
     // The listener may have paused or moved while it loaded.
-    if (acts === this.acts ? wasPlaying : playing) this.start();
+    if (acts === this.acts ? now.play : playing) this.start();
+    else this.set({ playing: false, waiting: false });
   }
 
   // --- Keeping the place -----------------------------------------------------------------------

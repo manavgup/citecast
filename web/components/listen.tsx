@@ -133,6 +133,11 @@ function Player({ session }: { session: Session }) {
       </div>
       <div className="deck">
         <Transport session={session} now={now} />
+        {now.waiting && (
+          <p role="status" className="quiet">
+            Waiting for the next part
+          </p>
+        )}
         <div
           className="tabs"
           role="tablist"

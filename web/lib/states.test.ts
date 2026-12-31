@@ -5,11 +5,12 @@ import { playlist, question, settle, SilentSound, TestClock } from "./samples";
 import { Session, type Speech } from "./session";
 
 // Every state of ES-01 section 4 that the session has, and everything that can happen in it.
-// Loading and Error belong to the page. Waiting comes with M5.6, and Capturing with the talk button.
+// Loading and Error belong to the page. Capturing comes with the talk button.
 const STATES = [
   "ready",
   "playing",
   "paused",
+  "waiting",
   "finishing",
   "asking",
   "reply",
@@ -37,11 +38,12 @@ const setUp = () => {
   session.subscribe(() => (begun ||= session.read().playing));
   /** What the listener would call it. */
   const state = (): State => {
-    const { notice, playing, ended } = session.read();
+    const { notice, playing, ended, waiting } = session.read();
     // The notice of a second question covers the one for the first (rule 8).
     if (notice?.kind === "waiting") return playing ? "finishing" : "asking";
     if (notice?.kind === "checking") return "asking";
     if (ended) return "ended";
+    if (waiting) return "waiting";
     if (notice?.kind === "not_covered" && playing && !sound.playing)
       return "reply";
     if (playing) return notice?.kind === "next" ? "finishing" : "playing";
@@ -65,6 +67,10 @@ const REACH: Record<State, (s: Setup) => Promise<void> | void> = {
   paused: ({ session }) => {
     session.play();
     session.pause();
+  },
+  waiting: ({ session, sound }) => {
+    session.play();
+    sound.setSlow(true);
   },
   finishing: async ({ session }) => {
     session.play();
@@ -96,22 +102,34 @@ const EVENTS: Record<string, (s: Setup) => Promise<void> | void> = {
   "not covered": (s) => s.answer("not_covered"),
   "8 seconds pass": ({ clock }) => clock.pass(8500),
   "reply ends": ({ end }) => end(),
+  "audio not ready": ({ sound }) => sound.setSlow(true),
+  "audio ready": ({ sound }) => sound.setSlow(false),
 };
 
 // One column for each state, in the order above. "-" means that nothing may change.
 const TABLE: Record<string, string> = {
-  //                 ready    playing   paused   finishing asking   reply    ended
-  play: "            playing  -         playing  -         playing  -        playing",
-  pause: "           -        paused    -        paused    paused   paused   -",
-  seek: "            -        -         -        playing   playing  playing  playing",
-  ask: "             asking   finishing asking   -         -        -        asking",
-  cancel: "          -        -         -        playing   playing  playing  -",
-  "sentence ends": " -        -         -        asking    -        -        -",
+  //                 ready    playing   paused   waiting  finishing asking   reply    ended
+  play: "            playing  -         playing  waiting  -         playing  -        playing",
+  pause:
+    "           -        paused    -        paused   paused    paused   paused   -",
+  seek: "            -        -         -        waiting  playing   playing  playing  playing",
+  ask: "             asking   finishing asking   waiting   -         -        -        asking",
+  cancel:
+    "          -        -         -        waiting  playing   playing  playing  -",
+  "sentence ends":
+    " -        -         -        waiting  asking    -        -        -",
   "answer is ready":
-    "-        -         -        playing   playing  -        -",
-  "not covered": "   -        -         -        -         reply    -        -",
-  "8 seconds pass": "-        -         -        -         playing  -        -",
-  "reply ends": "    -        -         -        -         -        playing  -",
+    "-        -         -        waiting  playing   playing  -        -",
+  "not covered":
+    "   -        -         -        waiting  -         reply    -        -",
+  "8 seconds pass":
+    "-        -         -        waiting  -         playing  -        -",
+  "reply ends":
+    "    -        -         -        waiting  -         -        playing  -",
+  "audio not ready":
+    "-        waiting   paused   -        waiting   asking   reply    ended",
+  "audio ready":
+    "   -        playing   paused   playing  finishing asking   reply    ended",
 };
 
 describe("player states [M5.3]", () => {
@@ -128,8 +146,11 @@ describe("player states [M5.3]", () => {
         await settle();
         expect(s.state()).toBe(to);
         // What the screen says and what is heard must agree.
-        const silent = to !== "playing" && to !== "finishing";
-        expect(s.sound.playing).toBe(!silent);
+        if (to === "waiting") expect(s.sound.playing).toBe(false);
+        else {
+          const silent = to !== "playing" && to !== "finishing";
+          expect(s.sound.playing).toBe(!silent);
+        }
         const moves = [
           "seek",
           "sentence ends",
