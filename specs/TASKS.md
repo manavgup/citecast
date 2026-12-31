@@ -99,7 +99,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
-- [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
+- [x] **M4.11** Second adapter by configuration. *Check:* T-SPK-05. `test_switching_between_kokoro_and_openai_compatible_is_configuration` and `test_no_code_outside_the_adapters_names_a_provider`.
 - [x] **M4.12** Run with no outside network. *Check:* T-SPK-01.
 - [ ] **M4.13** Compare the transcript with the script, and sample the audio by transcribing it back. *Check:* T-SPK-06 and T-SPK-12.
 

@@ -1,5 +1,6 @@
 # Voices and pronunciations (ES-03 sections 5 and 7). SPEECH_PROVIDER in the environment
-# overrides the provider. A commercial provider needs more than this file, on purpose.
+# overrides the provider. openai_compatible reads SPEECH_ENDPOINT (default a local server).
+# A commercial provider needs more than this file, on purpose.
 provider = "kokoro"
 
 # The app stores the name on the left. "licence" records why we may use the voice.
@@ -8,12 +9,14 @@ label = "Warm, steady"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "am_michael"
 fake = "low"
+openai_compatible = "onyx"
 
 [voices.bright]
 label = "Bright, curious"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "af_heart"
 fake = "high"
+openai_compatible = "nova"
 
 # Ready for panels of up to four speakers. Nobody has listened to these two yet.
 [voices.calm]
@@ -21,12 +24,14 @@ label = "Calm, low"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "am_fenrir"
 fake = "deep"
+openai_compatible = "echo"
 
 [voices.clear]
 label = "Clear, brisk"
 licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
 kokoro = "af_bella"
 fake = "middle"
+openai_compatible = "alloy"
 
 # Plain respelling, which works with any engine. Do not write a separate capital A.
 [pronunciations]

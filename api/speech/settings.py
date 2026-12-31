@@ -11,11 +11,13 @@ from typing import Any
 from api.speech.contract import RejectedError, SpeechProvider
 from api.speech.fake import FakeProvider
 from api.speech.kokoro import KokoroProvider
+from api.speech.openai_compatible import OpenAICompatibleProvider
 
 FILE = Path(__file__).with_name("settings.toml")
 ADAPTERS: dict[str, Callable[[], SpeechProvider]] = {
     "fake": FakeProvider,
     "kokoro": KokoroProvider,
+    "openai_compatible": OpenAICompatibleProvider,
 }
 
 

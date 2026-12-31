@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -32,6 +33,7 @@ from api.speech.contract import (
 from api.speech.kokoro import KokoroProvider
 from api.speech.say import say
 from api.storage import store
+from api.tests.openai_speech import serve
 
 SUBJECTS = [
     "The CI/CD pipeline",
@@ -74,11 +76,25 @@ LINES = [f"{subject} {ending}" for subject in SUBJECTS for ending in ENDINGS]
 REAL = [pytest.mark.voices, pytest.mark.proves("T-SPK-02", "T-SPK-11", "M4.4", "M4.6")]
 
 
-@pytest.fixture(params=[pytest.param("fake"), pytest.param("kokoro", marks=REAL)])
-def engine_to_test(request: pytest.FixtureRequest) -> tuple[SpeechProvider, list[str]]:
+@pytest.fixture(
+    params=[
+        pytest.param("fake"),
+        pytest.param("openai_compatible"),
+        pytest.param("kokoro", marks=REAL),
+    ]
+)
+def engine_to_test(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[SpeechProvider, list[str]]]:
     name: str = request.param
     raw = settings.read(settings.raw(), name)
-    return settings.ADAPTERS[name](), list(raw.voices.values())
+    voices = list(raw.voices.values())
+    if name != "openai_compatible":
+        yield settings.ADAPTERS[name](), voices
+        return
+    with serve(tuple(voices)) as endpoint:
+        monkeypatch.setenv("SPEECH_ENDPOINT", endpoint)
+        yield settings.ADAPTERS[name](), voices
 
 
 @pytest.mark.proves("M4.1")
@@ -309,3 +325,87 @@ def test_the_same_words_share_a_file_but_each_line_has_its_own_render(
     assert kept == first["checksum"]
     rows = "select count(*) from audio_render where segment_version_id = any(:ids)"
     assert db.execute(text(rows), {"ids": [line.id for line in lines]}).scalar_one() == 2
+
+
+ADAPTERS = ("kokoro", "openai_compatible", "fake")
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _suite(provider: SpeechProvider, voices: list[str]) -> None:
+    """The checks every engine meets in the shared suite."""
+    can = provider.capabilities()
+    assert can.provider and can.model_version and not can.commercial
+    assert set(voices) <= set(can.voices)
+    pronunciations = settings.raw()["pronunciations"]
+    for number, line in enumerate(LINES):
+        spoken = say(tuple(line.split()), pronunciations)
+        request = SpeechRequest(spoken.text, voices[number % len(voices)])
+        made = provider.synthesize(request)
+        check(request, made)
+        seconds = len(made.samples) / 2 / SAMPLE_RATE
+        assert 0.12 < seconds / len(spoken.text.split()) < 1.2, line
+        done = audio.finish(made.samples, made.words)
+        audio.for_player(done.samples)
+
+
+@pytest.mark.proves("T-SPK-05", "M4.11")
+def test_switching_between_kokoro_and_openai_compatible_is_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found = settings.raw()
+    kokoro = settings.read(found, "kokoro")
+    compatible = settings.read(found, "openai_compatible")
+    assert kokoro.provider == "kokoro" and compatible.provider == "openai_compatible"
+    assert set(kokoro.voices) == set(compatible.voices)
+    assert set(kokoro.voices.values()).isdisjoint(compatible.voices.values())
+    assert settings.ADAPTERS["kokoro"] is KokoroProvider
+    with serve(tuple(compatible.voices.values())) as endpoint:
+        monkeypatch.setenv("SPEECH_ENDPOINT", endpoint)
+        engine = settings.ADAPTERS["openai_compatible"]()
+        assert engine.capabilities().provider == "openai_compatible"
+        _suite(engine, list(compatible.voices.values()))
+        request = SpeechRequest("The same words, twice.", next(iter(compatible.voices.values())))
+        assert engine.synthesize(request) == engine.synthesize(request)
+        with pytest.raises(RejectedError):
+            engine.synthesize(SpeechRequest("Hello.", "nobody"))
+    # Kokoro stays selectable by the same configuration. Its 200-line suite is T-SPK-02.
+    if (ROOT / "speech-files" / "kokoro-v1.0-lengths.onnx").is_file():
+        spoken = say(("The", "same", "words,", "twice."), found["pronunciations"])
+        request = SpeechRequest(spoken.text, next(iter(kokoro.voices.values())))
+        check(request, settings.ADAPTERS["kokoro"]().synthesize(request))
+
+
+@pytest.mark.proves("T-SPK-05", "M4.11")
+def test_no_code_outside_the_adapters_names_a_provider() -> None:
+    allowed = {
+        ROOT / "api" / "speech" / "settings.py",
+        ROOT / "api" / "speech" / "settings.toml",
+        *(ROOT / "api" / "speech" / f"{name}.py" for name in ADAPTERS),
+        ROOT / "api" / "speech" / "kokoro_sounds.json",
+    }
+    leaked: list[str] = []
+    for folder in (ROOT / "api", ROOT / "workers", ROOT / "web"):
+        for file in folder.rglob("*"):
+            if file.suffix not in {".py", ".ts", ".tsx", ".toml", ".json"} or not file.is_file():
+                continue
+            if (
+                "tests" in file.parts
+                or "node_modules" in file.parts
+                or file.name.endswith((".test.ts", ".test.tsx"))
+                or file in allowed
+            ):
+                continue
+            text = file.read_text(encoding="utf-8")
+            for name in ADAPTERS:
+                if name in text:
+                    leaked.append(f"{file.relative_to(ROOT)} names {name}")
+    assert leaked == []
+
+
+@pytest.mark.proves("T-SPK-05", "M4.11")
+def test_a_missing_speech_server_can_be_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SPEECH_ENDPOINT", "http://127.0.0.1:1/v1")
+    engine = settings.ADAPTERS["openai_compatible"]()
+    voice = next(iter(settings.read(settings.raw(), "openai_compatible").voices.values()))
+    with pytest.raises(UnavailableError):
+        engine.synthesize(SpeechRequest("Hello.", voice))
