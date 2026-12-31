@@ -15,12 +15,14 @@ from sqlalchemy import text
 from api.database import engine
 from api.playback.answers import answer
 from api.speech.audio_jobs import answer_audio, chapter_audio, voice_audio
+from api.speech.catalogue import catalogue_audio
 from workers.queue import Handler, Pool, work
 
 HANDLERS: dict[Pool, dict[str, Handler]] = {
     "live": {"answer": answer},
     "background": {
         "answer_audio": answer_audio,
+        "catalogue_audio": catalogue_audio,
         "chapter_audio": chapter_audio,
         "voice_audio": voice_audio,
     },

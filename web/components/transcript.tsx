@@ -6,7 +6,10 @@ import type { Session, Snapshot } from "@/lib/session";
 import { clock, type Line } from "@/lib/timeline";
 import type { Passage } from "@/lib/types";
 
-const SPEAKERS: Record<string, string> = { host_a: "Host A", host_b: "Host B" };
+export const SPEAKERS: Record<string, string> = {
+  host_a: "Host A",
+  host_b: "Host B",
+};
 
 /** Neighbouring sentences by one speaker, shown as one paragraph. */
 type Turn = { first: number; lines: Line[] };
@@ -98,7 +101,8 @@ export function Transcript({
   }, [onScrollAway]);
   useEffect(() => {
     if (following) follow(box.current);
-  }, [following, current, heard.word, now.notice]);
+    // Also when other lines are shown around the same word, or something covers it.
+  }, [following, current, heard.word, now.notice, now.problem, timeline]);
 
   const turn = (one: Turn) => {
     const inside = heard.index - one.first;

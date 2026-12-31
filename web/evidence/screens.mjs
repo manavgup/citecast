@@ -35,6 +35,145 @@ const browser = await chromium.launch({
 const problems = [];
 let number = 0;
 
+/**
+ * The original and the listener's copy (ES-01 section 6), and what can go wrong (section 9).
+ * In a window of its own, because the browser reports each request that is broken here on purpose.
+ */
+async function originalAndProblems(context, url, script, picture, inView) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  page.on("pageerror", (e) => problems.push(`Problems: ${e.message}`));
+  // A picture halfway through a sliding page shows nothing useful.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const press = async (name) => {
+    const button = page.getByRole("button", { name, exact: true });
+    await button.focus();
+    await page.keyboard.press("Enter");
+  };
+  const spoken = () => page.locator(".turn.now .said").innerText();
+  const word = () => page.locator(".turn.now .w.on").innerText();
+  const place = () =>
+    page.getByLabel("Place in this chapter").inputValue().then(Number);
+  const moves = async () => {
+    const from = await place();
+    await page.waitForFunction(
+      (n) => document.querySelector(".slider input").valueAsNumber > n + 0.5,
+      from,
+    );
+  };
+  const open = async () => {
+    await page.goto(url);
+    await page.locator(".turn").first().waitFor();
+  };
+  const says = (text) => page.getByText(text, { exact: true }).waitFor();
+  const gone = (text) =>
+    page.getByText(text, { exact: true }).waitFor({ state: "detached" });
+  const files = "**/api/files/**";
+  const services = /\/api\/(branches|questions)\//;
+
+  await open();
+  const [before, marked] = [await spoken(), await word()];
+  await press("Hear the original");
+  await page.locator(".answer").waitFor({ state: "detached" });
+  const original = await page.locator(".said").allInnerTexts();
+  const plain = (all) => all.join(" ").replace(/\s+/g, " ").trim();
+  assert.equal(plain(original), plain(script), "The original is the script");
+  // Split lines join again, so the paragraph can be longer.
+  assert.ok((await spoken()).includes(before), "The original keeps the line");
+  assert.equal(await word(), marked, "The original keeps the word");
+  await picture("The original, without your questions", page);
+  // Paused, so the page stays at the top, where the button is.
+  const top = async (label) => {
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await picture(label, page, false);
+  };
+  await top("The way back to your copy");
+  await press("Back to my copy");
+  await page.locator(".answer").waitFor();
+  assert.equal(await spoken(), before, "The copy keeps the place");
+  await inView("Back to my copy", page);
+  await top("Your copy, and the way to the original");
+
+  // The sound comes late, and then it goes on without another press.
+  let release = () => {};
+  const late = new Promise((resolve) => (release = resolve));
+  await page.route(files, async (route) => {
+    await late;
+    await route.continue().catch(() => {});
+  });
+  await open();
+  await press("Play");
+  await says("Waiting for the next part");
+  await picture("Waiting for the next part", page);
+  release();
+  await gone("Waiting for the next part");
+  await moves();
+  await page.unroute(files);
+
+  // An address that ran out is replaced once. Then the file does not load at all.
+  const refuse = (route) => route.fulfill({ status: 403, body: "{}" });
+  let refused = 0;
+  let loads = 0;
+  page.on("request", (one) => (loads += one.url().endsWith("/playlist")));
+  await page.route(files, (route) =>
+    refused++ ? route.continue() : refuse(route),
+  );
+  await open();
+  await press("Play");
+  await moves();
+  // Once to open the episode, and once for the new addresses.
+  assert.ok(refused > 1 && loads === 2, `Loaded ${loads} times`);
+  await page.unroute(files);
+  await page.route(files, refuse);
+  await open();
+  await press("Play");
+  await says("This part could not load");
+  await picture("A part that does not load", page);
+  await page.unroute(files);
+  await press("Try again");
+  await moves();
+
+  // Without the services, the sound goes on, and the text of a question is kept.
+  await page.route(services, (route) => route.abort());
+  await page.getByRole("textbox", { name: "Your question" }).fill(OUTSIDE);
+  await page.keyboard.press("Enter");
+  await says("Your question was not sent");
+  await moves();
+  await picture("A question that was not sent", page);
+  await page.unroute(services);
+  await press("Close");
+
+  await page.evaluate(() => {
+    HTMLMediaElement.prototype.play = () =>
+      Promise.reject(new DOMException("", "NotAllowedError"));
+  });
+  await press("Pause");
+  await press("Play");
+  await says("Press Play to start");
+  await picture("The browser blocks the sound", page);
+
+  await open();
+  await press("Play");
+  await moves();
+  await page.route(services, (route) =>
+    route.fulfill({ status: 404, json: { detail: { code: "not_found" } } }),
+  );
+  await press(/^Back 15/);
+  await says("You no longer have access");
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  await picture("Access was removed", page);
+  await page.unroute(services);
+
+  await page.route(services, (route) => route.abort());
+  await page.goto(url);
+  await says("This episode could not open. Your place is saved.");
+  await page.unroute(services);
+  await press("Try again");
+  await page.locator(".turn").first().waitFor();
+  console.log("Problems: each one is told, and the player goes on after it");
+  await page.close();
+}
+
 for (const { name, who, ...size } of SIZES) {
   const context = await browser.newContext({ ...size, deviceScaleFactor: 2 });
   const page = await context.newPage();
@@ -50,8 +189,8 @@ for (const { name, who, ...size } of SIZES) {
     page.getByRole("button", { name: label, exact });
   const tab = (label) => page.getByRole("tab", { name: label }).click();
   /** The spoken word can be seen, and nothing is wider than the screen. */
-  const inView = async (label) => {
-    await page
+  const inView = async (label, on = page) => {
+    await on
       .waitForFunction(
         () => {
           const box = (name) =>
@@ -73,11 +212,11 @@ for (const { name, who, ...size } of SIZES) {
         ),
       );
   };
-  const picture = async (label) => {
-    await inView(label);
+  const picture = async (label, on = page, checked = true) => {
+    if (checked) await inView(label, on);
     number += 1;
     const file = `${String(number).padStart(2, "0")} ${label}, ${name}.png`;
-    await page.screenshot({ path: `${folder}/${file}` });
+    await on.screenshot({ path: `${folder}/${file}` });
     console.log(`${name}: ${label}`);
   };
   const sentences = () =>
@@ -173,6 +312,7 @@ for (const { name, who, ...size } of SIZES) {
   await tab("My questions");
   await picture("My questions");
   await tab("Transcript");
+  await originalAndProblems(context, page.url(), script, picture, inView);
 
   await button("Remove from my copy").first().click();
   await page.locator(".answer").waitFor({ state: "detached" });
@@ -183,6 +323,66 @@ for (const { name, who, ...size } of SIZES) {
     "Removing it puts the script back",
   );
   console.log(`${name}: removed, and the episode is as it was`);
+
+  // A voice for each host.
+  const panel = page.getByRole("region", { name: "Voices" });
+  const pick = (host, label) =>
+    name === "phone"
+      ? panel
+          .getByRole("group", { name: host })
+          .getByRole("radio", { name: label })
+          .check()
+      : panel.getByLabel(`${host} voice`).selectOption({ label });
+  const save = async () => {
+    await button("Done").click();
+    await panel.waitFor({ state: "detached" });
+  };
+  const allReady = () =>
+    page
+      .locator(".new-voices")
+      .waitFor({ state: "detached", timeout: 600_000 });
+  // Each person picks another one, so that both have to wait for new audio.
+  const another = name === "phone" ? "Calm, low" : "Clear, brisk";
+  await button("Voices").click();
+  await button("Done").and(page.locator(":enabled")).waitFor();
+  await picture("Voices");
+  await pick("Host A", "Bright, curious");
+  await page.getByText("Both hosts cannot use the same voice.").waitFor();
+  await picture("Two hosts cannot share a voice");
+  await pick("Host A", another);
+  await button("Close").click();
+  await button("Play").click();
+  await button("Voices").click();
+  await pick("Host A", another);
+  const listen = name === "phone" ? "Play" : "Preview";
+  await button(`${listen} ${another}, Host A`).click();
+  await button("Play").waitFor();
+  await picture("A preview, while the podcast waits");
+  await button("Pause").waitFor();
+  console.log(`${name}: after the preview, the podcast went on by itself`);
+  await button("Close").click();
+  await button("Pause").click();
+  const word = () => page.locator(".turn.now .w.on").innerText();
+  const kept = [
+    await page.locator(".turn.now .said").innerText(),
+    await word(),
+  ];
+  await button("Voices").click();
+  await pick("Host A", another);
+  await save();
+  if (await page.locator(".new-voices").isVisible())
+    await picture("The new voice is being made");
+  await allReady();
+  assert.deepEqual(
+    [await page.locator(".turn.now .said").innerText(), await word()],
+    kept,
+    "The place is kept in the new voice",
+  );
+  console.log(`${name}: in the new voice, at the same word: ${kept[1]}`);
+  await button("Voices").click();
+  await pick("Host A", "Warm, steady");
+  await save();
+  await allReady();
   await context.close();
 }
 await browser.close();

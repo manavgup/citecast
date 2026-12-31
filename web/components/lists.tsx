@@ -43,7 +43,9 @@ export function Chapters({
           </div>
         ))}
       </div>
-      <p className="quiet">Times include your own questions.</p>
+      {!now.original && (
+        <p className="quiet">Times include your own questions.</p>
+      )}
     </>
   );
 }
