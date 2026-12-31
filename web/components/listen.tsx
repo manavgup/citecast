@@ -13,8 +13,10 @@ import { api, ApiError } from "@/lib/api";
 import { Session } from "@/lib/session";
 import { TwoElements } from "@/lib/sound";
 import { clock } from "@/lib/timeline";
+import type { Position } from "@/lib/types";
 import { AskBox } from "./ask-box";
 import { Chapters, MyQuestions } from "./lists";
+import { ResumeOffer } from "./resume-offer";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
@@ -34,6 +36,7 @@ function deviceId(): string {
 
 export function Listen({ version }: { version: string }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [saved, setSaved] = useState<Position | null>(null);
   const [problem, setProblem] = useState<"" | "missing" | "failed">("");
 
   useEffect(() => {
@@ -48,6 +51,7 @@ export function Listen({ version }: { version: string }) {
       ]);
       if (gone) return;
       current = new Session(api, new TwoElements(), playlist, device, place);
+      setSaved(place);
       setSession(current);
     };
     start().catch((error: unknown) => {
@@ -82,12 +86,18 @@ export function Listen({ version }: { version: string }) {
       </div>
     );
   if (!session) return <p role="status">Opening the episode</p>;
-  return <Player session={session} />;
+  return <Player session={session} saved={saved} />;
 }
 
 const TABS = ["Transcript", "Chapters", "My questions"] as const;
 
-function Player({ session }: { session: Session }) {
+function Player({
+  session,
+  saved,
+}: {
+  session: Session;
+  saved: Position | null;
+}) {
   const now = useSyncExternalStore(
     session.subscribe,
     session.read,
@@ -97,6 +107,7 @@ function Player({ session }: { session: Session }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Transcript");
   const [following, setFollowing] = useState(true);
   const [cited, setCited] = useState<string | null>(null);
+  const [offerResume, setOfferResume] = useState(saved !== null);
   const tabs = useRef<HTMLDivElement>(null);
   const line = timeline.lines[heard.index];
   const chapter = timeline.chapters.find((c) => c.number === line?.chapter);
@@ -131,6 +142,20 @@ function Player({ session }: { session: Session }) {
           {timeline.added > 0 && <span className="tag blue">Your copy</span>}
         </div>
       </div>
+      {offerResume && !now.playing && (
+        <div style={{ marginBottom: 18 }}>
+          <ResumeOffer
+            onResume={() => {
+              setOfferResume(false);
+              session.play();
+            }}
+            onStartOver={() => {
+              session.seek(0);
+              setOfferResume(false);
+            }}
+          />
+        </div>
+      )}
       <div className="deck">
         <Transport session={session} now={now} />
         <div

@@ -163,6 +163,8 @@ for (const { name, who, ...size } of SIZES) {
   await button("Pause").click();
 
   await page.reload();
+  await page.getByRole("button", { name: "Resume" }).waitFor();
+  await picture("Resume after a refresh");
   await page.locator(".answer").waitFor();
   const place = await page.locator(".turn.now .said").innerText();
   assert.equal(place, goesOn, "A refresh keeps the place and the answer");

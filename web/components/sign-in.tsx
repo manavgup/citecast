@@ -43,7 +43,13 @@ export function SignIn({ onDone }: { onDone: () => void }) {
       {problem && <Alert>{problem}</Alert>}
       <Card>
         <form onSubmit={submit}>
-          <Field label="Name" name="name" autoComplete="username" required />
+          <Field
+            label="Name"
+            name="name"
+            autoComplete="username"
+            autoFocus
+            required
+          />
           <Field
             label="Password"
             name="password"
