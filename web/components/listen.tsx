@@ -18,6 +18,7 @@ import { Chapters, MyQuestions } from "./lists";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
+import { Button } from "./ui";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
 function deviceId(): string {
@@ -97,6 +98,7 @@ function Player({ session }: { session: Session }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Transcript");
   const [following, setFollowing] = useState(true);
   const [cited, setCited] = useState<string | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(true);
   const tabs = useRef<HTMLDivElement>(null);
   const line = timeline.lines[heard.index];
   const chapter = timeline.chapters.find((c) => c.number === line?.chapter);
@@ -113,6 +115,16 @@ function Player({ session }: { session: Session }) {
     return null;
   }, [timeline, heard.index]);
   const passage = playlist.passages[cited ?? latest ?? ""];
+  const showSource = Boolean(passage) && sourceOpen;
+
+  useEffect(() => {
+    if (!showSource) return;
+    const hide = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSourceOpen(false);
+    };
+    window.addEventListener("keydown", hide);
+    return () => window.removeEventListener("keydown", hide);
+  }, [showSource]);
 
   return (
     <>
@@ -129,6 +141,14 @@ function Player({ session }: { session: Session }) {
         <div className="row">
           <span className="tag">AI-generated</span>
           {timeline.added > 0 && <span className="tag blue">Your copy</span>}
+          {passage && !sourceOpen && (
+            <Button
+              onClick={() => setSourceOpen(true)}
+              aria-controls="source-panel"
+            >
+              Show source
+            </Button>
+          )}
         </div>
       </div>
       <div className="deck">
@@ -185,7 +205,10 @@ function Player({ session }: { session: Session }) {
               now={now}
               following={following}
               onScrollAway={() => setFollowing(false)}
-              onCite={setCited}
+              onCite={(id) => {
+                setCited(id);
+                setSourceOpen(true);
+              }}
             />
           )}
           {tab === "Chapters" && (
@@ -201,11 +224,11 @@ function Player({ session }: { session: Session }) {
             <MyQuestions session={session} now={now} />
           )}
         </section>
-        {passage && (
+        {showSource && passage && (
           <SourcePanel
             passage={passage}
             chosen={cited !== null}
-            onClose={() => setCited(null)}
+            onClose={() => setSourceOpen(false)}
           />
         )}
       </div>

@@ -2,6 +2,8 @@
 
 import type { Passage } from "@/lib/types";
 
+import { Button, ButtonLink } from "./ui";
+
 export function SourcePanel({
   passage,
   chosen,
@@ -15,32 +17,30 @@ export function SourcePanel({
   const page = passage.page ? `, slide ${passage.page}` : "";
   return (
     <aside
+      id="source-panel"
       className={chosen ? "card source" : "card source auto"}
       aria-label="Source"
     >
       <div className="between">
         <h2>{chosen ? "Source you chose" : "Source for this line"}</h2>
-        {chosen && (
-          <button type="button" className="plain" onClick={onClose}>
-            Close
-          </button>
-        )}
+        <Button variant="plain" onClick={onClose}>
+          Close
+        </Button>
       </div>
       <p className="quiet">
         {passage.source}
         {page}
       </p>
-      <p style={{ fontWeight: 600 }}>{passage.heading}</p>
+      <p className="source-heading">{passage.heading}</p>
       <blockquote>{passage.text}</blockquote>
       {passage.url && (
-        <a
-          className="button"
+        <ButtonLink
           href={`${passage.url}#page=${passage.page ?? 1}`}
           target="_blank"
           rel="noreferrer"
         >
           Open the slide
-        </a>
+        </ButtonLink>
       )}
     </aside>
   );

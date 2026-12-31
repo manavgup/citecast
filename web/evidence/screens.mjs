@@ -147,6 +147,16 @@ for (const { name, who, ...size } of SIZES) {
   assert.ok(await button("Pause").isVisible(), "It plays on");
   await picture("The slide behind a line");
   await button("Close").click();
+  await button("Show source").waitFor();
+  assert.ok(
+    await button("Pause").isVisible(),
+    "Hiding the source keeps playing",
+  );
+  await picture("The source hidden, still playing");
+  await button("Show source").click();
+  await page.getByText("Source you chose").waitFor();
+  await button("Close").click();
+  await button("Show source").waitFor();
 
   await other.locator(".answer").waitFor();
   console.log(`${name}: the answer reached the other window by itself`);
