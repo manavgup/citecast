@@ -20,6 +20,7 @@ import { Chapters, MyQuestions } from "./lists";
 import { ProblemView } from "./problem";
 import { ResumeOffer } from "./resume-offer";
 import { usePlayerKeys } from "./player-keys";
+import { NewVersionOffer } from "./new-version";
 import { SourcePanel } from "./source-panel";
 import { TestModel } from "./studio/parts";
 import { SourceViewer } from "./studio/source-viewer";
@@ -78,6 +79,9 @@ export function Listen({
       const start = chapters.find((one) => one.number === chapter);
       if (preview && start) current.seek(start.at + 0.01);
       if (!preview) setSaved(place);
+      // A newer version offered on an earlier visit is not offered again.
+      const seen = rememberedOffer(playlist.branch_id);
+      if (seen && seen === playlist.newer_version_id) current.keepCopy();
       setSession(current);
     };
     start().catch((error: unknown) => {
@@ -170,6 +174,7 @@ function Player({
 
   usePlayerKeys(session);
   useLockScreen(session, playlist.title, now.playing);
+  useLookForNewer(session, !preview);
 
   // The source of the line being spoken, or of the last line that had one.
   const latest = useMemo(() => {
@@ -260,6 +265,20 @@ function Player({
         </div>
       </div>
       {playlist.test_model && <TestModel />}
+      {now.newerOffer && (
+        <div className="newer">
+          <NewVersionOffer
+            version={now.newerOffer}
+            onKeep={() => {
+              rememberOffer(playlist.branch_id, now.newerOffer ?? "");
+              session.keepCopy();
+            }}
+            onOpen={() =>
+              rememberOffer(playlist.branch_id, now.newerOffer ?? "")
+            }
+          />
+        </div>
+      )}
       {offerResume && !now.playing && (
         <div style={{ marginBottom: 18 }}>
           <ResumeOffer
@@ -394,6 +413,41 @@ function PreviewFoot({ session, now }: { session: Session; now: Snapshot }) {
       <p className="quiet">Questions open after publication</p>
     </section>
   );
+}
+
+const OFFER_KEY = "citecast-offer";
+const LOOK_MS = 60_000;
+
+function rememberedOffer(branch: string): string | null {
+  try {
+    return localStorage.getItem(`${OFFER_KEY}:${branch}`);
+  } catch {
+    return null;
+  }
+}
+
+function rememberOffer(branch: string, version: string) {
+  try {
+    localStorage.setItem(`${OFFER_KEY}:${branch}`, version);
+  } catch {
+    // Storage is switched off. The offer still appears only once in this visit.
+  }
+}
+
+/** Publishing a new version does not change this copy, so the player looks for it. */
+function useLookForNewer(session: Session, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const look = () => {
+      if (!document.hidden) void session.look();
+    };
+    const timer = window.setInterval(look, LOOK_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [session, on]);
 }
 
 /** Play controls on a locked phone and on headsets. */

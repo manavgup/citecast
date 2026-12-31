@@ -296,6 +296,13 @@ main {
   gap: 12px;
   margin-bottom: 18px;
 }
+.newer {
+  margin-bottom: 18px;
+}
+.newer .alert {
+  display: grid;
+  gap: 10px;
+}
 .deck {
   position: sticky;
   top: 0;

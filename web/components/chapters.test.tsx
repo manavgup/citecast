@@ -25,6 +25,7 @@ function snapshot(questions: Parameters<typeof playlist>[0] = []): Snapshot {
     notice: null,
     problem: null,
     original: false,
+    newerOffer: null,
   };
 }
 
