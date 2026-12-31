@@ -60,6 +60,7 @@ export type Question = {
 export type Playlist = {
   branch_id: string;
   version: number;
+  newer_version_id: string | null;
   title: string;
   about: string;
   chapters: {

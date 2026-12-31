@@ -99,6 +99,13 @@ class Player:
         keys = ("segment_version_id", "chapter", "sentences", "question_id")
         return [[item[key] for key in keys] for item in self.items]
 
+    def items_without_addresses(self) -> list[Any]:
+        """Addresses are signed again each time, so they always differ."""
+        return [
+            item | {"render": {k: v for k, v in item["render"].items() if k != "url"}}
+            for item in self.items
+        ]
+
     def spoken(self) -> list[str]:
         """Each sentence that plays, marked if it is not part of the script."""
         return [

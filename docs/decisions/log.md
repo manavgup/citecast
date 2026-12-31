@@ -36,6 +36,7 @@ D1 to D24 were approved by Manav Gupta on 2026-12-30. Later entries are approved
 | D28 | Kokoro runs inside the worker, with Misaki for pronunciation. This replaces the separate Kokoro-FastAPI service and eSpeak | One part fewer to run, word times from the model itself, no GPL code, and an unknown word stops a line instead of being guessed |
 | D29 | The playlist comes with its words, word times, sources and questions in one answer | The spec gave the player no way to get the words. One request instead of one for each line |
 | D30 | The demonstration episode is built early, on the real backend. Its script and answers are written ahead of time, and only wordings on the list are answered | Manav can judge the experience before the rest is built. A near match could answer the wrong question |
+| D31 | An event says only that a copy has a new version. The player then loads the playlist, instead of applying the change itself | A lost or late event can never leave a wrong playlist, and there is one way to build it instead of two. A playlist is small |
 
 ## Open
 

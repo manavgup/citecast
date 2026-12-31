@@ -74,6 +74,7 @@ export class Session {
   private stops: Record<string, () => void> = {};
   private speaking: (() => void) | null = null;
   private closed = false;
+  private unfollow: () => void;
 
   constructor(
     private api: Api,
@@ -107,6 +108,18 @@ export class Session {
     const place = start ? findPosition(timeline.lines, start) : null;
     sound.setLines(timeline.lines, place?.index ?? 0, false);
     if (place) sound.go(place.index, place.time);
+    this.unfollow = api.follow(
+      playlist.branch_id,
+      playlist.version,
+      (version) => this.changed(version),
+    );
+  }
+
+  /** The copy has a new version. Changes made here are loaded where they are made. */
+  private changed(version: number) {
+    if (this.pending || version <= this.snapshot.playlist.version) return;
+    // Playback goes on with what is loaded if this fails (PLY-005).
+    this.reload().catch(() => {});
   }
 
   subscribe = (listener: () => void) => {
@@ -616,6 +629,7 @@ export class Session {
   close() {
     this.save();
     this.closed = true;
+    this.unfollow();
     Object.values(this.stops).forEach((stop) => stop());
     this.speaking?.();
     this.sound.close();

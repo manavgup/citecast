@@ -73,6 +73,20 @@ export const api = {
       "DELETE",
       `/questions/${id}?branch_version=${version}&include_followups=${followups}`,
     ),
+  /** Hears when the copy changes, for example on another device. Returns how to stop. */
+  follow: (
+    branch: string,
+    seen: number,
+    onChange: (version: number) => void,
+  ) => {
+    const source = new EventSource(
+      `/api/branches/${branch}/events?seen=${seen}`,
+    );
+    source.addEventListener("change", (event: MessageEvent<string>) =>
+      onChange((JSON.parse(event.data) as { version: number }).version),
+    );
+    return () => source.close();
+  },
   progress: (branch: string, device: string) =>
     call<{ position: Position | null }>(
       "GET",

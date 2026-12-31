@@ -17,6 +17,7 @@ let clock: TestClock;
 let server: { playlist: Playlist; question: Question };
 let api: { [K in keyof Fake]: ReturnType<typeof vi.fn> & Fake[K] };
 let session: Session;
+let heard: (version: number) => void;
 
 const kind = () => session.read().notice?.kind;
 const played = () => sound.played.join(" ");
@@ -44,6 +45,10 @@ beforeEach(() => {
     cancel: async () => ({ state: "cancelled" }),
     retry: async () => ({}),
     remove: async () => ({}),
+    follow: (_branch, _seen, onChange) => {
+      heard = onChange;
+      return () => {};
+    },
     progress: async () => null,
     saveProgress: async () => {},
   };
@@ -289,6 +294,34 @@ describe("cancel, sending again and removing [M5.4]", () => {
     await session.remove("q", true);
     expect(api.remove).toHaveBeenLastCalledWith("q", 1, true);
     expect(kind()).toBeUndefined();
+  });
+});
+
+describe("a change on another device [M3.10]", () => {
+  test("it is loaded, and playback goes on in the same sentence", async () => {
+    session.play();
+    sound.finishLine();
+    server.playlist = playlist([mine], 2);
+    heard(2);
+    await settle();
+    expect(session.read().playlist.version).toBe(2);
+    sound.finishLine();
+    expect(played()).toBe("a:s1 a:s2");
+  });
+
+  test("a version it already has is not loaded again", async () => {
+    heard(1);
+    await settle();
+    expect(api.playlist).not.toHaveBeenCalled();
+  });
+
+  test("if loading fails, playback goes on", async () => {
+    session.play();
+    api.playlist.mockRejectedValue(new ApiError(0, "offline", {}));
+    heard(2);
+    await settle();
+    sound.finishLine();
+    expect([kind(), sound.playing]).toEqual([undefined, true]);
   });
 });
 

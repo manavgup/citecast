@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.6, 2026-12-31. Section 8 returns the words, word times, sources and questions with the playlist, which the player could not get before (D29). 0.5 gave the order of follow-ups and of questions where chapters meet (D27) |
+| Version | 0.7, 2026-12-31. An event is a notice, and the player loads the playlist (D31). A copy reports a newer version. 0.6: section 8 returns the words, word times, sources and questions with the playlist, which the player could not get before (D29). 0.5 gave the order of follow-ups and of questions where chapters meet (D27) |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -323,6 +323,7 @@ Returns `202` with `{ "question_id": "...", "state": "captured" }`.
   "branch_id": "...",
   "version": 7,
   "episode_version_id": "...",
+  "newer_version_id": null,
   "title": "Your first change, from spec to pull request",
   "chapters": [
     { "number": 1, "title": "Write the spec",
@@ -358,21 +359,17 @@ A question has its `state`, `text`, `anchor` and `result`. For `not_covered`, th
 
 ### Events
 
-The event ID is the branch version. A reconnecting player sends `Last-Event-ID` and receives everything after it. If the server no longer holds those events, it sends `reload`.
+An event is a notice that the copy has a new version. The player then loads the playlist, unless it already has that version (decision D31).
 
-```json
-{
-  "version": 7,
-  "kind": "insert",
-  "question_id": "...",
-  "replaced_item_id": "...",
-  "items": [ "the full items that take its place, in order" ]
-}
+```text
+id: 7
+event: change
+data: {"version": 7, "kind": "insert"}
 ```
 
-A player that receives a version other than its own plus one ignores the event and loads the full playlist.
+The event ID is the branch version. A new player says which version it has with `?seen=6`. A reconnecting player sends `Last-Event-ID`. Both receive everything after it. The server ends a stream after 5 minutes, and the browser connects again.
 
-Changes to a question's state are sent on the same stream as `question` messages. They carry no branch version and are not replayed. After a reconnect the player reads `GET /questions/{id}` for anything it is waiting on.
+Changes to a question's state are sent on the same stream as `question` messages, with `question_id` and `state`. They carry no branch version and are not replayed. After a reconnect the player reads `GET /questions/{id}` for anything it is waiting on.
 
 ### Errors
 

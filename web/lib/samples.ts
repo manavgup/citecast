@@ -86,6 +86,7 @@ export function playlist(asked: Asked[] = [], version = 1): Playlist {
   return {
     branch_id: "branch",
     version,
+    newer_version_id: null,
     title: "Sample",
     about: "",
     chapters: [

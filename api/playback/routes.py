@@ -5,13 +5,14 @@ from functools import lru_cache
 from typing import Annotated, Any, Literal, NoReturn
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 
 from api.access.sign_in import Listener
 from api.database import engine
-from api.playback import answers, branches, operations, questions
+from api.playback import answers, branches, events, operations, questions
 from api.playback.model import Position
 from api.playback.positions import find
 from api.speech.audio_jobs import queue_voices
@@ -193,6 +194,15 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
         """),
         version | {"voices": json.dumps(row.voices), "provider": settings().provider},
     ).all()
+    # Only reported. This copy, its questions and its place stay as they are (BRN-016).
+    newer = connection.execute(
+        text("""
+            select n.id from episode_version v
+            join episode_version n on n.episode_id = v.episode_id and n.number > v.number
+            where v.id = :id and n.published_at is not null order by n.number desc limit 1
+        """),
+        version,
+    ).scalar_one_or_none()
     content = branches.read_playlist(connection, branch)
     speakers = {item.segment.id: item.segment.speaker_id for item in content.items}
     renders = _renders(connection, speakers, row.voices, listener)
@@ -204,6 +214,7 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
         "branch_id": branch,
         "version": row.version,
         "episode_version_id": row.episode_version_id,
+        "newer_version_id": newer,
         "title": episode.title,
         "about": episode.sample.get("about", ""),
         "chapters": [
@@ -284,6 +295,28 @@ def _question(
         "result": result,
         "say": say,
     }
+
+
+@router.get("/branches/{branch}/events")
+def follow(
+    branch: UUID,
+    listener: Listener,
+    seen: int = 0,
+    last_event_id: Annotated[int | None, Header()] = None,
+) -> StreamingResponse:
+    """The browser sends the last event it had by itself when it connects again."""
+    try:
+        with engine().connect() as connection:
+            branches.own_branch(connection, branch, listener)
+    except REFUSALS as error:
+        refuse(error)
+    version = last_event_id if last_event_id is not None else seen
+    return StreamingResponse(
+        events.stream(branch, listener, version),
+        media_type="text/event-stream",
+        # Without no-transform, a proxy may hold events back to compress them.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/branches/{branch}/questions", status_code=202)

@@ -100,6 +100,7 @@ def test_to_anyone_else_a_copy_does_not_exist(player: Player) -> None:
         ("PUT", f"{branch}/voices", {"branch_version": 2, "voices": voices}),
         ("PUT", f"{branch}/progress", place),
         ("GET", f"{branch}/progress?device_id={uuid4()}", None),
+        ("GET", f"{branch}/events", None),
         ("GET", f"/questions/{question}", None),
         ("POST", f"/questions/{question}/cancel", None),
         ("POST", f"/questions/{question}/retry", None),
