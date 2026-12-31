@@ -49,7 +49,7 @@ beforeEach(() => {
   start();
 });
 
-describe("the original and the listener's copy [M6.13] [T-PLY-13]", () => {
+describe("the original and the listener's copy [M5.7] [M6.13] [T-PLY-13]", () => {
   test("the original has only the script, joined as in the master", () => {
     session.hearOriginal(true);
     expect(now().timeline).toEqual(buildTimeline(playlist()));

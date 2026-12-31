@@ -331,7 +331,6 @@ describe("loading the copy again", () => {
   test("refresh keeps the word, in a file with other times", async () => {
     const place = { segment_version_id: "c", sentence_id: "s1", word: 1 };
     start([], place);
-    session.play();
     // The same version, because audio that is ready does not change the copy.
     copy = playlist();
     const render = copy.items.at(-1)!.render!;
@@ -339,7 +338,7 @@ describe("loading the copy again", () => {
     render.sentences[0]!.words[1] = [700, 1000];
     await session.refresh();
     expect(now().heard.word).toBe(1);
-    expect([sound.heard.time, sound.playing]).toEqual([0.7, true]);
+    expect([sound.heard.time, sound.playing]).toEqual([0.7, false]);
   });
 
   test("nothing is loaded after the page has closed", async () => {

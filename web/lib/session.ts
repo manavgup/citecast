@@ -12,6 +12,7 @@ import {
   type Timeline,
 } from "./timeline";
 import type { Playlist, Position, Question } from "./types";
+import { partToFinish } from "./voices";
 
 /** How long a listener waits for an answer before the podcast goes on. */
 export const PATIENCE_MS = 8000;
@@ -126,6 +127,8 @@ export class Session {
   private later: Notice[] = [];
   private stops: Record<string, () => void> = {};
   private speaking: Speech | null = null;
+  /** The lines that finish in their old voice. */
+  private finishing: Line[] = [];
   private closed = false;
   private unfollow: () => void;
 
@@ -156,6 +159,14 @@ export class Session {
         ? this.snapshot.playing
         : sound.playing || !!this.recovering?.play;
       this.set({ heard, playing, ended });
+      const key = this.line()?.key;
+      const inside = this.finishing.some((line) => line.key === key);
+      // Later, because the sound may be in the middle of a move.
+      if (this.finishing.length && !(sound.playing && inside))
+        this.after("newVoice", 0, () => {
+          const { playlist, original } = this.snapshot;
+          this.lay(playlist, original);
+        });
     };
     sound.onWait = (waiting) => {
       if (waiting) this.tellProblem("waiting");
@@ -946,8 +957,15 @@ export class Session {
     const now = this.snapshot;
     const { lines } = now.timeline;
     const { heard, ended } = now;
-    const timeline = buildTimeline(playlist, original);
+    let timeline = buildTimeline(playlist, original);
     const { index, same } = carryOver(lines, heard.index, timeline.lines);
+    // The part that is playing finishes in its old voice. When paused, the new one starts here.
+    this.finishing =
+      same && this.sound.playing
+        ? partToFinish(lines, heard.index, timeline.lines, index)
+        : [];
+    if (this.finishing.length)
+      timeline = buildTimeline(playlist, original, this.finishing);
     const line = timeline.lines[index];
     const moved = same && line?.file !== lines[heard.index]?.file;
     const back = this.returnTo;

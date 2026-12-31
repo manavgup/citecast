@@ -156,6 +156,7 @@ export class SilentSound implements Sound {
   }
   pause() {
     this.playing = false;
+    this.onMove(this.heard);
   }
   setSlow(slow: boolean) {
     this.slow = slow;
