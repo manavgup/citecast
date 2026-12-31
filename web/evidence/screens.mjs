@@ -18,7 +18,8 @@ const SIZES = [
   { name: "desktop", who: "ben", viewport: { width: 1280, height: 900 } },
 ];
 const EPISODE = process.env.EPISODE ?? "RBC's Q4 2026 strategy";
-const QUESTION = "What is RBC's CET1 ratio?";
+// The longest one, because long text is what breaks a small screen.
+const QUESTION = "Why do two slides disagree on adjusted net income?";
 const OUTSIDE = "Will AI replace jobs at RBC?";
 
 const folder = process.argv[2];
@@ -47,7 +48,32 @@ for (const { name, who, ...size } of SIZES) {
   const button = (label, exact = true) =>
     page.getByRole("button", { name: label, exact });
   const tab = (label) => page.getByRole("tab", { name: label }).click();
+  /** The spoken word can be seen, and nothing is wider than the screen. */
+  const inView = async (label) => {
+    await page
+      .waitForFunction(
+        () => {
+          const box = (name) =>
+            document.querySelector(name)?.getBoundingClientRect();
+          const word = box(".turn.now .w.on");
+          return (
+            document.documentElement.scrollWidth <= window.innerWidth &&
+            (!word ||
+              (word.top >= box(".deck").bottom &&
+                word.bottom <= box(".ask").top))
+          );
+        },
+        undefined,
+        { timeout: 5000 },
+      )
+      .catch(() =>
+        problems.push(
+          `${name}: ${label}: the spoken word is hidden, or the page is too wide`,
+        ),
+      );
+  };
   const picture = async (label) => {
+    await inView(label);
     number += 1;
     const file = `${String(number).padStart(2, "0")} ${label}, ${name}.png`;
     await page.screenshot({ path: `${folder}/${file}` });
@@ -61,7 +87,7 @@ for (const { name, who, ...size } of SIZES) {
   const ask = async (question) => {
     if (await button(question).isVisible()) return button(question).click();
     await page.getByRole("textbox", { name: "Your question" }).fill(question);
-    await button("Ask").click();
+    await page.locator(".ask .primary").click();
   };
   const total = () => page.locator(".controls .right > span").innerText();
 
@@ -100,7 +126,9 @@ for (const { name, who, ...size } of SIZES) {
   const asked = await page.locator(".turn.now .said").innerText();
   await picture("Asked, and the host finishes the sentence");
   await page.locator(".answer .turn.now").waitFor();
-  await page.getByText("It was 13.3% in 2026").waitFor();
+  await page
+    .locator(".answer .turn.now", { hasText: "They do disagree" })
+    .waitFor();
   await page.locator(".answer .turn.now .cite").first().waitFor();
   await picture("The answer, added where it was asked");
   assert.notEqual(await total(), length, "The added time is counted");
@@ -112,6 +140,7 @@ for (const { name, who, ...size } of SIZES) {
 
   // The script goes on with the next sentence, by itself.
   await page.locator(".answer .turn.now").waitFor({ state: "detached" });
+  await inView("After the answer");
   const goesOn = await page.locator(".turn.now .said").innerText();
   const all = await sentences();
   const at = (text) => all.findIndex((one) => one.startsWith(text.trim()));

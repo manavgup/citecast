@@ -22,7 +22,7 @@ The product spec and plan are edited in their own documents, not here. Refresh t
 
 | ID | Spec | Status | Phase |
 | --- | --- | --- | --- |
-| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.4 | 1 |
+| ES-01 | [Playback](docs/specs/ES-01-playback.md) | Approved, 0.5 | 1 |
 | ES-02 | [Playlists and branches](docs/specs/ES-02-playlists-and-branches.md) | Approved, 0.6 | 1 |
 | ES-03 | [Speech providers](docs/specs/ES-03-speech-providers.md) | Approved, 0.5 | 1 |
 | ES-04 to ES-12 | Written just before their phase | Not started | 2 to 4 |

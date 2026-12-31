@@ -42,10 +42,16 @@ MOVES: dict[State, tuple[State, ...]] = {
     "removed": (),
 }
 STUCK = "2 minutes"
+# The player sends one at a time. A second device may send one too.
+MOST_WAITING = 3
 
 
 class RequestIdReusedError(Exception):
     pass
+
+
+class TooManyWaitingError(Exception):
+    """One question is prepared at a time (ES-01 section 4). The player keeps the others."""
 
 
 class NotAllowedError(Exception):
@@ -115,6 +121,12 @@ def ask(
         return earlier.id, False
     if row.version != seen:
         current_branch(connection, branch, listener, seen)
+    give_up_stuck(connection, branch)
+    waiting = """
+        select count(*) from question where branch_id = :b and state in ('captured', 'preparing')
+    """
+    if connection.execute(text(waiting), {"b": branch}).scalar_one() >= MOST_WAITING:
+        raise TooManyWaitingError
     playlist = read_playlist(connection, branch)
     new = Question(uuid4(), _now(connection), anchor)
     # A question asked during an answer is a follow-up to it, whatever the player says.

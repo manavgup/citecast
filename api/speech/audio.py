@@ -12,8 +12,11 @@ from typing import Any
 from api.speech.contract import SAMPLE_RATE, BadOutputError, SpokenWord
 
 # Part of the key that finds stored audio. Change it whenever this file changes the sound.
-VERSION = "1"
+VERSION = "2"
 LOUDNESS, PEAK = -16.0, -1.0
+# Encoding makes peaks higher, by up to 2 dB in the sample episodes. So the sound stays below this.
+CEILING = -3.5
+CLOSE_ENOUGH = 0.3
 START_MS, END_MS = 50, 150
 QUIET = 0.01  # of full scale
 
@@ -50,6 +53,24 @@ def _array(samples: bytes) -> Any:
     return numpy.frombuffer(samples, dtype="<i2")
 
 
+def _level(samples: bytes) -> bytes:
+    """Brings a line to the set loudness. The limiter takes some away, so it is measured again."""
+    loudness, _ = measure(samples)
+    # Too short to measure gives minus infinity. Then the level stays as it is.
+    if loudness < -70:
+        return samples
+    gain, done = LOUDNESS - loudness, samples
+    limit = f"alimiter=limit={10 ** (CEILING / 20):.4f}:level=false:latency=true"
+    for _ in range(4):
+        change = ["-af", f"volume={gain:.2f}dB,{limit}", "-f", "s16le", "-ac", "1", "pipe:1"]
+        done, _ = _ffmpeg(change, samples)
+        missing = LOUDNESS - measure(done)[0]
+        if abs(missing) < CLOSE_ENOUGH:
+            break
+        gain += missing
+    return done
+
+
 def finish(samples: bytes, words: tuple[SpokenWord, ...]) -> Finished:
     import numpy
 
@@ -60,12 +81,7 @@ def finish(samples: bytes, words: tuple[SpokenWord, ...]) -> Finished:
     begin = max(0, int(loud[0]) // per_ms - START_MS)
     end = int(loud[-1]) // per_ms + 1
     cut = samples[begin * per_ms * 2 : end * per_ms * 2] + bytes(END_MS * per_ms * 2)
-    loudness, _ = measure(cut)
-    # Too short to measure gives minus infinity. Then the level stays as it is.
-    if loudness > -70:
-        change = f"volume={LOUDNESS - loudness:.2f}dB"
-        limit = f"alimiter=limit={10 ** ((PEAK - 0.5) / 20):.4f}:level=false:latency=true"
-        cut, _ = _ffmpeg(["-af", f"{change},{limit}", "-f", "s16le", "-ac", "1", "pipe:1"], cut)
+    cut = _level(cut)
     length = len(cut) // 2 // per_ms
     moved = tuple(
         SpokenWord(
@@ -109,6 +125,6 @@ def for_player(samples: bytes) -> bytes:
     """AAC in an MP4 file, which every browser in ES-01 plays."""
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "out.m4a"
-        options = ["-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", "-map_metadata", "-1"]
+        options = ["-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-map_metadata", "-1"]
         _ffmpeg([*options, "-fflags", "+bitexact", "-flags:a", "+bitexact", str(file)], samples)
         return file.read_bytes()
