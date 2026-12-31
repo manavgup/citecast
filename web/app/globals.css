@@ -1206,3 +1206,7 @@ mark {
     scroll-behavior: smooth;
   }
 }
+
+.list[role="list"] {
+  margin-top: 8px;
+}

@@ -405,7 +405,11 @@ function Player({
       {preview ? (
         <PreviewFoot session={session} now={now} />
       ) : (
-        <AskBox session={session} now={now} />
+        <AskBox
+          session={session}
+          now={now}
+          hideRemove={tab === "My questions"}
+        />
       )}
       <p className="quiet" style={{ margin: "4px 0 20px" }}>
         {playlist.about}

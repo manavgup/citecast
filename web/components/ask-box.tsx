@@ -3,10 +3,20 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { RemoveWarning } from "./lists";
 import { ProblemView } from "./problem";
 import { Talk } from "./talk";
 
-export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
+export function AskBox({
+  session,
+  now,
+  hideRemove = false,
+}: {
+  session: Session;
+  now: Snapshot;
+  /** My questions shows the warning about follow-ups itself. */
+  hideRemove?: boolean;
+}) {
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLInputElement>(null);
   const [talking, setTalking] = useState(false);
@@ -31,7 +41,7 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
     <section className="ask" aria-label="Ask a question">
       <div aria-live="polite" className="notices">
         {problem && <ProblemView session={session} problem={problem} />}
-        {notice && (
+        {notice && !(hideRemove && notice.kind === "remove") && (
           <NoticeView
             session={session}
             notice={notice}
@@ -356,27 +366,14 @@ function NoticeView({
           {close()}
         </>,
       );
-    case "remove": {
-      const many = notice.followups === 1 ? "follow-up" : "follow-ups";
-      return box(
-        "Remove",
-        "amber",
-        "Remove this question?",
-        said(
-          `Its ${notice.followups} ${many} will be removed too. The podcast goes back to how it was.`,
-        ),
-        <>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void session.remove(notice.question, true)}
-          >
-            Remove all
-          </button>
-          {close("Keep")}
-        </>,
+    case "remove":
+      return (
+        <RemoveWarning
+          session={session}
+          question={notice.question}
+          followups={notice.followups}
+        />
       );
-    }
     case "trouble":
       return box(
         "Problem",
