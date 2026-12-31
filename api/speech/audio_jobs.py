@@ -11,8 +11,8 @@ from api.database import engine
 from api.playback.model import Segment
 from api.playback.playlist import read_items, read_segments
 from api.speech import audio
-from api.speech.contract import SAMPLE_RATE
-from api.speech.renders import render, without_audio
+from api.speech.contract import SAMPLE_RATE, RejectedError
+from api.speech.renders import render, respelled, without_audio
 from api.speech.settings import settings
 from api.storage import store
 from workers.queue import Commit, add_job, key_after_failures
@@ -67,18 +67,31 @@ def join(parts: Sequence[tuple[Segment, bytes]]) -> tuple[bytes, dict[str, int]]
     return bytes(sound), starts
 
 
-def chapter_audio(payload: dict[str, Any]) -> Commit:
-    version, chapter = UUID(payload["episode_version_id"]), payload["chapter"]
+def speak_chapter(version: UUID, chapter: int) -> dict[str, Any]:
+    """Voices each line, reusing what is there, and joins them. Returns the row to save.
+
+    It goes on after a word that the voice does not know, and names all of them in one error.
+    """
     with engine().connect() as connection:
         master = _master(connection, version)
         lines = [i.segment for i in read_items(connection, master.id) if i.chapter == chapter]
+        say = respelled(connection, version)
     parts: list[tuple[Segment, bytes]] = []
+    unknown: list[str] = []
     for line in lines:
-        row = render(engine(), store(), line, master.voices[line.speaker_id])
+        try:
+            row = render(engine(), store(), line, master.voices[line.speaker_id], say)
+        except RejectedError as error:
+            if not error.words:
+                raise
+            unknown += error.words
+            continue
         times = json.loads(store().read(row["timings_ref"]))
         parts.append((line, audio.from_wav(store().read(times["master_ref"]))))
+    if unknown:
+        raise RejectedError("Some words have no pronunciation.", tuple(dict.fromkeys(unknown)))
     sound, starts = join(parts)
-    row = {
+    return {
         "version": version,
         "chapter": chapter,
         "voices": json.dumps(master.voices),
@@ -86,19 +99,30 @@ def chapter_audio(payload: dict[str, Any]) -> Commit:
         "file": store().put(audio.for_player(sound), "m4a"),
         "duration": len(sound) // 2 * 1000 // SAMPLE_RATE,
         "starts": json.dumps(starts),
+        "lines": "",
     }
+
+
+def save_chapter(connection: Connection, row: dict[str, Any]) -> None:
+    connection.execute(
+        text("""
+            insert into chapter_audio (episode_version_id, chapter, voices, provider, lines,
+              file_ref, duration_ms, starts)
+            values (:version, :chapter, :voices, :provider, :lines, :file, :duration, :starts)
+            on conflict do nothing
+        """),
+        row,
+    )
+
+
+def chapter_audio(payload: dict[str, Any]) -> Commit:
+    """For a hand-written episode. api/writing/speak.py does the same for one made here."""
+    version = UUID(payload["episode_version_id"])
+    row = speak_chapter(version, payload["chapter"])
 
     def commit(connection: Connection) -> None:
         _lock(connection, version)
-        connection.execute(
-            text("""
-                insert into chapter_audio (episode_version_id, chapter, voices, provider,
-                  file_ref, duration_ms, starts)
-                values (:version, :chapter, :voices, :provider, :file, :duration, :starts)
-                on conflict do nothing
-            """),
-            row,
-        )
+        save_chapter(connection, row)
         publish_if_ready(connection, version)
 
     return commit
@@ -123,11 +147,12 @@ def answer_audio(payload: dict[str, Any]) -> Commit:
 def voice_audio(payload: dict[str, Any]) -> Commit:
     branch = UUID(payload["branch_id"])
     with engine().connect() as connection:
-        query = "select voices from branch where id = :id"
-        voices = connection.execute(text(query), {"id": branch}).scalar_one()
+        query = "select voices, episode_version_id from branch where id = :id"
+        voices, version = connection.execute(text(query), {"id": branch}).one()
+        say = respelled(connection, version)
         lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
     for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+        render(engine(), store(), line, voices[line.speaker_id], say)
     return lambda _: None
 
 
@@ -138,7 +163,13 @@ def _lock(connection: Connection, version: UUID) -> None:
 
 
 def publish_if_ready(connection: Connection, version: UUID) -> bool:
-    """Publishes once every chapter and every prepared answer has its audio."""
+    """Publishes a hand-written episode once every chapter and prepared answer has its audio.
+
+    People publish every other episode (ES-07).
+    """
+    made = "select 1 from making where episode_version_id = :id"
+    if connection.execute(text(made), {"id": version}).first():
+        return False
     master = _master(connection, version)
     missing = connection.execute(
         text("""

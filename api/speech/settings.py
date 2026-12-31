@@ -25,6 +25,7 @@ class Settings:
     voices: dict[str, str]  # our name for a voice, then the engine's
     labels: dict[str, str]
     pronunciations: dict[str, str]
+    words_a_minute: int = 150
 
     def voice(self, name: str) -> str:
         if name not in self.voices:
@@ -45,7 +46,8 @@ def read(found: dict[str, Any], provider: str | None) -> Settings:
     if len(set(voices.values())) != len(voices):
         raise ValueError("Two voices would sound the same.")
     labels = {name: row["label"] for name, row in offered.items()}
-    return Settings(provider, voices, labels, found["pronunciations"])
+    rate = found.get("words_a_minute", {}).get(provider, 150)
+    return Settings(provider, voices, labels, found["pronunciations"], rate)
 
 
 def raw() -> dict[str, Any]:

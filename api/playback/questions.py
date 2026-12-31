@@ -203,6 +203,7 @@ def own_question(connection: Connection, question: UUID, listener: UUID) -> Any:
         text("""
             select q.* from question q join branch b on b.id = q.branch_id
             where q.id = :id and b.listener_id = :listener
+              and may_hear(b.episode_version_id, :listener)
         """),
         {"id": question, "listener": listener},
     ).one_or_none()

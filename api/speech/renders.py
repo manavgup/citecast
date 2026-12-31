@@ -2,7 +2,8 @@
 
 import hashlib
 import json
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Mapping
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -16,12 +17,37 @@ from api.speech.settings import provider, settings
 from api.storage import FileStore
 
 
-def _spoken(segment: Segment) -> rules.Spoken:
+def respelled(connection: Connection, version: UUID) -> dict[str, str]:
+    """How the owner of the documents says words that no engine knows (ES-06 section 7)."""
+    query = """
+        select p.word, p.say from pronunciation p
+        join episode e on e.collection_id = p.collection_id
+        join episode_version v on v.episode_id = e.id where v.id = :id
+    """
+    return {row.word: row.say for row in connection.execute(text(query), {"id": version})}
+
+
+def _spoken(segment: Segment, say: Mapping[str, str]) -> rules.Spoken:
     words = tuple(word for sentence in segment.sentences for word in sentence.words)
     try:
-        return rules.say(words, settings().pronunciations)
+        return rules.say(words, settings().pronunciations | dict(say))
     except rules.CannotSayError as error:
         raise RejectedError(str(error)) from None
+
+
+def _script_words(segment: Segment, spoken: rules.Spoken, refused: tuple[str, ...]) -> list[str]:
+    """The words on screen that hold what the engine refused, because a person respells those."""
+    said, place = spoken.text.split(), 0
+    found: list[str] = []
+    words = (word for sentence in segment.sentences for word in sentence.words)
+    for word, count in zip(words, spoken.counts, strict=True):
+        part = " ".join(said[place : place + count])
+        place += count
+        core = rules.core(word)
+        pieces = {piece.strip(".,;:!?…") for piece in [part, *re.split(r"[\s-]+", part)]}
+        if core not in found and pieces & set(refused):
+            found.append(core)
+    return found or list(refused)
 
 
 def _key(segment: Segment, voice: str, spoken: str) -> str:
@@ -70,9 +96,15 @@ def _save(connection: Connection, segment: Segment, row: dict[str, Any]) -> None
     )
 
 
-def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> dict[str, Any]:
+def render(
+    engine: Engine,
+    store: FileStore,
+    segment: Segment,
+    voice: str,
+    say: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     """Makes sure this line has finished audio in this voice, and says what was stored."""
-    spoken = _spoken(segment)
+    spoken = _spoken(segment, say or {})
     key = _key(segment, voice, spoken.text)
     columns = "voice, provider, model_version, cache_key, script_text, spoken_text, file_ref,"
     query = text(f"""
@@ -86,7 +118,11 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
         row = dict(found) | {"voice": voice}
     else:
         request = SpeechRequest(spoken.text, settings().voice(voice))
-        made = provider().synthesize(request)
+        try:
+            made = provider().synthesize(request)
+        except RejectedError as error:
+            words = _script_words(segment, spoken, error.words)
+            raise RejectedError(str(error), tuple(words)) from None
         check(request, made)
         done = audio.finish(made.samples, made.words)
         file = store.put(audio.for_player(done.samples), "m4a")
