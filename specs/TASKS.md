@@ -124,8 +124,8 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [x] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
 - [x] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.
 - [ ] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
-- [ ] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.
-- [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
+- [x] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.
+- [x] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [x] **M6.10** My questions tab, remove, and the follow-up warning.
 - [x] **M6.11** Chapters tab.
 - [x] **M6.12** Voices panel with previews.

@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { AnswerLabel } from "./answer-label";
 import { RemoveWarning } from "./lists";
 import { ProblemView } from "./problem";
 import { Talk } from "./talk";
@@ -45,7 +46,7 @@ export function AskBox({
           <NoticeView
             session={session}
             notice={notice}
-            chapters={playlist.chapters}
+            playlist={playlist}
             onEdit={edit}
           />
         )}
@@ -111,12 +112,12 @@ export function AskBox({
 function NoticeView({
   session,
   notice,
-  chapters,
+  playlist,
   onEdit,
 }: {
   session: Session;
   notice: Notice;
-  chapters: Snapshot["playlist"]["chapters"];
+  playlist: Snapshot["playlist"];
   onEdit: (text: string) => void;
 }) {
   const close = (label = "Close") => (
@@ -225,7 +226,9 @@ function NoticeView({
       );
     case "more": {
       const { chapter } = notice.place;
-      const found = chapters.find((one) => one.number === chapter)?.title;
+      const found = playlist.chapters.find(
+        (one) => one.number === chapter,
+      )?.title;
       const title = found === `Chapter ${chapter}` ? null : found;
       return box(
         "More later",
@@ -313,7 +316,12 @@ function NoticeView({
         "Text only",
         "amber",
         "Answer ready, audio failed",
-        said(notice.said),
+        <>
+          {said(notice.said)}
+          <p className="quiet">
+            <AnswerLabel playlist={playlist} />
+          </p>
+        </>,
         <>
           <button
             type="button"

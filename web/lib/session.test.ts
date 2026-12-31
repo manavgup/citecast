@@ -577,6 +577,34 @@ describe("answers from the documents", () => {
     expect(played()).toBe("a:s1 q-ack:s1 q-answer:s1 q-bridge:s1 a:s2");
   });
 
+  test.each(
+    (["typed", "spoken"] as const).flatMap((how) =>
+      ([0, 0.5, 0.99] as const).map((time) => [how, time] as const),
+    ),
+  )(
+    "a %s question %f s into a sentence: what is heard, and where it goes on [T-PLY-08] [PLY-008] [PLY-010]",
+    async (how, time) => {
+      const typed = how === "typed";
+      const line = session.read().timeline.lines[1]!;
+      session.play();
+      sound.go(1, line.start + time);
+      const word = session.read().heard.word;
+      if (typed) void session.ask("What?");
+      else await talk();
+      expect(api.ask.mock.calls[0]?.[1]).toMatchObject({
+        anchor: { segment_version_id: "a", sentence_id: "s2", word },
+      });
+      // Typed: the sentence is finished first. Spoken: silent at once, and it plays again.
+      expect(sound.playing).toBe(typed);
+      if (typed) sound.finishLine();
+      answer({ id: "q", after: ["a", typed ? 2 : 1] });
+      await clock.pass(400);
+      for (let n = 0; n < 4; n++) sound.finishLine();
+      const asked = "q-ack:s1 q-answer:s1 q-bridge:s1";
+      expect(played()).toBe(typed ? `a:s2 ${asked} a:s3` : `${asked} a:s2`);
+    },
+  );
+
   test("talking while paused: the answer plays, and it is paused again [M9.7]", async () => {
     session.play();
     sound.finishLine();

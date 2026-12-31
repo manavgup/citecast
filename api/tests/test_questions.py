@@ -511,6 +511,42 @@ def test_personal_details_are_not_said(player: Player, monkeypatch: pytest.Monke
             assert word not in everything.split(), question
 
 
+@pytest.mark.proves("T-PLY-20", "M6.8")
+@pytest.mark.parametrize(
+    ("question", "aloud"),
+    [
+        ("How many lanterns?", "How many lanterns?"),
+        (
+            "I read the manual twice and I am still not sure, so how many lanterns must the night"
+            " team keep ready in the tower before the pilot comes?",
+            None,
+        ),
+        ("How many lantrens must be ready?", "How many lantrens must be ready?"),
+        ("Priya asks how many lanterns must be ready?", None),
+    ],
+)
+def test_a_host_says_the_question_once_before_the_answer_live_and_on_replay(
+    player: Player, monkeypatch: pytest.MonkeyPatch, question: str, aloud: str | None
+) -> None:
+    said = record_speech(monkeypatch)
+    monkeypatch.setitem(REPLIES, "answer", reply(LANTERNS, LANTERNS))
+    got = player.ask_and_wait(question, player.place(HEARD))
+    assert (got["state"], got["text"]) == ("inserted", question), "The screen shows the original."
+
+    def heard() -> list[tuple[str, str]]:
+        parts = [i for i in player.items if i["question_id"] == got["question_id"]]
+        return [(i["origin"], words_of(player, i)) for i in parts]
+
+    live_order = heard()
+    assert [origin for origin, _ in live_order[:3]] == ["acknowledgement"] * 2 + ["answer"]
+    spoken = live_order[1][1]
+    assert [words for _, words in live_order].count(spoken) == 1
+    assert "Priya" not in " ".join(said)
+    assert spoken == aloud if aloud else spoken != question
+    player.load()
+    assert heard() == live_order, "The replay plays the same lines."
+
+
 @pytest.mark.proves("M9.15")
 def test_what_a_host_says_of_a_question(monkeypatch: pytest.MonkeyPatch) -> None:
     watch(monkeypatch)

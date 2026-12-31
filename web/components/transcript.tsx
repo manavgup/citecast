@@ -15,6 +15,7 @@ import type { Session, Snapshot } from "@/lib/session";
 import { clock, timingsMissing, type Line } from "@/lib/timeline";
 import type { Passage } from "@/lib/types";
 
+import { AnswerLabel } from "./answer-label";
 import { Button, Tag } from "./ui";
 
 export const SPEAKERS: Record<string, string> = {
@@ -232,11 +233,7 @@ function AnswerView({
         </p>
       )}
       <p className="quiet">
-        {now.playlist.made_from_documents ? (
-          "Checked against sources by AI. Not expert-reviewed."
-        ) : (
-          <Tag tone="green">Example answer</Tag>
-        )}{" "}
+        <AnswerLabel playlist={now.playlist} />{" "}
         {question?.result.test_model && <Tag>Test model</Tag>}
       </p>
       {question?.result.partly && (
