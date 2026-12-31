@@ -152,8 +152,9 @@ def test_every_line_gets_the_same_loudness_and_silence() -> None:
 
 def test_the_file_for_the_player_is_as_long_as_the_sound() -> None:
     made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
-    file = audio.for_player(made.samples)
-    assert file == audio.for_player(made.samples), "The same sound is the same file"
+    sound = audio.finish(made.samples, made.words).samples
+    file = audio.for_player(sound)
+    assert file == audio.for_player(sound), "The same sound is the same file"
     assert file[4:8] == b"ftyp"
 
 

@@ -12,8 +12,8 @@ from typing import Any
 from api.speech.contract import SAMPLE_RATE, BadOutputError, SpokenWord
 
 # Part of the key that finds stored audio. Change it whenever this file changes the sound.
-VERSION = "2"
-LOUDNESS, PEAK = -16.0, -1.0
+VERSION = "3"
+LOUDNESS, PEAK, TOLERANCE = -16.0, -1.0, 1.0
 # Encoding makes peaks higher, by up to 2 dB in the sample episodes. So the sound stays below this.
 CEILING = -3.5
 CLOSE_ENOUGH = 0.3
@@ -43,6 +43,10 @@ def _ffmpeg(arguments: list[str], data: bytes) -> tuple[bytes, str]:
 def measure(samples: bytes) -> tuple[float, float]:
     """Loudness and true peak."""
     _, log = _ffmpeg(["-af", "loudnorm=print_format=json", "-f", "null", "-"], samples)
+    return _found(log)
+
+
+def _found(log: str) -> tuple[float, float]:
     found = json.loads(log[log.rindex("{") : log.rindex("}") + 1])
     return float(found["input_i"]), float(found["input_tp"])
 
@@ -121,10 +125,37 @@ def from_wav(data: bytes) -> bytes:
         return file.readframes(file.getnframes())
 
 
+def measure_file(file: Path) -> tuple[float, float]:
+    """Measures the file that the listener gets, because encoding changes peaks."""
+    try:
+        command = ["ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-i", str(file)]
+        command += ["-af", "loudnorm=print_format=json", "-f", "null", "-"]
+        done = subprocess.run(command, capture_output=True, timeout=120, check=True)  # noqa: S603
+    except subprocess.CalledProcessError:
+        raise BadOutputError("The finished file does not play.") from None
+    return _found(done.stderr.decode(errors="replace"))
+
+
+def _refuse_wrong_level(loudness: float, peak: float) -> None:
+    if peak > PEAK:
+        raise BadOutputError(f"The peak is too high: {peak} dB.")
+    # Too short to measure gives minus infinity.
+    if loudness > -70 and abs(loudness - LOUDNESS) > TOLERANCE:
+        raise BadOutputError(f"The loudness is wrong: {loudness} LUFS.")
+
+
 def for_player(samples: bytes) -> bytes:
     """AAC in an MP4 file, which every browser in ES-01 plays."""
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "out.m4a"
         options = ["-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-map_metadata", "-1"]
-        _ffmpeg([*options, "-fflags", "+bitexact", "-flags:a", "+bitexact", str(file)], samples)
+        options += ["-fflags", "+bitexact", "-flags:a", "+bitexact"]
+        _ffmpeg([*options, str(file)], samples)
+        loudness, peak = measure_file(file)
+        if peak > PEAK:
+            # About one line in 200. A little quieter is within the limits, and nobody hears it.
+            softer = f"volume={PEAK - peak - 0.2:.2f}dB"
+            _ffmpeg(["-af", softer, *options, str(file)], samples)
+            loudness, peak = measure_file(file)
+        _refuse_wrong_level(loudness, peak)
         return file.read_bytes()

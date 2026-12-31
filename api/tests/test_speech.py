@@ -1,7 +1,12 @@
 """One suite that every speech engine must pass, and how stored audio is made and reused."""
 
+import array
 import hashlib
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -12,9 +17,10 @@ from sqlalchemy import Connection, Engine, text
 from api.episodes import sample
 from api.playback.answers import save_segments
 from api.playback.model import Segment, Sentence
-from api.speech import renders, settings
+from api.speech import audio, renders, settings
 from api.speech.contract import (
     SAMPLE_RATE,
+    BadOutputError,
     RejectedError,
     SpeechProvider,
     SpeechRequest,
@@ -64,7 +70,7 @@ LINES = [f"{subject} {ending}" for subject in SUBJECTS for ending in ENDINGS]
 
 
 # Only the real voices prove these. The test tones pass the same suite, but prove nothing about it.
-REAL = [pytest.mark.voices, pytest.mark.proves("T-SPK-02", "M4.4")]
+REAL = [pytest.mark.voices, pytest.mark.proves("T-SPK-02", "T-SPK-11", "M4.4", "M4.6")]
 
 
 @pytest.fixture(params=[pytest.param("fake"), pytest.param("kokoro", marks=REAL)])
@@ -92,6 +98,11 @@ def test_every_engine_gives_audio_with_a_time_for_each_word(
         seconds = len(made.samples) / 2 / SAMPLE_RATE
         # Not cut off, and not stuck.
         assert 0.12 < seconds / len(spoken.text.split()) < 1.2, line
+        # It also measures the finished file, and refuses a wrong loudness or peak.
+        done = audio.finish(made.samples, made.words)
+        audio.for_player(done.samples)
+        assert not any(done.samples[-2 * SAMPLE_RATE // 10 :]), "Silence at the end"
+        assert any(done.samples[: 2 * SAMPLE_RATE * 6 // 100]), "No long silence at the start"
 
 
 @pytest.mark.proves("M4.1")
@@ -113,6 +124,58 @@ def test_a_line_longer_than_the_model_allows_is_joined() -> None:
     made = KokoroProvider().synthesize(request)
     check(request, made)
     assert len(made.words) == 175
+
+
+@pytest.mark.voices
+@pytest.mark.proves("T-SPK-01", "M4.12")
+@pytest.mark.skipif(shutil.which("unshare") is None, reason="Needs Linux")
+def test_a_whole_episode_is_made_with_no_network() -> None:
+    # A new network namespace has no way out, not even to this machine.
+    command = ["unshare", "--map-root-user", "--net", sys.executable, "-m"]
+    keys = {name: value for name, value in os.environ.items() if "KEY" not in name}
+    done = subprocess.run(
+        [*command, "api.tests.offline_episode"],
+        env=keys,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert int(done.stdout) > 200, "About four minutes of sound"
+
+
+@pytest.mark.proves("M4.6")
+def test_a_file_that_is_too_quiet_or_too_loud_is_refused() -> None:
+    tone = settings.ADAPTERS["fake"]().synthesize(SpeechRequest("one two three four five", "low"))
+    good = audio.finish(tone.samples, tone.words).samples
+    audio.for_player(good)
+    numbers = array.array("h", good)
+    quiet = array.array("h", (n // 2 for n in numbers)).tobytes()
+    loud = array.array("h", (max(-32768, min(32767, n * 8)) for n in numbers)).tobytes()
+    with pytest.raises(BadOutputError, match="loudness"):
+        audio.for_player(quiet)
+    with pytest.raises(BadOutputError, match=r"loudness|peak"):
+        audio.for_player(loud)
+
+
+@pytest.mark.proves("M4.6")
+def test_a_peak_just_over_the_limit_is_made_quieter(monkeypatch: pytest.MonkeyPatch) -> None:
+    tone = settings.ADAPTERS["fake"]().synthesize(SpeechRequest("one two three four five", "low"))
+    sound = audio.finish(tone.samples, tone.words).samples
+    # What one real line in 200 measures after encoding, and then the file as it is.
+    first = [(-16.25, -0.96)]
+    measure = audio.measure_file
+    seen: list[tuple[float, float]] = []
+
+    def measured(file: Path) -> tuple[float, float]:
+        seen.append(first.pop() if first else measure(file))
+        return seen[-1]
+
+    normal = audio.for_player(sound)
+    monkeypatch.setattr(audio, "measure_file", measured)
+    assert audio.for_player(sound) != normal
+    assert len(seen) == 2 and seen[1][1] <= audio.PEAK
+    assert abs(seen[1][0] - audio.LOUDNESS) <= audio.TOLERANCE
 
 
 def test_missing_voice_files_can_be_tried_again(tmp_path: Path) -> None:

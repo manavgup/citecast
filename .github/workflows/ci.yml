@@ -64,6 +64,8 @@ jobs:
       - run: uv sync --locked
       - name: Fetch the voices, and check that they are the expected files
         run: make voices
+      - name: Let a test take the network away from itself
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Tests on the real voices
         run: uv run pytest -m voices --junitxml=reports/voices.xml
       - if: always()
