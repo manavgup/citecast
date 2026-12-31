@@ -23,6 +23,18 @@ from api.access.sign_in import Listener
 TYPES = {"wav": "audio/wav", "m4a": "audio/mp4", "json": "application/json"}
 REF = re.compile(r"[0-9a-f]{64}\.(?:wav|m4a|json)")
 ADDRESS_SECONDS = 15 * 60
+# A process that stops while writing leaves a file with this name. The clean-up of unused files
+# (ES-02 section 9) must remove these too.
+PARTIAL = "partial-"
+
+
+def _save_folder(folder: Path) -> None:
+    """Without this, a power cut could lose the name of a file that is already saved."""
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
 
 
 class FileStore(Protocol):
@@ -59,8 +71,9 @@ class LocalStore:
         if target.exists():
             return ref
         target.parent.mkdir(parents=True, exist_ok=True)
+        _save_folder(self._folder)
         # Written beside its final place and then renamed, so nobody can read half a file.
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as file:
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=PARTIAL, delete=False) as file:
             try:
                 file.write(data)
                 file.flush()
@@ -70,6 +83,7 @@ class LocalStore:
             except BaseException:
                 Path(file.name).unlink(missing_ok=True)
                 raise
+        _save_folder(target.parent)
         return ref
 
     def read(self, ref: str) -> bytes:
@@ -122,7 +136,9 @@ def get_file(
         path,
         media_type=TYPES[ref.rsplit(".", 1)[1]],
         headers={
-            "Cache-Control": f"private, max-age={ADDRESS_SECONDS}",
+            # A browser may keep it only for as long as the address works, and for this person.
+            "Cache-Control": f"private, max-age={max(0, expires - int(time.time()))}",
+            "Vary": "Cookie",
             "X-Content-Type-Options": "nosniff",
         },
     )

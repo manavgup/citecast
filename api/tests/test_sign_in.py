@@ -1,7 +1,11 @@
 """M2.8: a signed-out request to any endpoint is refused."""
 
+import asyncio
+import json
 import re
+import threading
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,9 +13,10 @@ from sqlalchemy import Engine, text
 from starlette.applications import Starlette
 from starlette.routing import Mount, WebSocketRoute
 from starlette.staticfiles import StaticFiles
+from starlette.types import Message
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from api.access import test_users
+from api.access import sign_in, test_users
 from api.access.sign_in import COOKIE, PUBLIC, SignInRequired
 from api.main import app
 from api.tests.api_client import PASSWORD, client
@@ -28,7 +33,7 @@ def test_every_endpoint_is_closed_to_a_signed_out_request(people: Engine) -> Non
     ]
     assert ("GET", "/files/x") in listed and ("GET", "/me") in listed
     others = [("GET", "/docs"), ("GET", "/openapi.json"), ("GET", "/no-such-page"), ("PUT", "/me")]
-    others += [("GET", "/health/"), ("GET", "//health"), ("GET", "/sessions"), ("HEAD", "/me")]
+    others += [("GET", "/health/"), ("GET", "/sessions"), ("HEAD", "/me")]
     for method, path in listed + others:
         if (method, path) in PUBLIC:
             continue
@@ -106,3 +111,90 @@ def test_the_database_holds_no_password_or_token(people: Engine) -> None:
 def test_test_users_need_a_password(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TEST_USER_PASSWORD", raising=False)
     assert test_users.main() == 1
+
+
+def test_a_doubled_slash_is_not_the_public_page(people: Engine) -> None:
+    """Sent directly, because the test client tidies such an address before sending it."""
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "//health",
+        "headers": [],
+        "query_string": b"",
+    }
+    asyncio.run(SignInRequired(app)(scope, receive, send))
+    assert sent[0]["status"] == 401
+
+
+def test_the_test_users_never_replace_a_real_person(
+    people: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with people.begin() as owner:
+        owner.execute(text("delete from listener"))
+        owner.execute(text("insert into listener values (:id, 'ben', 'kept')"), {"id": uuid4()})
+    monkeypatch.setenv("TEST_USER_PASSWORD", PASSWORD)
+    assert test_users.main() == 1
+    with people.connect() as owner:
+        assert owner.execute(text("select name, password_hash from listener")).all() == [
+            ("ben", "kept")
+        ]
+
+
+def test_a_new_password_ends_old_sessions(people: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    ana = client("ana")
+    assert test_users.main() == 0
+    assert ana.get("/me").status_code == 200
+    monkeypatch.setenv("TEST_USER_PASSWORD", "another")
+    assert test_users.main() == 0
+    assert ana.get("/me").status_code == 401
+
+
+@pytest.mark.parametrize("bad", ["a\0b", "\ud800"])
+def test_text_that_cannot_be_stored_is_simply_wrong(people: Engine, bad: str) -> None:
+    for body in ({"name": bad, "password": PASSWORD}, {"name": "ana", "password": bad}):
+        response = client().post(
+            "/sessions", content=json.dumps(body), headers={"Content-Type": "application/json"}
+        )
+        assert response.status_code in (401, 422)
+
+
+def test_an_unknown_name_takes_as_long_as_a_wrong_password(
+    people: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checked: list[str] = []
+
+    def count(password: str, stored: str) -> bool:
+        checked.append(stored)
+        return False
+
+    monkeypatch.setattr(sign_in, "matches", count)
+    for name in ("ana", "nobody"):
+        client().post("/sessions", json={"name": name, "password": "x"})
+    assert len(checked) == 2
+
+
+def test_a_flood_of_sign_ins_is_turned_away(
+    people: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = client("ana")
+    full = threading.BoundedSemaphore(1)
+    full.acquire()
+    monkeypatch.setattr(sign_in, "_checks", full)
+    refused = client().post("/sessions", json={"name": "ben", "password": PASSWORD})
+    assert refused.status_code == 429
+    assert ana.get("/me").status_code == 200
+
+
+def test_a_session_lasts_twelve_hours(people: Engine) -> None:
+    client("ana")
+    query = "select extract(epoch from expires_at - now()) / 3600 from session"
+    with people.connect() as owner:
+        assert 11.9 < float(owner.execute(text(query)).scalar_one()) <= 12

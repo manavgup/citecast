@@ -1,6 +1,8 @@
 """M2.7: files are stored once, never changed, and reached only by a short-lived address."""
 
+import os
 import re
+import stat
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -101,3 +103,50 @@ def test_part_of_a_file_can_be_asked_for(people: Engine, files: LocalStore) -> N
     part = ana.get(address, headers={"Range": "bytes=100-199"})
     assert part.status_code == 206 and part.content == AUDIO[100:200]
     assert ana.head(address).headers["accept-ranges"] == "bytes"
+
+
+def test_a_failed_write_leaves_nothing_behind(
+    files: LocalStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> None:
+        raise OSError("The disk is full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("api.storage.os.replace", full)
+        with pytest.raises(OSError, match="full"):
+            files.put(AUDIO, "m4a")
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+    assert files.read(files.put(AUDIO, "m4a")) == AUDIO
+
+
+def test_a_file_is_saved_before_its_name_appears(
+    files: LocalStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    steps: list[str] = []
+    fsync, replace = os.fsync, os.replace
+
+    def watch_fsync(handle: int) -> None:
+        steps.append("folder" if stat.S_ISDIR(os.fstat(handle).st_mode) else "file")
+        fsync(handle)
+
+    def watch_replace(old: str, new: Path) -> None:
+        steps.append("name")
+        replace(old, new)
+
+    monkeypatch.setattr("api.storage.os.fsync", watch_fsync)
+    monkeypatch.setattr("api.storage.os.replace", watch_replace)
+    ref = files.put(AUDIO, "m4a")
+    assert steps == ["folder", "file", "name", "folder"]
+    assert stat.S_IMODE(files.path(ref).stat().st_mode) == 0o440
+
+
+def test_a_browser_keeps_a_file_only_while_its_address_works(
+    people: Engine, files: LocalStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = client("ana")
+    address = files.address(files.put(AUDIO, "m4a"), who(ana.get("/me").json()["id"]))
+    expires = int(re.findall(r"expires=(\d+)", address)[0])
+    monkeypatch.setattr("api.storage.time.time", lambda: expires - 10)
+    headers = ana.get(address).headers
+    assert headers["cache-control"] == "private, max-age=10"
+    assert "Cookie" in headers["vary"]

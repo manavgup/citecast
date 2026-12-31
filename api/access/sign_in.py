@@ -3,6 +3,7 @@
 import hashlib
 import os
 import secrets
+import threading
 from functools import cache
 from typing import Annotated
 from uuid import UUID
@@ -85,22 +86,49 @@ class SignIn(BaseModel):
     password: str = Field(max_length=1000)
 
 
+# Checking a password is slow on purpose. Only a few run at once, so a flood of sign-ins
+# cannot use up the threads that everyone else needs.
+_checks = threading.BoundedSemaphore(4)
+
+
+def _storable(value: str) -> bool:
+    """PostgreSQL cannot hold a zero character, and half a surrogate pair is not text."""
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        return False
+    return "\0" not in value
+
+
+def _check(body: SignIn) -> UUID | None:
+    if not (_storable(body.name) and _storable(body.password)):
+        return None
+    query = text("select id, password_hash from listener where name = :name")
+    with engine().connect() as connection:
+        row = connection.execute(query, {"name": body.name}).one_or_none()
+    if not _checks.acquire(blocking=False):
+        raise HTTPException(429, {"code": "try_again"}, headers={"Retry-After": "1"})
+    try:
+        correct = matches(body.password, row.password_hash if row else _unknown_person())
+    finally:
+        _checks.release()
+    return row.id if row and correct else None
+
+
 @router.post("/sessions", status_code=204)
 def sign_in(body: SignIn, response: Response) -> None:
+    listener = _check(body)
+    if listener is None:
+        raise HTTPException(401, {"code": "wrong_name_or_password"})
+    token = secrets.token_urlsafe(32)
     with engine().begin() as connection:
-        row = connection.execute(
-            text("select id, password_hash from listener where name = :name"), {"name": body.name}
-        ).one_or_none()
-        if not matches(body.password, row.password_hash if row else _unknown_person()) or not row:
-            raise HTTPException(401, {"code": "wrong_name_or_password"})
-        token = secrets.token_urlsafe(32)
         connection.execute(text("delete from session where expires_at <= now()"))
         connection.execute(
             text(
                 "insert into session (token_hash, listener_id, expires_at)"
                 " values (:hash, :listener, now() + make_interval(hours => :hours))"
             ),
-            {"hash": _hash(token), "listener": row.id, "hours": HOURS},
+            {"hash": _hash(token), "listener": listener, "hours": HOURS},
         )
     response.set_cookie(
         COOKIE,
