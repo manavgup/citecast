@@ -778,6 +778,9 @@ mark {
 .list {
   display: grid;
   gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .list > * {
   display: grid;
@@ -792,11 +795,30 @@ mark {
   font-size: 17px;
   font-weight: 600;
 }
+.chapters {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+}
 .list .chapter {
+  display: grid;
+  gap: 10px;
+}
+.chapter-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.chapter-questions {
+  display: grid;
+  gap: 8px;
+}
+.chapter-questions .button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
 }
 
 /* Asking */
@@ -988,6 +1010,9 @@ mark {
     padding: 0;
     border: 0;
     background: none;
+  }
+  .chapter-head {
+    flex-wrap: wrap;
   }
   .turn {
     grid-template-columns: minmax(0, 1fr);
