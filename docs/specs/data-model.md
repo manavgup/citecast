@@ -212,7 +212,10 @@ Jobs use `workers/queue.py` as it is. Each has a slow part, and one commit that 
 3. A job that used up its tries is `failed` in the queue. Whoever reads the podcast's status sees that, and sets `making.status` to `failed` with a reason (as `give_up_stuck` does for questions).
 4. No job holds a database transaction open while it waits for a model or a voice.
 
-**One change to existing code.** `publish_if_ready` in `api/speech/audio_jobs.py` publishes an episode as soon as its audio exists. That stays true only for a version with no `making` row. Every other version is published by a person (ES-07).
+**Two changes to existing code**
+
+- `publish_if_ready` in `api/speech/audio_jobs.py` publishes an episode as soon as its audio exists. That stays true only for a version with no `making` row. Every other version is published by a person (ES-07).
+- A row in `chapter_audio` can never change, but an edited line needs a new chapter file. Add a column `lines text not null default ''`, a hash of the chapter's lines in order, to its primary key. Readers take the newest row. A published version gets no more rows.
 
 ## 4. Where the code goes
 

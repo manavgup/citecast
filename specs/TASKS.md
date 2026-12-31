@@ -151,8 +151,13 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
 
 - [ ] **M8.1** Write and approve ES-04 Documents, ES-05 Grounding, ES-06 Episodes and ES-07 Review. Draw B1 to B4, B12 (empty states), B14 and B18. Cover C8 in ES-06.
 - [ ] **M8.2** Upload and parse, with ready, part read and failed states. *Check:* a scanned PDF, a table, speaker notes and a damaged file.
-- [ ] **M8.3** Collection view with document states.
-- [ ] **M8.4** Search by meaning and keyword. *Check:* known passages are found for 30 test questions.
+  - [ ] **M8.17** Tables, and adding files with kinds, limits and collections. *Check:* T-DOC-01.
+  - [ ] **M8.18** Readers for the five kinds, and passages. *Check:* T-DOC-02 and T-DOC-04.
+  - [ ] **M8.19** States, missing pages, confirming, and harmful files. *Check:* T-DOC-03 and T-DOC-11.
+  - [ ] **M8.20** Versions, pins and "Source updated". *Check:* T-DOC-05.
+  - [ ] **M8.21** Access and deleting. *Check:* T-DOC-08 and T-DOC-09.
+- [ ] **M8.3** Collection view with document states. *Check:* T-DOC-12.
+- [ ] **M8.4** Search by meaning and keyword. *Check:* known passages are found for 30 test questions, T-DOC-06.
 - [ ] **M8.5** Claims with quotes, conditions and must-keep marks. *Check:* every quote exists in its source.
 - [ ] **M8.6** Checks in code, then by model, then for dropped conditions. *Check:* 30 rules with exceptions.
 - [ ] **M8.7** Length limits by persona. *Check:* the worked examples in the product spec, and D-4.
@@ -163,7 +168,8 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
 - [ ] **M8.12** Making-progress view, with stop, needs you and recovery.
 - [ ] **M8.13** Script review view: approve, edit, cut, use suggestion. *Check:* editing one line renders one line.
 - [ ] **M8.14** Publication view and versions.
-- [ ] **M8.15** Source viewer with the passage marked.
+- [ ] **M8.15** Source viewer with the passage marked. *Check:* T-DOC-10.
+- [ ] **M8.22** Measure with real documents and a real search model. *Check:* T-DOC-07 and T-DOC-13. Needs the owner's model.
 - [ ] **M8.16** Gate: a 10-minute and a 45-minute episode; 100 sampled lines, none unsupported; no dropped exception.
 
 ## M9. Live questions (phase 3)
