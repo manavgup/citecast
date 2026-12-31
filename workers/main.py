@@ -16,6 +16,7 @@ from api.database import engine
 from api.documents.jobs import embed_passages, read_document
 from api.playback.answers import answer
 from api.speech.audio_jobs import answer_audio, chapter_audio, voice_audio
+from api.writing.claims import extract_claims
 from workers.queue import Handler, Pool, work
 
 HANDLERS: dict[Pool, dict[str, Handler]] = {
@@ -26,6 +27,7 @@ HANDLERS: dict[Pool, dict[str, Handler]] = {
         "voice_audio": voice_audio,
         "read_document": read_document,
         "embed_passages": embed_passages,
+        "extract_claims": extract_claims,
     },
 }
 
