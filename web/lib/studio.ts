@@ -450,7 +450,8 @@ const REFUSALS: Record<string, string> = {
   fixed: "This line says that the episode is AI-generated, so it stays.",
   needs_you: "This line has to be put right first.",
   lines_not_approved: "Some lines are not approved yet.",
-  being_checked: "An edited line is still being checked. Try again in a moment.",
+  being_checked:
+    "An edited line is still being checked. Try again in a moment.",
   needs_a_reviewer: "Someone else has to approve the script first.",
   script_not_approved: "The script is not approved yet.",
   outline_not_approved: "The outline is not approved.",
