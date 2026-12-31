@@ -45,7 +45,7 @@ ITEM = re.compile(
     r"""
     (?P<iso>\b\d{4}-\d\d-\d\d\b)
     | (?P<code>[A-Za-z]+\d[\w]*)                       # CET1 and Q4 are names, not numbers
-    | (?P<money>(?:US|CA|C|A)?\$|€|£)?\s?
+    | (?:(?P<money>(?:US|CA|C|A)?\$|€|£)\s?)?
       (?P<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)
       (?:(?P<scale>[KkMmBbTt][MmNn]?)(?![A-Za-z]))?(?P<percent>\s?%)?
     | (?P<word>[^\W\d_]+)

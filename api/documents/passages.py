@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 LONGEST = 200  # words
+PARAGRAPH = 5  # words. Anything shorter is a label
 Kind = Literal["text", "table", "notes"]
 LeftOut = Literal["contents", "repeated", "references"]
 REFERENCES = re.compile(r"[\d.\s]*(references|bibliography|works cited)\s*:?", re.I)
@@ -78,16 +79,22 @@ def is_contents(lines: list[str]) -> bool:
     return len(numbers) >= 4 and len(numbers) > len(lines) / 2 and numbers == sorted(numbers)
 
 
-def repeated_lines(pages: list[list[str]]) -> set[str]:
+def repeated_lines(pages: list[tuple[int, list[str]]]) -> set[str]:
     """Page headers and footers. Numbers may differ, because of "Page 3 of 10"."""
     edges = Counter(
-        key for lines in pages for key in {same(line) for line in [*lines[:2], *lines[-2:]]}
+        key
+        for number, lines in pages
+        for key in {same(line, number) for line in [*lines[:2], *lines[-2:]]}
     )
     return {key for key, count in edges.items() if count >= max(3, len(pages) / 2)}
 
 
-def same(line: str) -> str:
-    return re.sub(r"\d+", "#", line.casefold())
+def same(line: str, page: int) -> str:
+    """Two lines with the same result are the same header or footer. A number alone is a value
+    from a chart, unless it is the number of the page."""
+    if re.search(r"[^\W\d]", line):
+        return re.sub(r"\d+", "#", line.casefold())
+    return "#" if line == str(page) else f"{page}: {line}"
 
 
 def cut(pages: Iterable[Page]) -> list[Passage]:
@@ -110,7 +117,9 @@ def cut(pages: Iterable[Page]) -> list[Passage]:
                 continue
             left_out = block.left_out or ("references" if references is not None else None)
             key = block.text.casefold()
-            if left_out is None and block.kind == "text" and key in seen:
+            # A few words that come back are labels in charts, such as "2026".
+            whole = block.kind == "text" and len(key.split()) >= PARAGRAPH
+            if left_out is None and whole and key in seen:
                 left_out = "repeated"
             seen.add(key)
             waiting += [Piece(block.kind, left_out, text) for text in _short(block)]

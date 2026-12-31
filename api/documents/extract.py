@@ -20,11 +20,12 @@ import sys
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from itertools import pairwise
 from typing import Any
 
 from api.documents.passages import (
+    PARAGRAPH,
     Block,
     Page,
     clean,
@@ -39,6 +40,7 @@ MOST_PAGES = 1000
 UNPACKED, PARTS = 500_000_000, 5000
 MEMORY = 2_000_000_000
 FEW_WORDS = 5
+LONGEST_HEADING = 20  # words
 BULLET = re.compile(r"([•▪◦‣●○■–—*-]|\(?(\d{1,2}|[a-z])[.)])\s")
 NUMBERED_HEADING = re.compile(r"\d{1,2}(\.\d{1,2})*\.?\s+[A-Z][^.!?]*")
 MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
@@ -124,6 +126,27 @@ def _is_heading(line: Line, body: float) -> bool:
     return line.size >= body * 1.15 or (line.size >= body * 0.98 and line.bold and not numbered)
 
 
+def _headings(lines: list[Line], body: float, far: float) -> set[int]:
+    """Lines in large or bold letters, unless they are part of a whole paragraph of them."""
+    found: set[int] = set()
+    run: list[Line] = []
+    for line in [*lines, None]:
+        before = run[-1] if run else None
+        if before and (
+            line is None
+            or line.size != before.size
+            or line.y is None
+            or before.y is None
+            or not 0 <= before.y - line.y <= max(far, line.size * 1.6)
+        ):
+            if sum(len(one.text.split()) for one in run) <= LONGEST_HEADING:
+                found |= {id(one) for one in run if _is_heading(one, body)}
+            run = []
+        if line:
+            run.append(line)
+    return found
+
+
 def _numbers(line: str) -> bool:
     words = line.split()
     return len(words) > 1 and sum(bool(re.search(r"\d", word)) for word in words) >= len(words) / 2
@@ -133,10 +156,11 @@ def _paragraphs(lines: list[Line], body: float) -> Iterator[Block]:
     gaps = [
         a.y - b.y
         for a, b in pairwise(lines)
-        if a.y is not None and b.y is not None and 0 < a.y - b.y < body * 4
+        if a.y is not None and b.y is not None and body * 0.9 <= a.y - b.y < body * 4
     ]
-    # Not the middle one, because a page of short paragraphs has more wide gaps than narrow ones.
-    usual = sorted(gaps)[len(gaps) // 4] if gaps else body * 1.2
+    # The smallest one, because a page of short paragraphs has more wide gaps than narrow ones.
+    usual = min(gaps, default=body * 1.2)
+    headings = _headings(lines, body, usual * 1.4)
     group: list[Line] = []
     heading: Line | None = None
 
@@ -152,7 +176,7 @@ def _paragraphs(lines: list[Line], body: float) -> Iterator[Block]:
         before = group[-1] if group else heading
         gap = before.y - line.y if before and before.y is not None and line.y is not None else 0
         far = gap > usual * 1.4 or gap < -body
-        if _is_heading(line, body):
+        if id(line) in headings:
             yield from finish()
             if heading and not far and heading.size == line.size:
                 # A heading that runs over two lines.
@@ -173,6 +197,13 @@ def _paragraphs(lines: list[Line], body: float) -> Iterator[Block]:
         yield Block(heading.text, "heading", -round(heading.size * 2))
 
 
+def _label(block: Block) -> Block:
+    """On a page with a chart, nobody can tell which number a short label belongs to. As a table,
+    it gets a warning when a line rests on it."""
+    short = block.kind == "text" and len(block.text.split()) < PARAGRAPH
+    return replace(block, kind="table") if short else block
+
+
 def read_pdf(data: bytes) -> list[Page]:
     from pypdf import PasswordType, PdfReader
 
@@ -189,20 +220,22 @@ def read_pdf(data: bytes) -> list[Page]:
         for line in page.lines:
             sizes[line.size] += len(line.text)
     body = sizes.most_common(1)[0][0]
-    repeated = repeated_lines([[line.text for line in page.lines] for page in pages])
+    repeated = repeated_lines([(p.number, [line.text for line in p.lines]) for p in pages])
     result: list[Page] = []
     for page in pages:
         last = len(page.lines) - 2
         edge = [
             line
             for n, line in enumerate(page.lines)
-            if (n < 2 or n >= last) and same(line.text) in repeated
+            if (n < 2 or n >= last) and same(line.text, page.number) in repeated
         ]
         rest = [line for line in page.lines if not any(line is one for one in edge)]
         if is_contents([line.text for line in rest]):
             blocks = [Block("\n".join(line.text for line in rest), left_out="contents")]
         else:
             blocks = list(_paragraphs(rest, body))
+            if sum(re.search(r"[^\W\d]", line.text) is None for line in rest) >= 3:
+                blocks = [_label(block) for block in blocks]
         if edge:
             blocks.append(Block("\n".join(line.text for line in edge), left_out="repeated"))
         result.append(Page(page.number, blocks, page.missing))

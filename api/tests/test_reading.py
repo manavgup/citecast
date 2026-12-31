@@ -249,6 +249,32 @@ def test_what_does_not_count_as_usable_is_marked() -> None:
     assert sum(len(text.split()) for text in used) == 27 + 8 + 5
 
 
+def test_a_chart_keeps_its_numbers_and_is_marked() -> None:
+    """The years come back on every page, and only the last number is the number of the page."""
+    chart = ["2025", "", "66.6", "", "2026", "", "72.2"]
+    pages = [[*chart, "", str(number)] for number in (1, 2, 3)]
+    found = read("pdf", files.pdf([*pages, [*FILLER, "", *chart]]))
+    assert shown(found) == [
+        *[
+            row
+            for page in (1, 2, 3)
+            for row in (
+                (page, None, "table", None, "2025 66.6 2026 72.2"),
+                (page, None, "text", "repeated", str(page)),
+            )
+        ],
+        (4, None, "text", None, " ".join(FILLER)),
+        (4, None, "table", None, "2025\n66.6\n2026\n72.2"),
+    ]
+
+
+def test_a_paragraph_in_large_letters_is_not_a_heading() -> None:
+    large = [(f"These words go on and on over line {n} of the page", 16.0) for n in range(4)]
+    found = read("pdf", files.pdf([[("Notice", 24.0), "", *large, "", *FILLER, *FILLER]]))
+    assert {p.heading for p in found.passages} == {"Notice"}
+    assert "over line 3 of the page" in found.passages[0].text
+
+
 def test_a_table_of_rising_numbers_is_not_a_contents_page() -> None:
     rows = ["Plan A costs 40 and pays 90", "Plan B costs 90 and pays 20"] * 3
     assert all(p.left_out is None for p in read("pdf", files.pdf([rows + FILLER])).passages)
