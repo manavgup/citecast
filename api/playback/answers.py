@@ -129,6 +129,11 @@ def answer(payload: dict[str, Any]) -> Commit:
             return lambda c: _finish(c, question, "text_only", {"text": said})
         case "not_covered":
             result = {"reason": "not_in_documents", "text": said, "lines": found["lines"]}
+            try:
+                # Made ahead in the episode's own voices. The listener may have chosen others.
+                _make_audio(templates, row.voices)
+            except SpeechError as error:
+                log.warning("Question %s keeps the old voice: %s", question, type(error).__name__)
             return lambda c: _finish(c, question, "not_covered", result)
         case "slow" if not payload.get("waited"):
             key = f"answer:{question}:slow"

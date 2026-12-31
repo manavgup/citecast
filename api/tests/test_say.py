@@ -192,14 +192,18 @@ def test_bad_settings_are_refused() -> None:
 def test_audio_that_failed_can_be_made_again(
     studio: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(*_: object) -> None:
+    def broken(*_: object, **__: object) -> None:
         raise RejectedError("Broken")
 
     with monkeypatch.context() as patch:
         patch.setattr(audio_jobs, "render", broken)
         patch.setattr(queue, "RETRY_SECONDS", {"live": 0, "background": 0})
         version = listening.publish(studio)
-    states = text("select state, count(*) from job group by state order by state")
+    # The episode's own jobs. The voices' previews are made by others.
+    states = text(
+        "select state, count(*) from job where kind <> 'catalogue_audio'"
+        " group by state order by state"
+    )
     published = text("select published_at is not null from episode_version where id = :v")
     with studio.connect() as connection:
         assert [tuple(row) for row in connection.execute(states)] == [("failed", 4)]

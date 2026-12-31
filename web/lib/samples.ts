@@ -131,6 +131,9 @@ export class SilentSound implements Sound {
   onHeld: Sound["onHeld"] = () => {};
   onEnd: Sound["onEnd"] = () => {};
   onTrouble: Sound["onTrouble"] = () => {};
+  onWait: Sound["onWait"] = () => {};
+  /** The network is too slow to go on. */
+  slow = false;
   playing = false;
   rate = 1;
   heard: Heard = { index: 0, word: 0, time: 0 };
@@ -149,9 +152,15 @@ export class SilentSound implements Sound {
   }
   play() {
     this.playing = true;
+    this.onWait(this.slow);
   }
   pause() {
     this.playing = false;
+    this.onMove(this.heard);
+  }
+  setSlow(slow: boolean) {
+    this.slow = slow;
+    if (this.playing) this.onWait(slow);
   }
   go(index: number, time: number) {
     this.stop = null;
@@ -169,7 +178,7 @@ export class SilentSound implements Sound {
 
   /** Finishes the sentence that is playing. */
   finishLine() {
-    if (!this.playing) return;
+    if (!this.playing || this.slow) return;
     const { index } = this.heard;
     this.played.push(this.lines[index]?.key ?? "");
     const next = this.lines[index + 1];
