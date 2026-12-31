@@ -1,0 +1,87 @@
+import type { Episode, Playlist, Position, Question } from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly detail: Record<string, unknown>,
+  ) {
+    super(code);
+  }
+}
+
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  keepalive = false,
+): Promise<T> {
+  let answer: Response;
+  try {
+    answer = await fetch(`/api${path}`, {
+      method,
+      keepalive,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "offline", {});
+  }
+  if (!answer.ok) {
+    const told = (await answer.json().catch(() => ({}))) as {
+      detail?: Record<string, unknown>;
+    };
+    const detail = told.detail ?? {};
+    throw new ApiError(answer.status, String(detail.code ?? "failed"), detail);
+  }
+  return (answer.status === 204 ? undefined : await answer.json()) as T;
+}
+
+export const api = {
+  signIn: (name: string, password: string) =>
+    call<void>("POST", "/sessions", { name, password }),
+  signOut: () => call<void>("DELETE", "/sessions"),
+  me: () => call<{ name: string }>("GET", "/me"),
+  episodes: () =>
+    call<{ episodes: Episode[] }>("GET", "/episodes").then((r) => r.episodes),
+  open: (version: string) =>
+    call<{ branch_id: string }>(
+      "POST",
+      `/episode-versions/${encodeURIComponent(version)}/branch`,
+    ).then((r) => r.branch_id),
+  playlist: (branch: string) =>
+    call<Playlist>("GET", `/branches/${branch}/playlist`),
+  ask: (
+    branch: string,
+    body: {
+      request_id: string;
+      branch_version: number;
+      text: string;
+      anchor: Position;
+    },
+  ) =>
+    call<{ question_id: string }>("POST", `/branches/${branch}/questions`, {
+      ...body,
+      input: "text",
+    }).then((r) => r.question_id),
+  question: (id: string) => call<Question>("GET", `/questions/${id}`),
+  cancel: (id: string) =>
+    call<{ state: Question["state"] }>("POST", `/questions/${id}/cancel`),
+  retry: (id: string) => call<unknown>("POST", `/questions/${id}/retry`),
+  remove: (id: string, version: number, followups: boolean) =>
+    call<unknown>(
+      "DELETE",
+      `/questions/${id}?branch_version=${version}&include_followups=${followups}`,
+    ),
+  progress: (branch: string, device: string) =>
+    call<{ position: Position | null }>(
+      "GET",
+      `/branches/${branch}/progress?device_id=${device}`,
+    ).then((r) => r.position),
+  saveProgress: (
+    branch: string,
+    body: { position: Position; percent: number; device_id: string },
+  ) => call<void>("PUT", `/branches/${branch}/progress`, body, true),
+};
+
+export type Api = typeof api;

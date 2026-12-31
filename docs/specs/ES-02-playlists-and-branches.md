@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.5, 2026-12-31. Section 7.3 gives the order of follow-ups and of questions where chapters meet (D27), and says that each question has its own segment versions |
+| Version | 0.6, 2026-12-31. Section 8 returns the words, word times, sources and questions with the playlist, which the player could not get before (D29). 0.5 gave the order of follow-ups and of questions where chapters meet (D27) |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -297,6 +297,9 @@ JSON over HTTPS. Every call needs a signed-in user.
 | `DELETE /questions/{id}?branch_version=&include_followups=` | Remove |
 | `PUT /branches/{id}/voices` | Change voices |
 | `GET /branches/{id}/events` | Server-sent events |
+| `GET /episodes` | The newest published version of each episode, with this listener's progress |
+
+Saving and reading the listener's place is in ES-01 section 7.
 
 ### Ask
 
@@ -321,7 +324,10 @@ Returns `202` with `{ "question_id": "...", "state": "captured" }`.
   "version": 7,
   "episode_version_id": "...",
   "title": "Your first change, from spec to pull request",
-  "chapters": [{ "number": 1, "title": "Write the spec" }],
+  "chapters": [
+    { "number": 1, "title": "Write the spec",
+      "audio": { "url": "...", "starts": { "0d2f...": 3120 } } }
+  ],
   "voices": { "host_a": "warm", "host_b": "bright" },
   "items": [
     {
@@ -333,13 +339,22 @@ Returns `202` with `{ "question_id": "...", "state": "captured" }`.
       "sentences": [0, 2],
       "question_id": null,
       "reviewed": true,
-      "render": { "id": "...", "url": "...", "timings_url": "...", "voice": "warm" }
+      "render": { "id": "...", "url": "...", "voice": "warm", "duration_ms": 18400,
+        "sentences": [ "the sentences of the timings file, ES-03 section 5" ] }
     }
-  ]
+  ],
+  "segments": { "0d2f...": [ "its sentences, section 4.1" ] },
+  "passages": { "span_41": { "source": "...", "page": 6, "text": "...", "url": "..." } },
+  "suggestions": ["What counts as a standard change?"],
+  "questions": [ "every question on this copy, as GET /questions/{id} returns it" ]
 }
 ```
 
-`reviewed` is false for every live answer. Audio addresses are short-lived and tied to the listener.
+`reviewed` is false for every live answer. Audio addresses are short-lived and tied to the listener. A chapter's `audio` is its script in one file, and `starts` gives the place of each line in milliseconds. It is null while the file for the chosen voices does not exist. Word times come with the playlist, so opening an episode does not need one more request for each line.
+
+Until documents have tables (ES-04), `passages` and `suggestions` come from the hand-written episode.
+
+A question has its `state`, `text`, `anchor` and `result`. For `not_covered`, the `result` gives the reason, and `say` lists what the hosts say, with audio. None of that joins the playlist.
 
 ### Events
 

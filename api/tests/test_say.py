@@ -1,0 +1,128 @@
+"""How the script is read aloud, and what an engine must return (ES-03 sections 3 and 5)."""
+
+import pytest
+
+from api.episodes import sample
+from api.speech import audio
+from api.speech.contract import (
+    BadOutputError,
+    RejectedError,
+    SpeechRequest,
+    SpeechResult,
+    SpokenWord,
+    check,
+)
+from api.speech.fake import FakeProvider
+from api.speech.kokoro import KokoroProvider
+from api.speech.say import CannotSayError, say
+from api.speech.settings import read, settings
+
+WORDS = {"CET1": "C E T one", "CI/CD": "C I C D", "U.S.": "U S", "ROE": "R O E"}
+
+
+@pytest.mark.parametrize(
+    ("script", "spoken"),
+    [
+        ("$72.2 billion, up 8%", "seventy-two point two billion dollars, up eight percent"),
+        ("$22,847 million.", "twenty-two thousand eight hundred and forty-seven million dollars."),
+        ("$1 billion", "one billion dollars"),
+        ("$1 and $4.50", "one dollar and four dollars and fifty cents"),
+        ("$1.2 or $3.05", "one point two dollars or three dollars and five cents"),
+        ("2,600 people in 2026", "two thousand six hundred people in twenty twenty-six"),
+        ("2000, 2007, 1905", "two thousand, two thousand seven, nineteen oh five"),
+        ("12.5% to 13.05%", "twelve point five percent to thirteen point zero five percent"),
+        ("The CET1's path", "The C E T one's path"),
+        ("CI/CD, ROE?", "C I C D, R O E?"),
+        ("the U.S. market.", "the U S market."),
+        ('"Yes," he (really) said…', "Yes, he really said…"),
+        ("don’t stop", "don't stop"),
+        ("1,083 and 5 million", "one thousand eighty-three and five million"),
+    ],
+)
+def test_script_words_become_spoken_words(script: str, spoken: str) -> None:
+    result = say(tuple(script.split()), WORDS)
+    assert result.text == spoken
+    assert len(result.counts) == len(script.split())
+    assert sum(result.counts) == len(spoken.split())
+    assert min(result.counts) >= 1
+
+
+@pytest.mark.parametrize("word", ["A/B", "3x", "--", "US$3", "50¢", "~330", "Q4", "1.2.3"])
+def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
+    with pytest.raises(CannotSayError):
+        say((word,), {})
+
+
+def test_the_local_voices_know_every_word_of_the_samples() -> None:
+    """Without the model file: only the part that turns words into sounds."""
+    reader = KokoroProvider()
+    for file in sample.FILES:
+        episode = sample.read(file)
+        lines = [line for chapter in episode.chapters for line in chapter.segments]
+        for line in [*lines, *(line for answer in episode.answers for line in answer.lines)]:
+            for sentence in line.sentences:
+                text = say(tuple(sentence[0].split()), settings().pronunciations).text
+                assert len(reader._sounds(text)) == len(text.split())  # pyright: ignore[reportPrivateUsage]
+
+
+def test_an_unknown_word_is_refused() -> None:
+    with pytest.raises(RejectedError, match="Zqxv"):
+        KokoroProvider()._sounds("Hello Zqxv.")  # pyright: ignore[reportPrivateUsage]
+
+
+REQUEST = SpeechRequest("one two", "low")
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        (SpokenWord(0, 10),),
+        (SpokenWord(20, 30), SpokenWord(0, 10)),
+        (SpokenWord(0, 10), SpokenWord(10, 999_999)),
+        (SpokenWord(0, 10), SpokenWord(30, 20)),
+    ],
+)
+def test_wrong_times_are_refused(words: tuple[SpokenWord, ...]) -> None:
+    good = FakeProvider().synthesize(REQUEST)
+    check(REQUEST, good)
+    with pytest.raises(BadOutputError):
+        check(REQUEST, SpeechResult(good.samples, words))
+    with pytest.raises(BadOutputError):
+        check(REQUEST, SpeechResult(bytes(len(good.samples)), good.words))
+
+
+def test_every_line_gets_the_same_loudness_and_silence() -> None:
+    made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
+    quiet = bytes(24_000) + made.samples
+    late = tuple(SpokenWord(w.start_ms + 500, w.end_ms + 500) for w in made.words)
+    done = audio.finish(quiet, late)
+    loudness, peak = audio.measure(done.samples)
+    assert loudness == pytest.approx(audio.LOUDNESS, abs=1)
+    assert peak <= audio.PEAK
+    # Half a second of silence at the start is gone, and the word times moved with it.
+    assert done.words[0].start_ms <= audio.START_MS + 1
+    assert done.duration_ms == pytest.approx(
+        done.words[-1].end_ms + audio.END_MS, abs=audio.START_MS
+    )
+    with pytest.raises(BadOutputError):
+        audio.finish(bytes(48_000), late)
+
+
+def test_the_file_for_the_player_is_as_long_as_the_sound() -> None:
+    made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
+    file = audio.for_player(made.samples)
+    assert file == audio.for_player(made.samples), "The same sound is the same file"
+    assert file[4:8] == b"ftyp"
+
+
+def test_bad_settings_are_refused() -> None:
+    voice = {"label": "A", "licence": "MIT", "fake": "low"}
+    good = {"provider": "fake", "voices": {"warm": voice}, "pronunciations": {}}
+    assert read(good, None).voice("warm") == "low"
+    with pytest.raises(RejectedError):
+        read(good, None).voice("other")
+    for voices in ({"a": voice, "b": voice}, {"a": voice | {"licence": ""}}):
+        with pytest.raises(ValueError):
+            read(good | {"voices": voices}, None)
+    with pytest.raises(ValueError):
+        read(good, "unknown")

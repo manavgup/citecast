@@ -10,7 +10,10 @@ x-python: &python
     FILES_DIR: /files
     FILE_SIGNING_KEY: local-machine-only-not-a-secret-0000
     ALLOW_INSECURE_COOKIE: "true"
-  volumes: ["files:/files"]
+    # "fake" plays tones. "make voices" fetches the real ones, and "make start" then uses them.
+    SPEECH_PROVIDER: ${SPEECH_PROVIDER:-fake}
+    SPEECH_FILES: /speech
+  volumes: ["files:/files", "./speech-files:/speech:ro"]
 
 services:
   db:

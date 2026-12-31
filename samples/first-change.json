@@ -52,5 +52,45 @@
         { "id": "c3-05", "speaker": "host_b", "sentences": [["Undo first, then investigate."], ["For a fuller method, see the link in this chapter."]] }
       ]
     }
+   ],
+  "answers": [
+    {
+      "asks": ["What counts as a standard change?", "What is a standard change?"],
+      "suggest": true,
+      "lines": [
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["What counts as a standard change?"]] },
+        { "speaker": "host_a", "origin": "answer", "sentences": [["One that is on the pre-approved list.", "p3"], ["It must be low risk, done before, and already tested.", "p3"]] },
+        { "speaker": "host_b", "origin": "bridge", "sentences": [["Got it. Back to the episode."]] }
+      ]
+    },
+    {
+      "asks": ["Who keeps the pre-approved list?"],
+      "kind": "not_covered",
+      "suggest": true,
+      "lines": [
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["Who keeps the pre-approved list?"]] },
+        { "speaker": "host_a", "origin": "answer", "sentences": [["The policy does not say."]] }
+      ]
+    },
+    {
+      "asks": ["Who has to review my change?"],
+      "kind": "slow",
+      "lines": [
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["Who has to review my change?"]] },
+        { "speaker": "host_a", "origin": "answer", "sentences": [["Two people, and one of them must not have worked on it.", "p4"]] },
+        { "speaker": "host_b", "origin": "bridge", "sentences": [["Thanks. Back to the episode."]] }
+      ]
+    },
+    {
+      "asks": ["How long do I watch a release?"],
+      "kind": "text_only",
+      "lines": [
+        { "speaker": "host_a", "origin": "answer", "sentences": [["Watch it for 30 minutes after release.", "p6"]] }
+      ]
+    },
+    { "asks": ["What happens when everything breaks?"], "kind": "failed" }
   ]
 }

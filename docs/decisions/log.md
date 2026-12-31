@@ -33,6 +33,9 @@ D1 to D24 were approved by Manav Gupta on 2026-12-30. Later entries are approved
 | D25 | Every pull request has an evidence page with pictures of the app, logs and test results from its own run | Manav can see what changed without running it |
 | D26 | The first real episode is made from RBC's public Q4 2026 strategic update (https://www.rbc.com/investor-relations/_assets-custom/pdf/2026q4strategicupdate.pdf). The PDF is linked, not copied into this repository | A real document, with charts, footnotes and forward-looking statements that the hosts must handle correctly |
 | D27 | Follow-ups to one question play in the order they were asked, each followed by its own follow-ups. Where two chapters meet, the earlier chapter's question goes first, even if it was asked later | Changes ES-02 7.3, which put the earlier question first everywhere. That would let one chapter's answer play inside the next chapter |
+| D28 | Kokoro runs inside the worker, with Misaki for pronunciation. This replaces the separate Kokoro-FastAPI service and eSpeak | One part fewer to run, word times from the model itself, no GPL code, and an unknown word stops a line instead of being guessed |
+| D29 | The playlist comes with its words, word times, sources and questions in one answer | The spec gave the player no way to get the words. One request instead of one for each line |
+| D30 | The demonstration episode is built early, on the real backend. Its script and answers are written ahead of time, and only wordings on the list are answered | Manav can judge the experience before the rest is built. A near match could answer the wrong question |
 
 ## Open
 

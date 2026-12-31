@@ -38,8 +38,8 @@ def main() -> None:
     with engine().connect() as connection:
         query = """
             select b.id from branch b join episode_version v on v.id = b.episode_version_id
-            where b.listener_id is null and v.published_at is not null
-            order by v.published_at desc limit 1
+            where b.listener_id is null and v.title like 'Your first change%'
+            order by v.number desc limit 1
         """
         master: UUID = connection.execute(text(query)).scalar_one()
         original = Playlist(read_items(connection, master))

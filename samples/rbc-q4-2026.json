@@ -1,0 +1,646 @@
+{
+  "about": "A demonstration episode, written by hand from RBC's public slides. It is not made or approved by RBC, and it is not investment advice.",
+  "slug": "rbc-q4-2026",
+  "title": "RBC's Q4 2026 strategy, in four minutes",
+  "voices": {
+    "host_a": "warm",
+    "host_b": "bright"
+  },
+  "sources": [
+    {
+      "id": "deck",
+      "title": "RBC strategic update, Q4 2026",
+      "url": "https://www.rbc.com/investor-relations/_assets-custom/pdf/2026q4strategicupdate.pdf",
+      "passages": [
+        {
+          "id": "p1",
+          "page": 1,
+          "heading": "Strategic Update",
+          "text": "All amounts are in Canadian dollars, unless otherwise specified."
+        },
+        {
+          "id": "p2",
+          "page": 2,
+          "heading": "Caution regarding forward looking statements",
+          "text": "We caution readers not to place undue reliance on our forward-looking statements as a number of risk factors could cause our actual results to differ materially."
+        },
+        {
+          "id": "p4s",
+          "page": 4,
+          "heading": "Strong results in 2026: revenue by segment",
+          "text": "2025 $66.6BN, 2026 $72.2BN, +8%. In 2026: Wealth Management 25.0, Personal Banking 20.9, Capital Markets 16.1, Commercial Banking 8.9."
+        },
+        {
+          "id": "p4g",
+          "page": 4,
+          "heading": "Strong results in 2026: revenue by geography",
+          "text": "2026, $BN: Canada 45.7, United States 18.8, Other International 7.7."
+        },
+        {
+          "id": "p5",
+          "page": 5,
+          "heading": "Tracking ahead of most of our Investor Day targets",
+          "text": "Return on Equity 2026: 17.4% Reported, 17.6% Adjusted."
+        },
+        {
+          "id": "p6",
+          "page": 6,
+          "heading": "Medium-term objectives",
+          "text": "7%+ Diluted EPS growth. 17%+ Return on Equity."
+        },
+        {
+          "id": "p6c",
+          "page": 6,
+          "heading": "Medium-term objectives: capital",
+          "text": "Capital ratios (CET1 ratio) 13.3%, +220 bps above regulatory minimum of 11.1%. Expect the CET1 ratio to trend toward the mid-point of our 12.5%-13.5% range over time."
+        },
+        {
+          "id": "p10v",
+          "page": 10,
+          "heading": "Reimagining the Bank by embedding AI across the Enterprise",
+          "text": "Incremental enterprise value generated from AI: 2026 ~$330MM, 2027 Target $700MM to $1BN."
+        },
+        {
+          "id": "p10c",
+          "page": 10,
+          "heading": "Technology & Operations: AI-Assisted Coding",
+          "text": "87MM lines of code generated. 1.2MM+ hours liberated."
+        },
+        {
+          "id": "p10f",
+          "page": 10,
+          "heading": "Personal Banking: Enhanced fraud detection",
+          "text": "Helped drive a 13% reduction in digital fraud losses."
+        },
+        {
+          "id": "p10a",
+          "page": 10,
+          "heading": "Personal Banking: AI-Assisted Advisor",
+          "text": "2,600+ advisors with access to AI tools driving 10-20% productivity gains."
+        },
+        {
+          "id": "p10b",
+          "page": 10,
+          "heading": "Capital Markets: AidenBanker",
+          "text": "50% faster Pitchbook creation."
+        },
+        {
+          "id": "p10i",
+          "page": 10,
+          "heading": "First-mover Advantage",
+          "text": "2026 Evident AI Index: #1 Canada, #3 Globally."
+        },
+        {
+          "id": "p11",
+          "page": 11,
+          "heading": "Accelerating our momentum in our U.S. Region",
+          "text": "Net income (US$BN): 2025 2.7, 2026 3.0. Prior year includes US$154MM in tax benefits."
+        },
+        {
+          "id": "p18i",
+          "page": 18,
+          "heading": "Further upside from strategic initiatives",
+          "text": "Create value from Artificial Intelligence. Expansion of U.S. Region. Build out Global Transaction Banking."
+        },
+        {
+          "id": "p18t",
+          "page": 18,
+          "heading": "Targeting Higher ROE",
+          "text": "Our performance in any given year is not limited to our medium-term objectives of 17%+ ROE and 7%+ diluted EPS growth."
+        },
+        {
+          "id": "p18r",
+          "page": 18,
+          "heading": "Potential Risks",
+          "text": "Macro Uncertainty, Trade Uncertainty, Market Volatility, Client Behaviour, Competitive Intensity, Geopolitical Risk, Interest Rate risk, Regulatory Changes."
+        },
+        {
+          "id": "p29",
+          "page": 29,
+          "heading": "End Notes, slide 6",
+          "text": "A medium-term (3-5 year) objective assumes a normal business environment."
+        },
+        {
+          "id": "p30v",
+          "page": 30,
+          "heading": "End Notes, slide 10, note 3",
+          "text": "Enterprise value generated from AI is incremental from fiscal 2024 and is measured by the annualized exit run-rate benefit in revenue, cost avoidance, expense savings, fraud reduction and lower cost of risk, net of investments."
+        },
+        {
+          "id": "p30b",
+          "page": 30,
+          "heading": "End Notes, slide 10, note 2",
+          "text": "Based on pilot deployment of AidenBanker."
+        },
+        {
+          "id": "p30i",
+          "page": 30,
+          "heading": "End Notes, slide 10, note 4",
+          "text": "AI Maturity Globally across 50 Financial Institutions. The Evident AI Index (October 2026)."
+        },
+        {
+          "id": "p35",
+          "page": 35,
+          "heading": "Glossary: Common equity tier 1 (CET1) ratio",
+          "text": "A risk-based capital measure calculated as CET1 capital divided by risk-weighted assets."
+        },
+        {
+          "id": "p38",
+          "page": 38,
+          "heading": "Non-GAAP measures and ratios",
+          "text": "Our results for all periods exclude the following adjusting items: amortization of acquisition-related intangibles."
+        },
+        {
+          "id": "p38c",
+          "page": 38,
+          "heading": "Non-GAAP measures and ratios",
+          "text": "Non-GAAP measures and ratios do not have any standardized meanings prescribed by GAAP, and therefore are unlikely to be comparable to similar measures disclosed by other financial institutions."
+        },
+        {
+          "id": "p39",
+          "page": 39,
+          "heading": "Calculation of Adjusted ROE, $ millions, 2026",
+          "text": "Adjusted net income available to common shareholders 23,103. Average common equity 129,800. Adjusted ROE 17.6%."
+        },
+        {
+          "id": "p40",
+          "page": 40,
+          "heading": "Adjusted net income, $ millions, 2026",
+          "text": "Adjusted net income available to common shareholders 22,847."
+        },
+        {
+          "id": "p40n",
+          "page": 40,
+          "heading": "Net income, $ millions, 2026",
+          "text": "Net income 23,103."
+        }
+      ]
+    }
+  ],
+  "links": [],
+  "chapters": [
+    {
+      "title": "The year in numbers",
+      "segments": [
+        {
+          "id": "c1-01",
+          "speaker": "host_b",
+          "sentences": [
+            ["This is an AI-generated episode, made from RBC's public strategic update of December 2026."],
+            ["It is a demonstration, not an RBC production, and it is not investment advice."]
+          ]
+        },
+        {
+          "id": "c1-02",
+          "speaker": "host_a",
+          "sentences": [
+            ["We have three questions."],
+            ["How did the year go, where does AI fit, and what could go wrong?"]
+          ]
+        },
+        {
+          "id": "c1-03",
+          "speaker": "host_b",
+          "sentences": [
+            ["Start with the year."],
+            ["How did it go?"]
+          ]
+        },
+        {
+          "id": "c1-04",
+          "speaker": "host_a",
+          "sentences": [
+            ["Total revenue was $72.2 billion, up 8% from 2025.", "p4s"],
+            ["Amounts are in Canadian dollars, unless we say otherwise.", "p1"]
+          ]
+        },
+        {
+          "id": "c1-05",
+          "speaker": "host_b",
+          "sentences": [
+            ["Where does that revenue come from?"]
+          ]
+        },
+        {
+          "id": "c1-06",
+          "speaker": "host_a",
+          "sentences": [
+            ["Wealth Management is the largest segment, at $25 billion.", "p4s"],
+            ["Personal Banking follows at $20.9 billion, then Capital Markets at $16.1 billion, and Commercial Banking at $8.9 billion.", "p4s"]
+          ]
+        },
+        {
+          "id": "c1-07",
+          "speaker": "host_b",
+          "sentences": [
+            ["And by country?"]
+          ]
+        },
+        {
+          "id": "c1-08",
+          "speaker": "host_a",
+          "sentences": [
+            ["Canada brings in $45.7 billion, which is more than half.", "p4g"],
+            ["The United States brings in $18.8 billion.", "p4g"]
+          ]
+        },
+        {
+          "id": "c1-09",
+          "speaker": "host_b",
+          "sentences": [
+            ["What about profit?"]
+          ]
+        },
+        {
+          "id": "c1-10",
+          "speaker": "host_a",
+          "sentences": [
+            ["Reported net income was $23.1 billion.", "p40n"],
+            ["Return on equity was 17.4% as reported, and 17.6% on an adjusted basis.", "p5"]
+          ]
+        },
+        {
+          "id": "c1-11",
+          "speaker": "host_b",
+          "sentences": [
+            ["What does adjusted mean here?"]
+          ]
+        },
+        {
+          "id": "c1-12",
+          "speaker": "host_a",
+          "sentences": [
+            ["It leaves out the amortization of intangibles from acquisitions.", "p38"],
+            ["The deck warns that adjusted figures are unlikely to be comparable with those of other banks.", "p38c"]
+          ]
+        },
+        {
+          "id": "c1-13",
+          "speaker": "host_b",
+          "sentences": [
+            ["So the two numbers are close, but they are not the same thing."]
+          ]
+        },
+        {
+          "id": "c1-14",
+          "speaker": "host_a",
+          "sentences": [
+            ["Exactly."],
+            ["Whenever you quote one, say which it is."]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Where AI fits",
+      "segments": [
+        {
+          "id": "c2-01",
+          "speaker": "host_b",
+          "sentences": [
+            ["Now the part I was waiting for."],
+            ["What does the deck say about AI?"]
+          ]
+        },
+        {
+          "id": "c2-02",
+          "speaker": "host_a",
+          "sentences": [
+            ["RBC puts the value it generated from AI at about $330 million in 2026.", "p10v"],
+            ["The target for 2027 is between $700 million and $1 billion.", "p10v"]
+          ]
+        },
+        {
+          "id": "c2-03",
+          "speaker": "host_b",
+          "sentences": [
+            ["Is that profit?"]
+          ]
+        },
+        {
+          "id": "c2-04",
+          "speaker": "host_a",
+          "sentences": [
+            ["Not quite."],
+            ["It adds up extra revenue, lower costs, less fraud and lower risk costs, after taking off the investment.", "p30v"],
+            ["And it is the yearly pace reached by the end of the year, not the amount earned during it.", "p30v"]
+          ]
+        },
+        {
+          "id": "c2-05",
+          "speaker": "host_b",
+          "sentences": [
+            ["That is an important footnote."],
+            ["Give me something concrete."]
+          ]
+        },
+        {
+          "id": "c2-06",
+          "speaker": "host_a",
+          "sentences": [
+            ["In technology and operations, AI-assisted coding generated 87 million lines of code.", "p10c"],
+            ["The deck says it freed up more than 1.2 million hours.", "p10c"]
+          ]
+        },
+        {
+          "id": "c2-07",
+          "speaker": "host_b",
+          "sentences": [
+            ["Lines of code measure volume, though, not value."]
+          ]
+        },
+        {
+          "id": "c2-08",
+          "speaker": "host_a",
+          "sentences": [
+            ["Fair point."],
+            ["Fraud is a clearer example."],
+            ["Better detection helped drive a 13% reduction in digital fraud losses.", "p10f"]
+          ]
+        },
+        {
+          "id": "c2-09",
+          "speaker": "host_b",
+          "sentences": [
+            ["And for bankers?"]
+          ]
+        },
+        {
+          "id": "c2-10",
+          "speaker": "host_a",
+          "sentences": [
+            ["More than 2,600 advisors have access to AI tools, with productivity gains of 10% to 20%.", "p10a"],
+            ["In Capital Markets, one tool made pitchbooks 50% faster to create.", "p10b"]
+          ]
+        },
+        {
+          "id": "c2-11",
+          "speaker": "host_b",
+          "sentences": [
+            ["Does everyone there have it?"]
+          ]
+        },
+        {
+          "id": "c2-12",
+          "speaker": "host_a",
+          "sentences": [
+            ["The deck does not say."],
+            ["The footnote says that figure comes from a pilot.", "p30b"]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Targets, and what could go wrong",
+      "segments": [
+        {
+          "id": "c3-01",
+          "speaker": "host_b",
+          "sentences": [
+            ["What is RBC aiming for next?"]
+          ]
+        },
+        {
+          "id": "c3-02",
+          "speaker": "host_a",
+          "sentences": [
+            ["Over the medium term, it wants diluted earnings per share to grow by at least 7%, and a return on equity of at least 17%.", "p6"]
+          ]
+        },
+        {
+          "id": "c3-03",
+          "speaker": "host_b",
+          "sentences": [
+            ["But return on equity is already above that."]
+          ]
+        },
+        {
+          "id": "c3-04",
+          "speaker": "host_a",
+          "sentences": [
+            ["It is.", "p5"],
+            ["The deck says a given year is not limited to those goals.", "p18t"],
+            ["It points to a higher return in 2027, but it does not give the number.", "p18t"]
+          ]
+        },
+        {
+          "id": "c3-05",
+          "speaker": "host_b",
+          "sentences": [
+            ["Where would the growth come from?"]
+          ]
+        },
+        {
+          "id": "c3-06",
+          "speaker": "host_a",
+          "sentences": [
+            ["It names three initiatives: value from AI, expansion in the United States, and Global Transaction Banking.", "p18i"]
+          ]
+        },
+        {
+          "id": "c3-07",
+          "speaker": "host_b",
+          "sentences": [
+            ["How is the United States doing?"]
+          ]
+        },
+        {
+          "id": "c3-08",
+          "speaker": "host_a",
+          "sentences": [
+            ["Net income there was 3 billion U.S. dollars, up from 2.7 billion a year earlier.", "p11"],
+            ["The earlier year also included a tax benefit.", "p11"]
+          ]
+        },
+        {
+          "id": "c3-09",
+          "speaker": "host_b",
+          "sentences": [
+            ["And the risks?"]
+          ]
+        },
+        {
+          "id": "c3-10",
+          "speaker": "host_a",
+          "sentences": [
+            ["The deck lists eight, including trade uncertainty, market volatility, interest rates and regulatory changes.", "p18r"],
+            ["It also says its medium-term goals assume a normal business environment.", "p29"]
+          ]
+        },
+        {
+          "id": "c3-11",
+          "speaker": "host_b",
+          "sentences": [
+            ["So these are goals, not promises."]
+          ]
+        },
+        {
+          "id": "c3-12",
+          "speaker": "host_a",
+          "sentences": [
+            ["Yes."],
+            ["The deck itself asks readers not to rely too heavily on its forward-looking statements.", "p2"]
+          ]
+        },
+        {
+          "id": "c3-13",
+          "speaker": "host_b",
+          "sentences": [
+            ["So that is the short version."],
+            ["Higher revenue, a growing bet on AI, and targets that depend on conditions."]
+          ]
+        },
+        {
+          "id": "c3-14",
+          "speaker": "host_a",
+          "sentences": [
+            ["Every figure we gave has a link to its slide."],
+            ["Check it there before you use it."]
+          ]
+        }
+      ]
+    }
+  ],
+  "answers": [
+    {
+      "asks": ["What is RBC's CET1 ratio?", "What is the CET1 ratio?", "What is CET1?", "How strong is RBC's capital?"],
+      "suggest": true,
+      "lines": [
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["We have a question."]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["What is RBC's CET1 ratio?"]
+          ]
+        },
+        {
+          "speaker": "host_a",
+          "origin": "answer",
+          "sentences": [
+            ["It was 13.3% in 2026.", "p6c"],
+            ["It is a bank's core capital, divided by its assets after they are weighted for risk.", "p35"],
+            ["The regulatory minimum is 11.1%.", "p6c"],
+            ["RBC expects to move toward the middle of its range, which runs from 12.5% to 13.5%.", "p6c"]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "bridge",
+          "sentences": [
+            ["Good to know. Back to the episode."]
+          ]
+        }
+      ]
+    },
+    {
+      "asks": ["How does RBC rank on AI?", "How does RBC compare with other banks on AI?", "How does RBC compare on AI?", "Where does RBC rank on AI?"],
+      "suggest": true,
+      "lines": [
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["We have a question."]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["How does RBC rank on AI?"]
+          ]
+        },
+        {
+          "speaker": "host_a",
+          "origin": "answer",
+          "sentences": [
+            ["It came first in Canada and third globally in the 2026 Evident AI Index.", "p10i"],
+            ["That index covers 50 financial institutions.", "p30i"],
+            ["It measures AI maturity, so it is not a ranking of results.", "p30i"]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "bridge",
+          "sentences": [
+            ["Thanks. Let's pick up where we were."]
+          ]
+        }
+      ]
+    },
+    {
+      "asks": ["Why do two slides disagree on adjusted net income?", "What was adjusted net income?", "Do any slides disagree?", "Are there any mistakes in the deck?"],
+      "suggest": true,
+      "lines": [
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["We have a question."]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["Why do two slides disagree on adjusted net income?"]
+          ]
+        },
+        {
+          "speaker": "host_a",
+          "origin": "answer",
+          "sentences": [
+            ["They do disagree, and the deck does not say why."],
+            ["For common shareholders in 2026, slide 40 says $22,847 million.", "p40"],
+            ["Slide 39 says $23,103 million.", "p39"],
+            ["Only the slide 40 figure works out to the 17.6% return on equity shown on slide 39.", "p39", "p40"],
+            ["Ask RBC's investor relations team before you quote either one."]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "bridge",
+          "sentences": [
+            ["Good catch. Back to the episode."]
+          ]
+        }
+      ]
+    },
+    {
+      "asks": ["Will AI replace jobs at RBC?", "Is AI replacing jobs at RBC?", "How many jobs will AI replace?", "Will AI cut jobs?"],
+      "kind": "not_covered",
+      "suggest": true,
+      "lines": [
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["We have a question."]
+          ]
+        },
+        {
+          "speaker": "host_b",
+          "origin": "acknowledgement",
+          "sentences": [
+            ["Will AI replace jobs at RBC?"]
+          ]
+        },
+        {
+          "speaker": "host_a",
+          "origin": "answer",
+          "sentences": [
+            ["These slides do not cover that."],
+            ["They give hours saved, but not what that means for jobs.", "p10c"]
+          ]
+        }
+      ]
+    }
+  ]
+}

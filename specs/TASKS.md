@@ -77,15 +77,15 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M3.3** Follow-ups. *Check:* T-BRN-08.
 - [x] **M3.4** Remove and rejoin. *Check:* T-BRN-06.
 - [x] **M3.5** Random sequences of inserts and removals keep the rules in ES-02 section 5 that need no database. *Check:* rules 1, 3 and 5, and saved positions, after every change in 2,000 sequences.
-- [ ] **M3.6** Open a branch and read its playlist. *Check:* T-BRN-11 and T-BRN-12.
-- [ ] **M3.7** Ask, with request IDs and stale-version refusal. *Check:* T-BRN-04 and T-BRN-05.
-- [ ] **M3.8** Commit an insert, a removal or a voice change in one transaction; an insert only after its audio is stored. *Check:* T-BRN-03, T-BRN-02 and T-BRN-13.
-- [ ] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
+- [x] **M3.6** Open a branch and read its playlist. *Check:* T-BRN-11 and T-BRN-12.
+- [x] **M3.7** Ask, with request IDs and stale-version refusal. *Check:* T-BRN-04 and T-BRN-05.
+- [x] **M3.8** Commit an insert, a removal or a voice change in one transaction; an insert only after its audio is stored. *Check:* T-BRN-03, T-BRN-02 and T-BRN-13.
+- [x] **M3.9** Question states: cancel, retry, time out. *Check:* every allowed move works; every other move is refused.
 - [ ] **M3.10** Event stream with catch-up. *Check:* T-BRN-10.
-- [ ] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
-- [ ] **M3.12** Save and return listening progress. *Check:* two devices each keep their place; a third starts at the latest save.
+- [x] **M3.11** Late answers land where they were asked. *Check:* T-BRN-09.
+- [x] **M3.12** Save and return listening progress. *Check:* two devices each keep their place; a third starts at the latest save.
 - [ ] **M3.13** Publish a new version without changing any listener's copy, and report that one is available. *Check:* T-BRN-15.
-- [ ] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
+- [x] **M3.14** Canned answers for a fixed set of questions, covering answered, not covered, slow, text only and failed. Each has the question as a host says it.
 
 ## M4. Speech service
 

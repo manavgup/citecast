@@ -1,0 +1,39 @@
+# Voices and pronunciations (ES-03 sections 5 and 7). SPEECH_PROVIDER in the environment
+# overrides the provider. A commercial provider needs more than this file, on purpose.
+provider = "kokoro"
+
+# The app stores the name on the left. "licence" records why we may use the voice.
+[voices.warm]
+label = "Warm, steady"
+licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
+kokoro = "am_michael"
+fake = "low"
+
+[voices.bright]
+label = "Bright, curious"
+licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
+kokoro = "af_heart"
+fake = "high"
+
+# Ready for panels of up to four speakers. Nobody has listened to these two yet.
+[voices.calm]
+label = "Calm, low"
+licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
+kokoro = "am_fenrir"
+fake = "deep"
+
+[voices.clear]
+label = "Clear, brisk"
+licence = "Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M"
+kokoro = "af_bella"
+fake = "middle"
+
+# Plain respelling, which works with any engine. Do not write a separate capital A.
+[pronunciations]
+"AI-DLC" = "AI-DLC"
+"CI/CD" = "C I C D"
+"ROE" = "R O E"
+"CET1" = "C E T one"
+"pitchbooks" = "pitch books"
+"Q4" = "Q four"
+"U.S." = "U S"
