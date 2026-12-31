@@ -269,6 +269,9 @@ for (const { name, who, ...size } of SIZES) {
     /AI-generated/,
     "The first spoken line says AI-generated",
   );
+  await page.getByRole("slider", { name: "Place in this chapter" }).waitFor();
+  await page.getByRole("group", { name: "Whole episode" }).waitFor();
+  await picture("Timeline, chapter scale and whole episode");
   // Left over if an earlier run was stopped partway.
   while (await button("Remove from my copy").count()) {
     const left = await button("Remove from my copy").count();
@@ -312,6 +315,8 @@ for (const { name, who, ...size } of SIZES) {
     "A canned answer says Example answer",
   );
   await picture("The answer, added where it was asked");
+  await page.getByRole("button", { name: /Your question at/ }).waitFor();
+  await picture("Timeline with the question marked and labelled");
   assert.notEqual(await total(), length, "The added time is counted");
   await page.locator(".answer .cite").first().click();
   await page.getByText("Source you chose").waitFor();
