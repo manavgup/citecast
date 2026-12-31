@@ -131,7 +131,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.12** Voices panel with previews.
 - [ ] **M6.13** "Hear the original" and "Back to my copy".
 - [ ] **M6.14** Problems: waiting, part failed, access removed, sound blocked, microphone refused, services down. *Check:* T-PLY-05.
-- [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
+- [x] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
 - [ ] **M6.16** Phone layouts for M6.3 to M6.15, M6.17 and M6.18. *Check:* on a real iPhone and a real Android phone.
 - [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer". *Check:* T-PLY-18.
 - [ ] **M6.18** Offer a new version once, and keep the listener's copy. *Check:* T-PLY-19.

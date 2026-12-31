@@ -49,7 +49,7 @@ beforeEach(() => {
       heard = onChange;
       return () => {};
     },
-    progress: async () => null,
+    progress: async () => ({ position: null, other_device: null }),
     saveProgress: async () => {},
   };
   api = Object.fromEntries(

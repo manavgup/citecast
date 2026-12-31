@@ -230,6 +230,10 @@ def test_each_device_keeps_its_own_place(player: Player, studio: Engine) -> None
         assert player.http.put(address, json=body).status_code == 204
     assert where(phone) == {"position": player.place(2), "other_device": player.place(5)}
     assert where(desk) == {"position": player.place(5), "other_device": None}
+    # Saving the same place again, as a refresh does, must not hide the other device.
+    body = {"position": player.place(2), "percent": 10, "device_id": phone}
+    assert player.http.put(address, json=body).status_code == 204
+    assert where(phone) == {"position": player.place(2), "other_device": player.place(5)}
     assert where(new) == {"position": player.place(5), "other_device": None}
     with studio.begin() as owner:
         owner.execute(text("update listening_progress set saved_at = now() - interval '2 hours'"))

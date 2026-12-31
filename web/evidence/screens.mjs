@@ -164,8 +164,50 @@ for (const { name, who, ...size } of SIZES) {
 
   await page.reload();
   await page.locator(".answer").waitFor();
+  await page.getByRole("button", { name: "Resume", exact: true }).waitFor();
   const place = await page.locator(".turn.now .said").innerText();
   assert.equal(place, goesOn, "A refresh keeps the place and the answer");
+  await picture("Resume after a refresh");
+  await button("Resume").click();
+  await button("Pause").click();
+  const here = await page.locator(".turn.now .said").innerText();
+
+  // A second browser is another device. It starts at the latest save, then moves on.
+  const elsewhere = await browser.newContext({
+    ...size,
+    deviceScaleFactor: 2,
+  });
+  const otherPage = await elsewhere.newPage();
+  otherPage.setDefaultTimeout(60_000);
+  await otherPage.goto(address);
+  await otherPage.getByLabel("Name").fill(who);
+  await otherPage.getByLabel("Password").fill(password);
+  await otherPage.getByRole("button", { name: "Sign in", exact: true }).click();
+  await otherPage.getByRole("link", { name: EPISODE }).click();
+  await otherPage.locator(".turn").first().waitFor();
+  if (
+    await otherPage.getByRole("button", { name: "Resume", exact: true }).count()
+  )
+    await otherPage
+      .getByRole("button", { name: "Resume", exact: true })
+      .click();
+  await otherPage
+    .getByRole("button", { name: "Play", exact: true })
+    .click()
+    .catch(() => {});
+  await otherPage.waitForTimeout(4000);
+  await otherPage.getByRole("button", { name: "Pause", exact: true }).click();
+  await elsewhere.close();
+
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Continue from the other device" })
+    .waitFor();
+  const stayed = await page.locator(".turn.now .said").innerText();
+  assert.equal(stayed, here, "The other device does not move this place");
+  await picture("Continue from the other device");
+  await page.getByRole("button", { name: "Stay here", exact: true }).click();
+
   await ask(OUTSIDE);
   await page.getByText("Not in the documents").waitFor();
   await picture("A question the slides do not cover");

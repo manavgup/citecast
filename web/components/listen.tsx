@@ -18,6 +18,7 @@ import { Chapters, MyQuestions } from "./lists";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
+import { Alert, Button } from "./ui";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
 function deviceId(): string {
@@ -42,12 +43,22 @@ export function Listen({ version }: { version: string }) {
     const start = async () => {
       const branch = await api.open(version);
       const device = deviceId();
-      const [playlist, place] = await Promise.all([
+      const [playlist, saved] = await Promise.all([
         api.playlist(branch),
-        api.progress(branch, device).catch(() => null),
+        api
+          .progress(branch, device)
+          .catch(() => ({ position: null, other_device: null })),
       ]);
       if (gone) return;
-      current = new Session(api, new TwoElements(), playlist, device, place);
+      current = new Session(
+        api,
+        new TwoElements(),
+        playlist,
+        device,
+        saved.position,
+        undefined,
+        saved.other_device,
+      );
       setSession(current);
     };
     start().catch((error: unknown) => {
@@ -85,6 +96,38 @@ export function Listen({ version }: { version: string }) {
   return <Player session={session} />;
 }
 
+function PlaceOffer({ session }: { session: Session }) {
+  const now = useSyncExternalStore(
+    session.subscribe,
+    session.read,
+    session.read,
+  );
+  const { offer } = now;
+  if (!offer) return null;
+  if (offer.kind === "resume")
+    return (
+      <Alert>
+        <p>Resume from the last saved word.</p>
+        <div className="row">
+          <Button variant="primary" onClick={() => session.resume()}>
+            Resume
+          </Button>
+        </div>
+      </Alert>
+    );
+  return (
+    <Alert>
+      <p>You were further along on another device.</p>
+      <div className="row">
+        <Button variant="primary" onClick={() => session.continueOther()}>
+          Continue from the other device
+        </Button>
+        <Button onClick={() => session.stayHere()}>Stay here</Button>
+      </div>
+    </Alert>
+  );
+}
+
 const TABS = ["Transcript", "Chapters", "My questions"] as const;
 
 function Player({ session }: { session: Session }) {
@@ -116,6 +159,7 @@ function Player({ session }: { session: Session }) {
 
   return (
     <>
+      <PlaceOffer session={session} />
       <div className="player-head">
         <div>
           <p className="quiet">
