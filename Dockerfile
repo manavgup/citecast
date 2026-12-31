@@ -1,5 +1,5 @@
 # One image for the API, the workers and database changes.
-FROM ghcr.io/astral-sh/uv:0.11 AS uv
+FROM ghcr.io/astral-sh/uv:0.14 AS uv
 
 FROM python:3.13-slim
 COPY --from=uv /uv /bin/uv
