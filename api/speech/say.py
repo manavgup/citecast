@@ -76,7 +76,10 @@ IRREGULAR = {
     "nine": "ninth",
     "twelve": "twelfth",
 }
-EDGES = re.compile(r"^([\"“‘(\[]*)(.*?)([\"”’)\].,;:!?…]*)$", re.S)
+OPENING, CLOSING = '"“‘([', '"”’)].,;:!?…'
+
+
+type Parts = tuple[str, str, str, str]
 
 
 class CannotSayError(ValueError):
@@ -141,12 +144,14 @@ def _amount(match: re.Match[str], after: str) -> str:
     return words
 
 
-def _edges(word: str) -> re.Match[str]:
-    """What comes before a word, the word, and the punctuation after it."""
-    parts = EDGES.match(word)
-    if parts is None:
-        raise CannotSayError(f"No rule says how to read {word!r}")
-    return parts
+def _edges(word: str) -> Parts:
+    """The whole word, what comes before it, the word itself, and the punctuation after it.
+
+    Without a pattern, because one would be very slow on a long row of exclamation marks.
+    """
+    rest = word.lstrip(OPENING)
+    core = rest.rstrip(CLOSING)
+    return word, word[: len(word) - len(rest)], core, rest[len(core) :]
 
 
 def core(word: str) -> str:
@@ -201,7 +206,7 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
     return Spoken(" ".join(" ".join(spoken).split()), counts)
 
 
-def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], index: int) -> None:
+def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[Parts], index: int) -> None:
     """Some words have more than one reading. A wrong number is worse than a line to rewrite."""
     part, core = parts[index], parts[index][2]
     before = parts[index - 1] if index else None

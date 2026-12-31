@@ -74,7 +74,7 @@ check:
 	uv run pytest -m "not voices" --junitxml=reports/python.xml
 	uv run --group listen pytest -m voices --junitxml=reports/voices.xml
 	python3 -m tools.check_specs
-	uv run pip-audit
+	uv run python -m tools.audit
 	npm --prefix web audit --audit-level=moderate
 	uv run python -m tools.check_licences
 	npm --prefix web run format

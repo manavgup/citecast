@@ -85,6 +85,7 @@ def serve(certificate: Path | None = None) -> Generator[Server]:
     http = Quiet(("127.0.0.1", 0), Handler)
     if certificate:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(certificate)
         http.socket = context.wrap_socket(http.socket, server_side=True)
     server.port = http.server_address[1]

@@ -1,5 +1,7 @@
 """How the script is read aloud, and what an engine must return (ES-03 sections 3 and 5)."""
 
+import time
+
 import pytest
 from sqlalchemy import Engine, text
 
@@ -220,3 +222,10 @@ def test_audio_that_failed_can_be_made_again(
     listening.publish(studio)
     with studio.connect() as connection:
         assert [tuple(r) for r in connection.execute(states)] == [("done", 4), ("failed", 4)]
+
+
+def test_a_long_row_of_marks_is_not_slow() -> None:
+    before = time.monotonic()
+    with pytest.raises(CannotSayError):
+        say(("!" * 200_000 + "#",), {})
+    assert time.monotonic() - before < 1
