@@ -289,6 +289,21 @@ for (const { name, who, ...size } of SIZES) {
   await page.locator(".turn.now .w.on").waitFor();
   await page.locator(".turn.now .cite").first().waitFor();
   await picture("Listening, with the spoken word marked");
+  const later = page.locator(".w").nth(8);
+  const chosen = (await later.innerText()).trim();
+  await later.click();
+  await page.waitForFunction(
+    (word) => document.querySelector(".w.on")?.textContent?.trim() === word,
+    chosen,
+  );
+  await picture("A chosen word starts playback");
+  await page.mouse.wheel(0, 1200);
+  await button("Back to current word").waitFor();
+  // The spoken word is meant to be out of view once following has stopped.
+  await picture("Following stopped after a scroll", page, false);
+  await button("Back to current word").click();
+  await button("Back to current word").waitFor({ state: "detached" });
+  await inView("Back to the spoken word");
   const script = await sentences();
   const length = await total();
 

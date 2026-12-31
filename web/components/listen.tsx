@@ -313,13 +313,9 @@ function Player({
           ))}
           {!preview && voicesButton("plain voices-deck")}
           {tab === "Transcript" && !following && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => setFollowing(true)}
-            >
+            <Button onClick={() => setFollowing(true)}>
               Back to current word
-            </button>
+            </Button>
           )}
         </div>
       </div>

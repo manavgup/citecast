@@ -121,7 +121,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [x] **M6.2** Sign-in and a simple list of sample episodes with "Resume". The full library comes in M10. *Check:* `sign-in, sample episodes and Resume [PLY-006] [PLY-020] [M6.2]`.
 - [x] **M6.3** Play controls, time and speed. *Check:* play, seek and speed by keyboard.
 - [x] **M6.4** Timeline: chapter scale, whole episode, question marks. *Check:* T-PLY-11.
-- [ ] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
+- [x] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
 - [x] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.
 - [ ] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
 - [ ] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.

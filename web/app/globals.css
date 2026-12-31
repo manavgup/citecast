@@ -1093,8 +1093,8 @@ mark {
   .tabs .button {
     position: fixed;
     right: 16px;
-    bottom: 150px;
-    z-index: 4;
+    bottom: max(188px, calc(env(safe-area-inset-bottom) + 176px));
+    z-index: 6;
     box-shadow: 0 2px 10px #14212b33;
   }
   .columns {

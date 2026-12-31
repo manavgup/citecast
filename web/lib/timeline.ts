@@ -119,6 +119,11 @@ export function wordAt(line: Line, time: number): number {
   return word;
 }
 
+/** True when a render has no time for each script word (ES-01 section 9). */
+export function timingsMissing(line: Line): boolean {
+  return line.words.length > 0 && line.wordStarts.length !== line.words.length;
+}
+
 /** The line and the time in its file for a time in the listener's copy. */
 export function locate(
   timeline: Timeline,

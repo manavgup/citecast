@@ -42,6 +42,7 @@ export class TwoElements implements Sound {
   private stop: number | null = null;
   private rate = 1;
   private timer = 0;
+  private frame = 0;
   private pair: [HTMLAudioElement, HTMLAudioElement];
   private files: [string, string] = ["", ""];
   private active = 0;
@@ -77,6 +78,34 @@ export class TwoElements implements Sound {
         if (n === this.active && this.playing && stopped) this.pause();
       });
     });
+    document.addEventListener("visibilitychange", this.onVisible);
+  }
+
+  /** Hidden tabs pause animation frames. Correct the clock as soon as the tab is back. */
+  private onVisible = () => {
+    if (this.playing) this.watch();
+  };
+
+  private cancelWatch() {
+    clearTimeout(this.timer);
+    cancelAnimationFrame(this.frame);
+    this.timer = 0;
+    this.frame = 0;
+  }
+
+  /** Looks at the clock again. "left" is how many seconds of the file are still to be played. */
+  private schedule(left: number) {
+    this.cancelWatch();
+    if (!this.playing) return;
+    const wait = (left * 1000) / this.rate;
+    // Animation frames keep the highlight close (ES-01 3.4). A hidden tab has none. Near the end
+    // a timer wakes just in time, or the start of the next sentence would be heard.
+    if (document.hidden || wait <= 40)
+      this.timer = window.setTimeout(
+        this.watch,
+        Math.max(1, Math.min(40, wait)),
+      );
+    else this.frame = requestAnimationFrame(this.watch);
   }
 
   private get now(): HTMLAudioElement {
@@ -136,7 +165,7 @@ export class TwoElements implements Sound {
 
   pause() {
     this.playing = false;
-    clearTimeout(this.timer);
+    this.cancelWatch();
     this.stopWaiting();
     this.now.pause();
     this.onMove(this.heard);
@@ -149,7 +178,7 @@ export class TwoElements implements Sound {
     this.heard = { index, time, word: wordAt(line, time) };
     const playing = this.playing;
     this.playing = false;
-    clearTimeout(this.timer);
+    this.cancelWatch();
     this.now.pause();
     this.point(this.active, line, time);
     this.playing = playing;
@@ -175,7 +204,8 @@ export class TwoElements implements Sound {
 
   close() {
     this.playing = false;
-    clearTimeout(this.timer);
+    this.cancelWatch();
+    document.removeEventListener("visibilitychange", this.onVisible);
     clearTimeout(this.waiting);
     this.closing.abort();
     [...this.loaded.keys()].forEach((file) => this.forget(file));
@@ -265,7 +295,8 @@ export class TwoElements implements Sound {
   }
 
   private watch = () => {
-    clearTimeout(this.timer);
+    this.timer = 0;
+    this.frame = 0;
     if (!this.playing) return;
     const time = this.now.currentTime;
     const last = this.runEnd();
@@ -281,15 +312,11 @@ export class TwoElements implements Sound {
     if (moved) this.prepare();
     const left = (this.lines[last]?.end ?? 0) - time;
     if (left <= 0.004) this.finishRun();
-    else {
-      // Wakes just in time to stop, and often enough to keep the highlight close to the voice.
-      const wait = Math.min(40, (left * 1000) / this.rate);
-      this.timer = window.setTimeout(this.watch, Math.max(1, wait));
-    }
+    else this.schedule(left);
   };
 
   private finishRun() {
-    clearTimeout(this.timer);
+    this.cancelWatch();
     const last = this.runEnd();
     const next = this.lines[last + 1];
     const held = last === this.stop;
