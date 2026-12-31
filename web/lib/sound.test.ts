@@ -27,6 +27,7 @@ class Element extends EventTarget {
     this.paused = true;
   }
   load() {}
+  setAttribute() {}
   removeAttribute() {
     this.src = "";
   }

@@ -17,7 +17,7 @@ from api.database import engine
 from api.documents.jobs import embed_passages, read_document
 from api.questions import clips, live
 from api.review.lines import check_edited
-from api.speech.audio_jobs import answer_audio, use_fallback, voice_audio
+from api.speech.audio_jobs import answer_audio, use_fallback, voice_ahead, voice_audio
 from api.speech.catalogue import catalogue_audio, say_word
 from api.writing.claims import extract_claims
 from api.writing.making import fails_at_once
@@ -32,6 +32,7 @@ HANDLERS: dict[Pool, dict[str, Handler]] = {
         "hear_clip": clips.hear_clip,
         "forget_clip": clips.forget_clip,
         "say_word": say_word,
+        "voice_ahead": voice_ahead,
     },
     "background": {
         "answer_audio": answer_audio,

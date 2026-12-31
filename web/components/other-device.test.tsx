@@ -72,6 +72,7 @@ function server(progress: {
         this.paused = true;
       }
       load() {}
+      setAttribute() {}
       removeAttribute() {}
       addEventListener() {}
       removeEventListener() {}

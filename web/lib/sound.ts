@@ -56,8 +56,15 @@ export class TwoElements implements Sound {
     this.pair = [new Audio(), new Audio()];
     this.pair.forEach((element, n) => {
       element.preload = "auto";
+      // Without it, an iPhone may open the sound full screen, and stop it when locked.
+      element.setAttribute("playsinline", "");
       element.addEventListener("ended", () => {
         if (n === this.active && this.playing) this.finishRun();
+      });
+      // A hidden tab's timers can slow to one a second. The sound's own event still comes, so the
+      // voice stops where a question goes in.
+      element.addEventListener("timeupdate", () => {
+        if (document.hidden && n === this.active && this.playing) this.watch();
       });
       element.addEventListener("error", () => {
         if (n === this.active && element.src) {
@@ -334,8 +341,9 @@ export class TwoElements implements Sound {
     this.active = 1 - this.active;
     this.point(this.active, next, next.start);
     this.heard = { index: last + 1, time: next.start, word: 0 };
-    before.pause();
     this.onMove(this.heard);
+    // The next file starts first, so that the join has no silence (PLY-007).
     this.start();
+    before.pause();
   }
 }

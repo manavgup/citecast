@@ -30,6 +30,7 @@ class SilentAudio {
     this.paused = true;
   }
   load() {}
+  setAttribute() {}
   removeAttribute() {}
   addEventListener() {}
 }

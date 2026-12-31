@@ -31,6 +31,7 @@ class ClockAudio {
     this.paused = true;
   }
   load() {}
+  setAttribute() {}
   removeAttribute() {
     this.src = "";
   }

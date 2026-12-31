@@ -173,6 +173,7 @@ def test_kokoro_word_times_meet_the_150_ms_rule() -> None:
             spoken = say(tuple(line.split()), pronunciations)
             made = provider.synthesize(SpeechRequest(spoken.text, voice))
             check(SpeechRequest(spoken.text, voice), made)
+            assert made.words is not None
             done = audio.finish(made.samples, made.words)
             assert len(done.words) == len(spoken.text.split())
             last = 0
