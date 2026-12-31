@@ -98,9 +98,9 @@ def test_the_viewer_turns_the_pages_of_a_file(maker: Maker) -> None:
 def test_the_marked_text_is_the_quote(maker: Maker) -> None:
     """50 sentences that run over line ends, some with typographic quotation marks."""
     wanted = [
-        f"Winch {n} is called \u201cthe tall one\u201d and it isn\u2019t used in a storm by team {n}."
+        f"Winch {n} is \u201cthe tall one\u201d and it isn\u2019t used by team {n} in a storm."
         if n % 3 == 0
-        else f"Crane {n} lifts the heavy crates of berth {n} each morning, and team {n} writes it down."
+        else f"Crane {n} lifts the heavy crates of berth {n} daily, and team {n} writes it down."
         for n in range(1, 51)
     ]
     words = " ".join(wanted).split()
@@ -108,7 +108,7 @@ def test_the_marked_text_is_the_quote(maker: Maker) -> None:
     maker.collection = maker.http.get("/collections").json()["collections"][0]["id"]
     added = maker.http.post(
         f"/collections/{maker.collection}/documents",
-        content=pdf([lines[n : n + 30] for n in range(0, len(lines), 30)]),
+        content=pdf([lines]),
         headers={"X-File-Name": "cranes.pdf"},
     ).json()
     drain(maker.engine, "background")
@@ -120,10 +120,7 @@ def test_the_marked_text_is_the_quote(maker: Maker) -> None:
         page = maker.http.get(f"/quotes/{quote}").json()
         [passage] = [one for one in page["passages"] if one["id"] == page["passage_id"]]
         marked.add(" ".join(passage["text"][slice(*page["mark"])].split()))
-    # A sentence that runs over a page is read as two parts.
-    whole = [one for one in wanted if one in marked]
-    assert len(whole) >= 48 and len(quotes) >= 50
-    assert all(any(one in sentence for sentence in wanted) for one in marked)
+    assert marked == set(wanted) and len(quotes) == 50
 
 
 def test_a_chapter_that_the_model_refused_can_be_removed(

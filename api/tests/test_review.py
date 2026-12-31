@@ -210,7 +210,7 @@ def test_the_script_shows_what_each_line_rests_on(
     assert about(maker, "Repairs need approval.")["state"] == "approved"
 
 
-@pytest.mark.proves("T-REV-04", "M8.41")
+@pytest.mark.proves("T-REV-04", "M8.41", "M8.13")
 def test_editing_one_line_voices_one_line(maker: Maker, monkeypatch: pytest.MonkeyPatch) -> None:
     maker.add(manual(300))
     maker.written(minutes=22)
