@@ -55,8 +55,8 @@ evidence:
 	cd web && node evidence/screens.mjs ../reports/evidence/screens 2>&1 | tee "../reports/evidence/logs/01 Screens opened in a browser.log"
 	# Studio needs a model, so the app starts again with the test model, and then as it was.
 	MODEL_PROVIDER=fake ALLOW_TEST_MODEL=yes EMBEDDING_PROVIDER=none docker compose up --wait
-	(cd web && node evidence/studio.mjs ../reports/evidence/screens 2>&1 | tee "../reports/evidence/logs/01b From an upload to a podcast, with the test model.log"); \
-	  done=$$?; docker compose up --wait; exit $$done
+	done=0; (cd web && node evidence/studio.mjs ../reports/evidence/screens 2>&1 | tee "../reports/evidence/logs/01b From an upload to a podcast, with the test model.log") \
+	  || done=$$?; docker compose up --wait; exit $$done
 	docker compose exec -T api python - < tools/show_playlist.py 2>&1 | tee "reports/evidence/logs/02 The playlist engine on the sample episode.log"
 	$(MAKE) --no-print-directory verify-start 2>&1 | tee "reports/evidence/logs/03 Checks on the running app.log"
 	docker compose logs --no-color --tail 40 api worker-live worker-background > "reports/evidence/logs/04 Log of the API and the workers.log"
