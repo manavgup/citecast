@@ -20,12 +20,29 @@ from fastapi.responses import FileResponse
 
 from api.access.sign_in import Listener
 
-TYPES = {"wav": "audio/wav", "m4a": "audio/mp4", "json": "application/json"}
-REF = re.compile(r"[0-9a-f]{64}\.(?:wav|m4a|json)")
+OFFICE = "application/vnd.openxmlformats-officedocument"
+TYPES = {
+    "wav": "audio/wav",
+    "m4a": "audio/mp4",
+    "json": "application/json",
+    # Documents that people add (ES-04). Only a PDF opens in the browser.
+    "pdf": "application/pdf",
+    "docx": f"{OFFICE}.wordprocessingml.document",
+    "pptx": f"{OFFICE}.presentationml.presentation",
+    "md": "text/markdown",
+    "txt": "text/plain",
+}
+DOWNLOADED = {"docx", "pptx", "md", "txt"}
+REF = re.compile(rf"[0-9a-f]{{64}}\.(?:{'|'.join(TYPES)})")
 ADDRESS_SECONDS = 15 * 60
 # A process that stops while writing leaves a file with this name. The clean-up of unused files
 # (ES-02 section 9) must remove these too.
 PARTIAL = "partial-"
+
+
+def ref_of(data: bytes, kind: str) -> str:
+    """The name that this content has, stored or not."""
+    return f"{hashlib.sha256(data).hexdigest()}.{kind}"
 
 
 def _save_folder(folder: Path) -> None:
@@ -43,6 +60,10 @@ class FileStore(Protocol):
         ...
 
     def read(self, ref: str) -> bytes: ...
+
+    def delete(self, ref: str) -> None:
+        """For documents only. The caller makes sure that nothing else uses the file."""
+        ...
 
     def address(self, ref: str, listener: UUID) -> str:
         """A web address that works for this listener for a short time."""
@@ -70,7 +91,7 @@ class LocalStore:
     def put(self, data: bytes, kind: str) -> str:
         if kind not in TYPES:
             raise ValueError(f"Cannot store {kind} files.")
-        ref = f"{hashlib.sha256(data).hexdigest()}.{kind}"
+        ref = ref_of(data, kind)
         target = self.path(ref)
         if target.exists():
             return ref
@@ -92,6 +113,9 @@ class LocalStore:
 
     def read(self, ref: str) -> bytes:
         return self.path(ref).read_bytes()
+
+    def delete(self, ref: str) -> None:
+        self.path(ref).unlink(missing_ok=True)
 
     def _sign(self, ref: str, listener: UUID, expires: int) -> str:
         message = f"{ref}\n{listener}\n{expires}".encode()
@@ -136,9 +160,11 @@ def get_file(
         raise HTTPException(403 if code == "address_expired" else 404, {"code": code}) from None
     except FileNotFoundError:
         raise HTTPException(404, {"code": "not_found"}) from None
+    kind = ref.rsplit(".", 1)[1]
     return FileResponse(
         path,
-        media_type=TYPES[ref.rsplit(".", 1)[1]],
+        media_type=TYPES[kind],
+        filename=f"document.{kind}" if kind in DOWNLOADED else None,
         headers={
             # A browser may keep it only for as long as the address works, and for this person.
             "Cache-Control": f"private, max-age={max(0, expires - int(time.time()))}",

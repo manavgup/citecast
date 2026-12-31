@@ -13,6 +13,7 @@ from types import FrameType
 from sqlalchemy import text
 
 from api.database import engine
+from api.documents.jobs import embed_passages, read_document
 from api.playback.answers import answer
 from api.speech.audio_jobs import answer_audio, chapter_audio, voice_audio
 from workers.queue import Handler, Pool, work
@@ -23,6 +24,8 @@ HANDLERS: dict[Pool, dict[str, Handler]] = {
         "answer_audio": answer_audio,
         "chapter_audio": chapter_audio,
         "voice_audio": voice_audio,
+        "read_document": read_document,
+        "embed_passages": embed_passages,
     },
 }
 
