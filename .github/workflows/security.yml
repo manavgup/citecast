@@ -37,5 +37,6 @@ jobs:
         run: |
           jq -r '.runs[].results[] | "\(.locations[0].physicalLocation.artifactLocation.uri):\(
             .locations[0].physicalLocation.region.startLine) \(.ruleId) \(.message.text)"' \
-            "$FOUND"/*.sarif | tee /tmp/found
+            "$FOUND"/*.sarif > /tmp/found
+          cat /tmp/found
           test ! -s /tmp/found
