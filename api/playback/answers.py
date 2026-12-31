@@ -19,6 +19,9 @@ from api.playback.questions import insert_answer, move
 from api.speech.audio_jobs import queue_voices
 from api.speech.contract import SpeechError, UnavailableError
 from api.speech.renders import render
+from api.speech.say import CannotSayError
+from api.speech.say import say as speak
+from api.speech.settings import settings
 from api.storage import store
 from workers.queue import Commit, add_job
 
@@ -26,6 +29,9 @@ from workers.queue import Commit, add_job
 # put off, so that it does not keep a worker from other listeners.
 SLOW_SECONDS = 10.0
 NO_ANSWER = "no_prepared_answer"
+# Rule 13: a long question is paraphrased to the prepared host line.
+LONG_WORDS = 24
+NAME = re.compile(r"\b[A-Z][a-z]{2,}\b")
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +61,49 @@ def _own_copy(question: UUID, templates: list[Segment]) -> list[Segment]:
         Segment(uuid5(question, str(n)), s.speaker_id, s.origin, s.sentences)
         for n, s in enumerate(templates)
     ]
+
+
+def host_says(text: str, asks: list[str]) -> str | None:
+    """The question as a host says it (ES-01 rule 13, PLY-022). None if it cannot be spoken."""
+    canonical = asks[0]
+    spoken = canonical
+    words = text.split()
+    named = any(
+        token not in canonical and token not in {"What", "Who", "How", "Why", "I"}
+        for token in NAME.findall(text)
+    )
+    misspelled = "standrd" in plain(text)
+    if (
+        len(words) <= LONG_WORDS
+        and not named
+        and not misspelled
+        and any(plain(text) == plain(ask) for ask in asks)
+    ):
+        spoken = next(ask for ask in asks if plain(text) == plain(ask))
+    try:
+        speak(tuple(spoken.split()), settings().pronunciations)
+    except CannotSayError:
+        return None
+    return spoken
+
+
+def _say_the_question(
+    question: UUID, own: list[Segment], text: str, asks: list[str]
+) -> list[Segment]:
+    """Opening line, then the question as a host says it, unless that line cannot be spoken."""
+    acknowledgements = [segment for segment in own if segment.origin == "acknowledgement"]
+    rest = [segment for segment in own if segment.origin != "acknowledgement"]
+    opening = acknowledgements[0]
+    spoken = host_says(text, asks)
+    if not spoken:
+        return [opening, *rest]
+    said = Segment(
+        uuid5(question, "spoken-question"),
+        opening.speaker_id,
+        "acknowledgement",
+        (Sentence("s1", tuple(spoken.split())),),
+    )
+    return [opening, said, *rest]
 
 
 def save_segments(connection: Connection, segments: list[Segment], number: int = 1) -> None:
@@ -113,7 +162,9 @@ def answer(payload: dict[str, Any]) -> Commit:
         templates = read_segments(connection, [UUID(key) for key in (found or {}).get("lines", [])])
         lines = [s for s in templates if not (row.parent_question_id and s.origin == "bridge")]
         own = _own_copy(question, lines)
-        if found and found["kind"] in ("answered", "slow"):
+        if found:
+            own = _say_the_question(question, own, row.text or "", found["asks"])
+        if found and found["kind"] in ("answered", "slow", "not_covered"):
             save_segments(connection, own)
 
     if row.state != "preparing":
@@ -128,7 +179,15 @@ def answer(payload: dict[str, Any]) -> Commit:
         case "text_only":
             return lambda c: _finish(c, question, "text_only", {"text": said})
         case "not_covered":
-            result = {"reason": "not_in_documents", "text": said, "lines": found["lines"]}
+            try:
+                _make_audio(own, row.voices)
+            except SpeechError as error:
+                log.warning("Question %s has no audio: %s", question, type(error).__name__)
+            result = {
+                "reason": "not_in_documents",
+                "text": said,
+                "lines": [str(segment.id) for segment in own],
+            }
             return lambda c: _finish(c, question, "not_covered", result)
         case "slow" if not payload.get("waited"):
             key = f"answer:{question}:slow"
@@ -138,8 +197,22 @@ def answer(payload: dict[str, Any]) -> Commit:
     try:
         _make_audio(own, row.voices)
     except SpeechError as error:
-        log.warning("Question %s has no audio: %s", question, type(error).__name__)
-        return lambda c: _finish(c, question, "text_only", {"text": said})
+        # Rule 13: if the host cannot say the question, keep the opening line alone.
+        opening = [s for s in own if s.origin == "acknowledgement"][:1]
+        rest = [s for s in own if s.origin != "acknowledgement"]
+        quieter = [*opening, *rest]
+        if quieter != own:
+            try:
+                with engine().begin() as connection:
+                    save_segments(connection, quieter)
+                _make_audio(quieter, row.voices)
+                own = quieter
+            except SpeechError:
+                log.warning("Question %s has no audio: %s", question, type(error).__name__)
+                return lambda c: _finish(c, question, "text_only", {"text": said})
+        else:
+            log.warning("Question %s has no audio: %s", question, type(error).__name__)
+            return lambda c: _finish(c, question, "text_only", {"text": said})
 
     parts = Answer(
         tuple(s for s in own if s.origin == "acknowledgement"),

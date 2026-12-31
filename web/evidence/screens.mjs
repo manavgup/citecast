@@ -146,6 +146,7 @@ for (const { name, who, ...size } of SIZES) {
     .locator(".answer .turn.now", { hasText: "They do disagree" })
     .waitFor();
   await page.locator(".answer .turn.now .cite").first().waitFor();
+  await page.getByText("Example answer").waitFor();
   await picture("The answer, added where it was asked");
   assert.notEqual(await total(), length, "The added time is counted");
   await page.locator(".answer .cite").first().click();

@@ -380,7 +380,7 @@ describe("cancel, sending again and removing [M5.4]", () => {
     await settle();
     await session.cancel();
     expect(api.cancel).toHaveBeenCalledWith("q");
-    expect([kind(), sound.playing]).toEqual([undefined, true]);
+    expect([kind(), sound.playing]).toEqual(["cancelled", true]);
     sound.finishLine();
     expect(played()).toBe("a:s1 a:s2");
   });

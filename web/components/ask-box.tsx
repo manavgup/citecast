@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
-import { Button, Field } from "./ui";
+import { Button, Field, Tag } from "./ui";
 
 export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   const [draft, setDraft] = useState("");
@@ -139,19 +139,18 @@ function NoticeView({
   notice: Notice;
   onEdit: (text: string) => void;
 }) {
+  const tone = (colour: string) =>
+    colour === "green" ||
+    colour === "blue" ||
+    colour === "amber" ||
+    colour === "red"
+      ? colour
+      : "neutral";
   const close = (label = "Close") => (
-    <button type="button" className="button" onClick={() => session.dismiss()}>
-      {label}
-    </button>
+    <Button onClick={() => session.dismiss()}>{label}</Button>
   );
   const cancel = (label: string) => (
-    <button
-      type="button"
-      className="button"
-      onClick={() => void session.cancel()}
-    >
-      {label}
-    </button>
+    <Button onClick={() => void session.cancel()}>{label}</Button>
   );
   const box = (
     label: string,
@@ -162,7 +161,7 @@ function NoticeView({
   ) => (
     <div className="notice">
       <div className="row">
-        <span className={`tag ${colour}`}>{label}</span>
+        <Tag tone={tone(colour)}>{label}</Tag>
         <b>{title}</b>
       </div>
       {body}
@@ -188,14 +187,16 @@ function NoticeView({
         said(notice.text),
         <>
           {cancel("Cancel and resume")}
-          <button
-            type="button"
-            className="button"
-            onClick={() => onEdit(notice.text)}
-          >
-            Edit question
-          </button>
+          <Button onClick={() => onEdit(notice.text)}>Edit question</Button>
         </>,
+      );
+    case "cancelled":
+      return box(
+        "Cancelled",
+        "",
+        "Question cancelled",
+        said("The question was cancelled."),
+        close(),
       );
     case "later":
       return box(

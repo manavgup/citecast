@@ -107,7 +107,7 @@ describe("typed and spoken questions [T-PLY-08] [PLY-008] [PLY-010] [M6.7]", () 
       await settle();
       await session.cancel();
       expect([kind(), sound.playing, heard()?.key]).toEqual([
-        undefined,
+        "cancelled",
         true,
         "a:s3",
       ]);

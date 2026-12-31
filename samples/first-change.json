@@ -55,7 +55,13 @@
    ],
   "answers": [
     {
-      "asks": ["What counts as a standard change?", "What is a standard change?"],
+      "asks": [
+        "What counts as a standard change?",
+        "What is a standard change?",
+        "I have read the policy twice and I am still unsure, so could you tell me what counts as a standard change and what has to be true before it is one?",
+        "What counts as a standrd change?",
+        "Priya wants to know what counts as a standard change?"
+      ],
       "suggest": true,
       "lines": [
         { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },

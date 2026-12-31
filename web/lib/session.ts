@@ -23,6 +23,7 @@ export type Notice =
   // Sent, and the host is finishing a sentence.
   | { kind: "next"; text: string }
   | { kind: "checking"; text: string }
+  | { kind: "cancelled" }
   // The podcast went on. The answer will be offered.
   | { kind: "later"; text: string }
   | { kind: "ready"; text: string; question: string }
@@ -816,7 +817,9 @@ export class Session {
     const pending = this.pending;
     if (!pending) return this.dismiss();
     if (this.interrupt()) this.afterReply(pending);
+    const resumed = !pending.late;
     this.finish(null);
+    if (resumed) this.set({ notice: { kind: "cancelled" } });
     if (pending.id) {
       const { state } = await this.api
         .cancel(pending.id)

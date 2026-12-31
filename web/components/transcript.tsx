@@ -5,6 +5,7 @@ import { Fragment, memo, useEffect, useRef, type KeyboardEvent } from "react";
 import type { Session, Snapshot } from "@/lib/session";
 import { clock, type Line } from "@/lib/timeline";
 import type { Passage } from "@/lib/types";
+import { Button, Tag } from "./ui";
 
 const SPEAKERS: Record<string, string> = { host_a: "Host A", host_b: "Host B" };
 
@@ -167,9 +168,12 @@ function AnswerView({
   const added = mine.reduce((sum, line) => sum + line.end - line.start, 0);
   const start = mine[0]?.at ?? 0;
   return (
-    <section className="answer" aria-label={`Your question: ${question?.text}`}>
+    <section
+      className="answer"
+      aria-label={`Example answer. Your question: ${question?.text}`}
+    >
       <div className="between">
-        <span className="tag green">Your question</span>
+        <Tag tone="green">Example answer</Tag>
         <span className="quiet">
           {clock(start)} · added {Math.round(added)} s to your copy
         </span>
@@ -181,28 +185,18 @@ function AnswerView({
           Follow-up: {followups.map((q) => q.text).join(" · ")}
         </p>
       )}
-      <p className="quiet">
-        Example answer, written ahead of time. Live answers will say: Checked
-        against sources by AI. Not expert-reviewed.
-      </p>
       <div className="row">
-        <button
-          type="button"
-          className="button"
+        <Button
           onClick={() => {
             session.seek(start + 0.01);
             session.play();
           }}
         >
           Play answer again
-        </button>
-        <button
-          type="button"
-          className="button"
-          onClick={() => void session.remove(id)}
-        >
+        </Button>
+        <Button onClick={() => void session.remove(id)}>
           Remove from my copy
-        </button>
+        </Button>
       </div>
     </section>
   );
