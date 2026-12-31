@@ -298,6 +298,46 @@ jobs:
       - if: failure()
         run: docker compose ps -a && docker compose logs
 
+  mac:
+    name: Starts on a Mac without Docker
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Start, listen and ask in a browser, stop, and start again with the same data
+        run: |
+          start() {
+            make start-local > "$1" 2>&1 &
+            for _ in $(seq 120); do
+              grep -q "Ready:" "$1" && return
+              grep "Cannot start" "$1" && break
+              sleep 5
+            done
+            tail -50 "$1"; exit 1
+          }
+          stop() { pkill -TERM -f "python.* -m tools.start_local"; sleep 15; ! pgrep -f "embedded-postgres|workers.main|uvicorn"; }
+          start first.log
+          (cd web && node evidence/screens.mjs ../reports/mac)
+          stop
+          start second.log
+          curl -fsS -c cookie -H 'Content-Type: application/json' -d '{"name": "ana", "password": "citecast"}' http://localhost:8000/sessions
+          test "$(curl -fsS -b cookie http://localhost:8000/episodes | grep -o '"title"' | wc -l | tr -d ' ')" = 2
+          stop
+      - if: always()
+        run: tail -50 *.log .local/logs/*.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-from-a-mac
+          path: reports/mac
+          retention-days: 90
+
   security:
     name: Security
     uses: ./.github/workflows/security.yml
@@ -309,7 +349,7 @@ jobs:
     name: All checks
     # The only check that the rule on main needs to require.
     if: always()
-    needs: [python, voices, web, specs, proof, packages, start, security]
+    needs: [python, voices, web, specs, proof, packages, start, mac, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
