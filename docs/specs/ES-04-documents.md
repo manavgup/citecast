@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.2, 2026-12-31. 0.2: a call for the text of one page |
+| Version | 0.3, 2026-12-31. 0.3: a bad newer file is shown beside the version in use. 0.2: a call for the text of one page |
 | Requirement prefix | DOC |
 | Phase | 2 |
 | Depends on | ES-02 for the form of a citation. Tables are in the [data model](data-model.md) |
@@ -111,7 +111,7 @@ With no search model, search is by keyword only. The Studio says so: "Search use
 
 | Call | Purpose |
 | --- | --- |
-| `GET /collections`, `GET /collections/{id}` | Collections, and one with its documents, states, problems, pages, usable words and newest version |
+| `GET /collections`, `GET /collections/{id}` | Collections, and one with its documents, states, problems, pages and usable words. Each has its newest version that can be used, and in `newer` a later one that cannot |
 | `POST /collections/{id}/documents` | Add a file (section 3) |
 | `POST /documents/{id}/versions` | Add a newer file |
 | `POST /document-versions/{id}/confirm` | "Use it without these pages" |

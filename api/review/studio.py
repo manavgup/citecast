@@ -158,22 +158,28 @@ def _claim(idea: Idea) -> dict[str, Any]:
 
 
 def podcasts(person: UUID) -> list[dict[str, Any]]:
-    """Their own, and those they review: the newest version of each, the newest podcast first."""
+    """Their own, and those they review, the newest podcast first.
+
+    The newest version of each, and the newest published one, which people can still hear while a
+    newer one is made.
+    """
     query = """
-        select distinct on (e.id) v.id, e.created_at from episode e
-        join episode_version v on v.episode_id = e.id
-        where (e.owner_id = :person and (e.withdrawn_at is null or exists (
-                 select 1 from episode_version p where p.episode_id = e.id
-                   and p.published_at is not null)))
-          or e.withdrawn_at is null and exists (
-               select 1 from episode_person p where p.episode_id = e.id
-                 and p.listener_id = :person and p.role = 'reviewer')
-        order by e.id, v.number desc
+        with mine as (
+          select e.id, e.created_at, e.withdrawn_at, max(v.number) as newest,
+            max(v.number) filter (where v.published_at is not null) as published
+          from episode e join episode_version v on v.episode_id = e.id
+          where e.owner_id = :person or e.withdrawn_at is null and exists (
+            select 1 from episode_person p where p.episode_id = e.id
+              and p.listener_id = :person and p.role = 'reviewer')
+          group by e.id)
+        select v.id, m.created_at from mine m join episode_version v on v.episode_id = m.id
+        where v.number = m.published or m.withdrawn_at is null and v.number = m.newest
+        order by m.created_at desc, m.id, v.number desc
     """
     with engine().connect() as connection:
         rows = connection.execute(text(query), {"person": person}).all()
     result: list[dict[str, Any]] = []
-    for row in sorted(rows, key=lambda one: one.created_at, reverse=True):
+    for row in rows:
         # One at a time, so that a long list does not hold every podcast's row.
         with engine().begin() as connection:
             making.look(connection, row.id)

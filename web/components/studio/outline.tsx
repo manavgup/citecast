@@ -28,19 +28,31 @@ export function OutlineReview({
   const id = now.episode_version_id;
   const outline = now.outline!;
   const { busy, problem, act } = useAct(onChange);
-  const [title, setTitle] = useState(now.title);
-  const [chapters, setChapters] = useState(outline.chapters);
+  const as = (all: { number: number; title: string }[]) =>
+    JSON.stringify(all.map((one) => [one.number, one.title.trim()]));
+  const [typed, setTitle] = useState<string | null>(null);
+  const title = typed ?? now.title;
+  // What was changed here stays when a disagreement is settled. It belongs to one set of chapters,
+  // so a new plan drops it.
+  const base = as(outline.chapters);
+  const [draft, setDraft] = useState({ base: "", list: outline.chapters });
+  const chapters =
+    draft.base === base
+      ? draft.list.map(({ number, title }) => ({
+          ...outline.chapters.find((one) => one.number === number)!,
+          title,
+        }))
+      : outline.chapters;
+  const setChapters = (list: typeof chapters) => setDraft({ base, list });
   const [renaming, setRenaming] = useState<number | null>(null);
   const [note, setNote] = useState("");
-  const as = (all: typeof chapters) =>
-    JSON.stringify(all.map((one) => [one.number, one.title]));
-  const changed = title !== now.title || as(chapters) !== as(outline.chapters);
+  const changed = title.trim() !== now.title || as(chapters) !== base;
   const valid = title.trim() && chapters.every((one) => one.title.trim());
   const open = outline.conflicts.filter((one) => one.must_keep && !one.settled);
   const lowered = outline.notes.some((one) => one.code === "lowered");
   const undo = () => {
-    setTitle(now.title);
-    setChapters(outline.chapters);
+    setTitle(null);
+    setDraft({ base: "", list: outline.chapters });
     setRenaming(null);
   };
   const move = (from: number, by: number) => {

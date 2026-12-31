@@ -132,6 +132,16 @@ class Maker:
         self.work()
         return self
 
+    def approve_rest(self, chapter: int) -> int:
+        """All that a person sees as "Checked" in this chapter."""
+        shown = next(one for one in self.script["chapters"] if one["number"] == chapter)
+        seen = [
+            line["id"]
+            for line in shown["lines"]
+            if line["factual"] and line["state"] == "checked" and not line["edit"]
+        ]
+        return self.do(f"chapters/{chapter}/approve", {"lines": seen}, status=200)["approved"]
+
     def approve_lines(self) -> None:
         for line in self.lines:
             if line["factual"]:

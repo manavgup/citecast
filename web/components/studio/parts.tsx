@@ -8,12 +8,16 @@ import {
   type ReactNode,
 } from "react";
 
+import { ApiError } from "@/lib/api";
 import { inWords, type ModelSet } from "@/lib/studio";
 import type { Passage } from "@/lib/types";
 
 const LOOK_AGAIN_MS = 2000;
 
-/** Loads something, and again every 2 seconds while `again` says so and the page can be seen. */
+/**
+ * Loads something, and again while `again` says so and the page can be seen. It waits 2 seconds
+ * after each answer, so that slow answers are used and never pile up.
+ */
 export function useLoaded<T>(
   load: () => Promise<T>,
   again: (value: T) => boolean = () => false,
@@ -22,11 +26,13 @@ export function useLoaded<T>(
   const [error, setError] = useState<unknown>(null);
   const how = useRef({ load, again });
   const newest = useRef(0);
+  const running = useRef(0);
   useEffect(() => {
     how.current = { load, again };
   });
   const reload = useCallback(async () => {
     const mine = ++newest.current;
+    running.current++;
     try {
       const found = await how.current.load();
       if (mine !== newest.current) return;
@@ -34,6 +40,8 @@ export function useLoaded<T>(
       setError(null);
     } catch (problem) {
       if (mine === newest.current) setError(problem);
+    } finally {
+      running.current--;
     }
   }, []);
   useEffect(() => {
@@ -45,19 +53,33 @@ export function useLoaded<T>(
   const wait = value !== null && again(value);
   useEffect(() => {
     if (!wait) return;
-    const timer = setInterval(() => {
-      if (!document.hidden) void reload();
-    }, LOOK_AGAIN_MS);
-    return () => clearInterval(timer);
+    let timer = 0;
+    let gone = false;
+    const look = async () => {
+      if (!document.hidden && !running.current) await reload();
+      if (!gone) timer = window.setTimeout(look, LOOK_AGAIN_MS);
+    };
+    timer = window.setTimeout(look, LOOK_AGAIN_MS);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, [wait, reload]);
   return { value, error, reload };
 }
 
-/** Runs one press at a time, and keeps what went wrong with it. */
+/**
+ * Runs one press at a time, and keeps what went wrong with it. `after` also runs when the API said
+ * no, because then the page is often old, or half of the work was done.
+ */
 export function useAct(after?: () => unknown) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  // Two quick presses come before the page is drawn again, so `busy` is too late for the second.
+  const running = useRef(false);
   const act = async (what: () => Promise<unknown>) => {
+    if (running.current) return false;
+    running.current = true;
     setBusy(true);
     setProblem("");
     try {
@@ -66,8 +88,10 @@ export function useAct(after?: () => unknown) {
       return true;
     } catch (error) {
       setProblem(inWords(error));
+      if (error instanceof ApiError) await after?.();
       return false;
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

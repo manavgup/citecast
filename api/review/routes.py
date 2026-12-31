@@ -45,6 +45,10 @@ class Overrule(Strict):
     why: Annotated[Words, Field(min_length=1, max_length=1000)]
 
 
+class Seen(Strict):
+    lines: list[UUID] = Field(max_length=2000)
+
+
 class Settle(Strict):
     settled: Literal["both", "a", "b"]
 
@@ -116,8 +120,12 @@ def edit_line(version: UUID, line: UUID, body: Edit, listener: Listener) -> dict
 
 
 @router.post("/episode-versions/{version}/chapters/{number}/approve")
-def approve_chapter(version: UUID, number: int, listener: Listener) -> dict[str, int]:
-    return {"approved": _review(version, listener, lambda c, e: lines.approve_rest(c, e, number))}
+def approve_chapter(version: UUID, number: int, body: Seen, listener: Listener) -> dict[str, int]:
+    return {
+        "approved": _review(
+            version, listener, lambda c, e: lines.approve_rest(c, e, number, body.lines)
+        )
+    }
 
 
 @router.delete("/episode-versions/{version}/chapters/{number}", status_code=204)

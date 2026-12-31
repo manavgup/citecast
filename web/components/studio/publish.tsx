@@ -82,10 +82,21 @@ function Publication({
     .filter((line) => line.factual);
   const approvedBy = (name: string) =>
     facts.filter((line) => line.approved_by.includes(name)).length;
+  /** A reviewer can open and hear it too, so "only me" means that nobody else has a role. */
+  const removeAll = async () => {
+    await studio.people(now.episode_id, {});
+    setReviewer("");
+    setListeners("");
+  };
   const publish = (audience: "me" | "shared") =>
-    void act(() =>
-      studio.publish(id, audience, now.hashes[`publication_${audience}`]!),
-    );
+    void act(async () => {
+      if (audience === "me" && now.people.length) await removeAll();
+      await studio.publish(
+        id,
+        audience,
+        now.hashes[`publication_${audience}`]!,
+      );
+    });
   const today = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -126,7 +137,7 @@ function Publication({
           <button
             type="button"
             className="button"
-            disabled={busy || (!out && !names(reviewer).length)}
+            disabled={busy || (!now.people.length && !names(reviewer).length)}
             onClick={() => void act(save)}
           >
             {now.people.length ? "Save the names" : "Ask for a review"}
@@ -181,7 +192,11 @@ function Publication({
           <div className="row">
             <h2>Published as version {now.number}</h2>
             <span className="tag green">
-              {out ? "Shared" : "Only you can hear it"}
+              {out
+                ? "Shared"
+                : having("reviewer").length
+                  ? "Only you and the reviewer can hear it"
+                  : "Only you can hear it"}
             </span>
           </div>
           <p className="quiet">{now.label}</p>
@@ -266,8 +281,26 @@ function Publication({
           </label>
         </fieldset>
         {shared && sharing}
+        {!shared && now.people.length > 0 && (
+          <div className="stack tight">
+            <p>
+              {now.people.map((one) => one.name).join(", ")} can still open it.
+              {!now.published && " Publishing it for yourself ends that."}
+            </p>
+            <div className="row">
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() => void act(removeAll)}
+              >
+                Remove their access
+              </button>
+            </div>
+          </div>
+        )}
       </section>
-      <Alert>{problem}</Alert>
+      {!asking && <Alert>{problem}</Alert>}
       <div className="actions">
         <Link
           className="button"
@@ -302,6 +335,7 @@ function Publication({
             It leaves every list, and nobody can play it. You can publish it
             again later from Studio.
           </p>
+          <Alert>{problem}</Alert>
           <div className="row">
             <button
               type="button"
