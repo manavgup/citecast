@@ -139,6 +139,68 @@ def test_every_engine_refuses_the_same_things_and_repeats_itself(
         provider.synthesize(SpeechRequest("Hello.", "nobody"))
 
 
+def _onset_ms(samples: bytes, after_ms: int = 0) -> int:
+    import numpy
+
+    audio_samples = numpy.frombuffer(samples, dtype="<i2")
+    start = after_ms * SAMPLE_RATE // 1000
+    loud = numpy.flatnonzero(numpy.abs(audio_samples[start:].astype("int32")) > audio.QUIET * 32767)
+    assert len(loud), "The finished line has no sound after that point."
+    return after_ms + int(loud[0] * 1000 / SAMPLE_RATE)
+
+
+# Real voices only. Inside a phrase the 150 ms rule was measured once by forced alignment
+# (docs/proofs/2026-12-31-word-times.md). This test keeps the times the player reads honest
+# on every pull request: every word has a time, and a word after a pause starts with the sound.
+PAUSE_LINES = [
+    "Please stop the change, even if it looks unrelated.",
+    "The CI/CD pipeline rose by 8%.",
+    "A reviewer waits until December 3, 2026.",
+    "RBC's CET1 ratio cost $72.2 billion.",
+    "Our API is ready, but it isn't enough.",
+    "The team's plan needs 2,600 people, or more.",
+]
+
+
+@pytest.mark.voices
+@pytest.mark.proves("M4.5")
+def test_kokoro_word_times_meet_the_150_ms_rule() -> None:
+    provider = KokoroProvider()
+    pronunciations = settings.raw()["pronunciations"]
+    checked = 0
+    for voice in ("af_heart", "am_michael"):
+        for line in PAUSE_LINES:
+            spoken = say(tuple(line.split()), pronunciations)
+            made = provider.synthesize(SpeechRequest(spoken.text, voice))
+            check(SpeechRequest(spoken.text, voice), made)
+            done = audio.finish(made.samples, made.words)
+            assert len(done.words) == len(spoken.text.split())
+            last = 0
+            for word in done.words:
+                assert last <= word.start_ms <= word.end_ms <= done.duration_ms
+                last = word.start_ms
+            first_err = done.words[0].start_ms - _onset_ms(done.samples)
+            assert abs(first_err) <= 150, (voice, line, first_err)
+            checked += 1
+            for before, word in zip(done.words, done.words[1:], strict=False):
+                if word.start_ms - before.end_ms < 60:
+                    continue
+                err = word.start_ms - _onset_ms(done.samples, before.end_ms)
+                assert abs(err) <= 150, (voice, line, err)
+                checked += 1
+            place = 0
+            script_times: list[tuple[int, int]] = []
+            for size in spoken.counts:
+                script_times.append(
+                    (done.words[place].start_ms, done.words[place + size - 1].end_ms)
+                )
+                place += size
+            assert len(script_times) == len(line.split())
+            flat = [time for pair in script_times for time in pair]
+            assert flat == sorted(flat)
+    assert checked >= 12
+
+
 @pytest.mark.voices
 @pytest.mark.proves("M4.4")
 def test_a_line_longer_than_the_model_allows_is_joined() -> None:

@@ -32,7 +32,7 @@ Order matters: finish a milestone's check before starting the next, unless it sa
 
 Can start once M0.1 is decided. Findings go in `docs/proofs/`; the code is not kept.
 
-First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md). Manav accepted the findings on 2026-12-30 without the remaining checks (D23). An unticked task was not completed; it moves as follows.
+First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md). Manav accepted the findings on 2026-12-30 without the remaining checks (D23). An unticked task was not completed; it moves as follows. Word times inside a phrase were measured again on 2026-12-31: see the [word-time results](../docs/proofs/2026-12-31-word-times.md).
 
 | Not completed | Where it goes |
 | --- | --- |
@@ -93,7 +93,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M4.2** Normalization and the word map. *Check:* `CI/CD`, amounts, dates and quotes keep one time for each script word.
 - [x] **M4.3** Pronunciation list. *Check:* T-SPK-07.
 - [x] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
-- [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
+- [x] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [x] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
 - [x] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
