@@ -106,6 +106,7 @@ for (const { name, who, ...size } of SIZES) {
 
   await page.getByRole("link", { name: EPISODE }).click();
   await page.locator(".turn").first().waitFor();
+  await picture("Play controls, time and speed");
   // Left over if an earlier run was stopped partway.
   while (await button("Remove from my copy").count()) {
     const left = await button("Remove from my copy").count();

@@ -119,7 +119,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 
 - [x] **M6.1** Colours, type and shared controls. *Check:* contrast at least 4.5:1; every control works by keyboard.
 - [ ] **M6.2** Sign-in and a simple list of sample episodes with "Resume". The full library comes in M10.
-- [ ] **M6.3** Play controls, time and speed. *Check:* play, seek and speed by keyboard.
+- [x] **M6.3** Play controls, time and speed. *Check:* play, seek and speed by keyboard. Passing: `play controls, time and speed [PLY-001] [PLY-004] [M6.3]`.
 - [ ] **M6.4** Timeline: chapter scale, whole episode, question marks. *Check:* T-PLY-11.
 - [ ] **M6.5** Transcript: highlight, select a word, follow and return. *Check:* T-PLY-02, T-PLY-03 and T-PLY-12.
 - [ ] **M6.6** Source panel with the quoted passage, show and hide. *Check:* T-PLY-16.

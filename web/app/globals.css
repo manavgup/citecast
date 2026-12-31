@@ -151,8 +151,7 @@ a.button:hover {
   background: var(--blue-text);
 }
 .icon-button:focus-visible,
-.primary:focus-visible,
-.big:focus-visible {
+.primary:focus-visible {
   outline-color: var(--focus);
 }
 .tag {
@@ -423,25 +422,20 @@ main {
   color: var(--added);
 }
 .controls .speed {
-  min-height: 44px;
+  min-height: var(--touch);
+  min-width: var(--touch);
   padding: 0 12px;
   border: 1px solid #6d8ba0;
   border-radius: 8px;
   background: none;
+  color: inherit;
   white-space: nowrap;
 }
-.big {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 60px;
-  height: 60px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--blue);
+.controls .speed:hover:enabled {
+  background: #ffffff14;
 }
-.big:hover {
-  background: var(--blue-text);
+.controls .icon-button {
+  flex: none;
 }
 .parts {
   display: flex;
@@ -750,22 +744,30 @@ main {
     justify-content: center;
     gap: 8px;
   }
+  .controls .middle .plain {
+    white-space: nowrap;
+    padding: 0 4px;
+  }
   .controls .right {
-    flex-direction: row-reverse;
-    gap: 8px;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 2px;
     font-size: 14px;
+  }
+  .controls .right > span {
+    white-space: nowrap;
   }
   .controls .speed {
     padding: 0 8px;
     border: 0;
   }
-  .controls .added,
   .controls .label,
   .parts {
     display: none;
   }
-  .big {
-    color: #fff;
+  .controls .added {
+    display: inline;
+    font-size: 12px;
   }
   .tabs {
     margin-bottom: 12px;
