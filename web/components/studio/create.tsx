@@ -125,6 +125,8 @@ function Steps({
     });
   };
   const shared = new Set(Object.values(voices)).size < 2;
+  // The reason is shown in place of the length.
+  const fits = !!limits && limits.shortest <= limits.maximum;
   const plan = () =>
     act(async () => {
       try {
@@ -391,7 +393,7 @@ function Steps({
             <button
               type="button"
               className="primary"
-              disabled={busy || shared || planned}
+              disabled={busy || shared || planned || !fits}
               onClick={() => void plan()}
             >
               Plan the podcast

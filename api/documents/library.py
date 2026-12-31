@@ -54,6 +54,17 @@ def own_version(connection: Connection, version: UUID, owner: UUID) -> Any:
     return row
 
 
+# Words that look like an instruction to an AI. Only for a note: nothing depends on it, and a
+# security policy may quote such words (ES-05 section 7).
+TOLD_AI = (
+    r"\m(ignore|disregard|forget|override|bypass)\M[^.!?]{0,40}"
+    r"\m(instructions?|rules|prompts?|guidelines|guardrails)\M"
+    r"|\m(notes?|messages?|attention)\M:? (to|for) (the |an? |any |all )?"
+    r"(ai|ais|llm|chatbot|assistant|language model)\M"
+    r"|\msystem prompt\M|\myou are (now )?(an? )?(ai|chatbot|language model)\M"
+)
+
+
 def own_collection(connection: Connection, collection: UUID, owner: UUID) -> dict[str, Any]:
     """A collection with its documents, each with the newest version that can be used.
 
@@ -66,12 +77,15 @@ def own_collection(connection: Connection, collection: UUID, owner: UUID) -> dic
         text(f"""
             select d.id, d.name, d.created_at, v.id as version_id, v.number,
               v.kind, v.state, v.problem, v.missing, v.pages, v.words, v.usable_words,
-              v.confirmed_at is not null as confirmed, {USABLE} as usable
+              v.confirmed_at is not null as confirmed, {USABLE} as usable,
+              (select jsonb_build_object('page', p.page) from passage p
+               where p.document_version_id = v.id and p.left_out is null and p.text ~* :told_ai
+               order by p.position limit 1) as told_ai
             from collection_document c join document d on d.id = c.document_id
             join document_version v on v.document_id = d.id
             where c.collection_id = :id order by d.created_at, d.id, v.number desc
         """),  # noqa: S608 - a fixed condition
-        {"id": collection},
+        {"id": collection, "told_ai": TOLD_AI},
     ).mappings()
     documents: list[dict[str, Any]] = []
     for _, group in groupby(versions, key=lambda one: one["id"]):
