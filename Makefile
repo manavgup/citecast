@@ -1,7 +1,7 @@
 # Tests empty this database. It is separate from the one that `make start` uses.
 export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/citecast_test
 
-.PHONY: start stop verify-start setup check
+.PHONY: start stop verify-start evidence setup check
 start:
 	docker compose up --build --wait
 
@@ -21,6 +21,17 @@ verify-start:
 	docker compose logs worker-live | grep "live worker is ready"
 	docker compose logs worker-background | grep "background worker is ready"
 	test "$$(docker compose ps --status running --services | sort | tr '\n' ' ')" = "api db web worker-background worker-live "
+
+# Pictures and logs from the running app, for the evidence page (docs/review.md).
+evidence: SHELL := bash
+evidence: .SHELLFLAGS := -eo pipefail -c
+evidence:
+	rm -rf reports/evidence
+	mkdir -p reports/evidence/logs
+	cd web && node evidence/screens.mjs ../reports/evidence/screens 2>&1 | tee "../reports/evidence/logs/01 Screens opened in a browser.log"
+	docker compose exec -T api python - < tools/show_playlist.py 2>&1 | tee "reports/evidence/logs/02 The playlist engine on the sample episode.log"
+	$(MAKE) --no-print-directory verify-start 2>&1 | tee "reports/evidence/logs/03 Checks on the running app.log"
+	docker compose logs --no-color --tail 40 api worker-live worker-background > "reports/evidence/logs/04 Log of the API and the workers.log"
 
 setup:
 	uv sync

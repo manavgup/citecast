@@ -72,11 +72,11 @@ First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md)
 
 Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 
-- [ ] **M3.1** Positions: read, compare, and find in a playlist. *Check:* first and last word of every sentence.
-- [ ] **M3.2** Split and insert, typed and spoken. *Check:* T-BRN-07, and two questions after the same sentence (D-5).
-- [ ] **M3.3** Follow-ups. *Check:* T-BRN-08.
-- [ ] **M3.4** Remove and rejoin. *Check:* T-BRN-06.
-- [ ] **M3.5** Random sequences of changes keep the rules in ES-02 section 5. *Check:* T-BRN-02 and T-BRN-13.
+- [x] **M3.1** Positions: read, compare, and find in a playlist. *Check:* first and last word of every sentence.
+- [x] **M3.2** Split and insert, typed and spoken. *Check:* T-BRN-07, and two questions after the same sentence (D-5).
+- [x] **M3.3** Follow-ups. *Check:* T-BRN-08.
+- [x] **M3.4** Remove and rejoin. *Check:* T-BRN-06.
+- [x] **M3.5** Random sequences of changes keep the rules in ES-02 section 5. *Check:* T-BRN-02 and T-BRN-13.
 - [ ] **M3.6** Open a branch and read its playlist. *Check:* T-BRN-11 and T-BRN-12.
 - [ ] **M3.7** Ask, with request IDs and stale-version refusal. *Check:* T-BRN-04 and T-BRN-05.
 - [ ] **M3.8** Commit an insert in one transaction, after audio is stored. *Check:* T-BRN-03.

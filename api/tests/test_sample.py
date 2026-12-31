@@ -9,14 +9,15 @@ import pytest
 from sqlalchemy import Connection, Engine, text
 
 from api.episodes import sample
+from api.playback.model import Item
 from api.playback.order_keys import first_keys
-from api.playback.playlist import PlaylistItem, read_items
+from api.playback.playlist import read_items
 from api.tests import sample as rows
 
 pytestmark = pytest.mark.proves("M2.9")
 
 
-def master(db: Connection, version: UUID) -> list[PlaylistItem]:
+def master(db: Connection, version: UUID) -> tuple[Item, ...]:
     query = "select id from branch where episode_version_id = :v and listener_id is null"
     return read_items(db, db.execute(text(query), {"v": version}).scalar_one())
 
@@ -32,9 +33,9 @@ def test_it_reads_back_as_it_was_written(db: Connection) -> None:
         for sentence in segment["sentences"]
     ]
     actual = [
-        (item.chapter, item.speaker_id, " ".join(sentence["words"]), sentence["citations"])
+        (item.chapter, item.segment.speaker_id, " ".join(s.words), list(s.citations))
         for item in master(db, version)
-        for sentence in item.sentences
+        for s in item.sentences
     ]
     assert actual == expected
     titles = "select title from chapter where episode_version_id = :v order by number"
@@ -100,7 +101,7 @@ def test_items_come_back_in_key_order_not_in_the_order_they_were_added(db: Conne
     db.execute(text("delete from playlist_item where branch_id = :b"), {"b": episode.master})
     for key in ("aV", "0V", "ZV", "zV", "1V"):
         rows.item(db, episode.master, rows.segment(db, speaker_id=key), order_key=key)
-    order = [item.speaker_id for item in read_items(db, episode.master)]
+    order = [item.segment.speaker_id for item in read_items(db, episode.master)]
     assert order == ["0V", "1V", "ZV", "aV", "zV"]
 
 
