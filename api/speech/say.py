@@ -149,6 +149,11 @@ def _edges(word: str) -> re.Match[str]:
     return parts
 
 
+def core(word: str) -> str:
+    """The word without the punctuation around it, as a pronunciation is written."""
+    return _edges(word)[2]
+
+
 def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
     """The spoken text, and how many of its words belong to each script word."""
     parts = [_edges(word) for word in words]

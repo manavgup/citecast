@@ -12,9 +12,10 @@ from sqlalchemy import Connection, text
 
 from api.access.sign_in import COOKIE, Listener, find_listener
 from api.database import engine
-from api.playback import answers, branches, events, operations, questions
+from api.playback import answers, branches, events, operations, questions, sources
 from api.playback.model import Position
 from api.playback.positions import find
+from api.review.approvals import label
 from api.speech.audio_jobs import queue_voices
 from api.speech.catalogue import offered
 from api.speech.settings import settings
@@ -106,7 +107,7 @@ def _timings(ref: str) -> list[dict[str, Any]]:
     return json.loads(store().read(ref))["sentences"]
 
 
-def _renders(
+def renders_of(
     connection: Connection, segments: dict[UUID, str], voices: dict[str, str], listener: UUID
 ) -> dict[UUID, dict[str, Any]]:
     """Finished audio for each line: in the chosen voice if it is ready, or else another."""
@@ -142,18 +143,20 @@ def _score(row: Any, wanted: tuple[str | None, str]) -> tuple[bool, bool]:
 
 @router.get("/episodes")
 def episodes(listener: Listener) -> dict[str, Any]:
-    """The newest published version of each episode. The full library comes in M10."""
+    """The newest version of each episode that this person may hear. The library comes in M10."""
     query = """
         select distinct on (v.episode_id) v.id, v.title, v.sample ->> 'about' as about,
           (select count(*) from chapter c where c.episode_version_id = v.id) as chapters,
-          (select sum(a.duration_ms) from chapter_audio a join branch m
-             on m.episode_version_id = v.id and m.listener_id is null
-           where a.episode_version_id = v.id and a.voices = m.voices
-             and a.provider = :provider) as duration_ms,
+          (select sum(newest.duration_ms) from (
+             select distinct on (a.chapter) a.duration_ms from chapter_audio a join branch m
+               on m.episode_version_id = v.id and m.listener_id is null
+             where a.episode_version_id = v.id and a.voices = m.voices
+               and a.provider = :provider
+             order by a.chapter, a.created_at desc) newest) as duration_ms,
           (select p.percent from branch b join listening_progress p on p.branch_id = b.id
            where b.episode_version_id = v.id and b.listener_id = :listener
            order by p.saved_at desc limit 1) as percent
-        from episode_version v where v.published_at is not null
+        from episode_version v where may_hear(v.id, :listener)
         order by v.episode_id, v.number desc
     """
     with engine().connect() as connection:
@@ -162,7 +165,10 @@ def episodes(listener: Listener) -> dict[str, Any]:
             .mappings()
             .all()
         )
-    return {"episodes": sorted((dict(row) for row in rows), key=lambda row: row["title"])}
+        found: list[dict[str, Any]] = [
+            dict(row) | {"label": label(connection, row["id"])} for row in rows
+        ]
+    return {"episodes": sorted(found, key=lambda row: str(row["title"]))}
 
 
 @router.post("/episode-versions/{version}/branch")
@@ -189,6 +195,12 @@ def playlist(branch: UUID, listener: Listener) -> dict[str, Any]:
 
 def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str, Any]:
     row = branches.own_branch(connection, branch, listener)
+    return playlist_of(connection, row, listener)
+
+
+def playlist_of(connection: Connection, row: Any, listener: UUID) -> dict[str, Any]:
+    """Also for the preview of a master. The caller has checked that this person may open it."""
+    branch = row.id
     version = {"id": row.episode_version_id}
     episode = connection.execute(
         text("select title, sample from episode_version where id = :id"), version
@@ -196,9 +208,11 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
     chapters = connection.execute(
         text("""
             select c.number, c.title, a.file_ref, a.starts from chapter c
-            left join chapter_audio a on a.episode_version_id = c.episode_version_id
-              and a.chapter = c.number and a.voices = cast(:voices as jsonb)
-              and a.provider = :provider
+            left join lateral (
+              select * from chapter_audio x where x.episode_version_id = c.episode_version_id
+                and x.chapter = c.number and x.voices = cast(:voices as jsonb)
+                and x.provider = :provider
+              order by x.created_at desc limit 1) a on true
             where c.episode_version_id = :id order by c.number
         """),
         version | {"voices": json.dumps(row.voices), "provider": settings().provider},
@@ -208,13 +222,22 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
         text("""
             select n.id from episode_version v
             join episode_version n on n.episode_id = v.episode_id and n.number > v.number
-            where v.id = :id and n.published_at is not null order by n.number desc limit 1
+            where v.id = :id and may_hear(n.id, :listener) order by n.number desc limit 1
         """),
-        version,
+        version | {"listener": listener},
     ).scalar_one_or_none()
     content = branches.read_playlist(connection, branch)
     speakers = {item.segment.id: item.segment.speaker_id for item in content.items}
-    renders = _renders(connection, speakers, row.voices, listener)
+    renders = renders_of(connection, speakers, row.voices, listener)
+    # A hand-written sample has its passages in the row, by a name. All others cite quotes by ID.
+    made_from = (
+        {}
+        if "sources" in episode.sample
+        else sources.quoted(
+            connection,
+            (c for item in content.items for s in item.segment.sentences for c in s.citations),
+        )
+    )
     asked = connection.execute(
         text("select * from question where branch_id = :id order by created_at, id"),
         {"id": branch},
@@ -226,6 +249,7 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
         "newer_version_id": newer,
         "title": episode.title,
         "about": episode.sample.get("about", ""),
+        "label": label(connection, row.episode_version_id),
         "chapters": [
             {
                 "number": chapter.number,
@@ -265,7 +289,8 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
             passage["id"]: passage | {"source": source["title"], "url": source.get("url")}
             for source in episode.sample.get("sources", [])
             for passage in source["passages"]
-        },
+        }
+        | made_from,
         "suggestions": [
             answer["asks"][0]
             for answer in episode.sample.get("answers", [])
@@ -283,7 +308,7 @@ def _question(
     say: list[dict[str, Any]] = []
     if lines:
         found = answers.read_segments(connection, [UUID(key) for key in lines])
-        renders = _renders(connection, {s.id: s.speaker_id for s in found}, voices, listener)
+        renders = renders_of(connection, {s.id: s.speaker_id for s in found}, voices, listener)
         say = [
             {"speaker_id": s.speaker_id, "text": " ".join(w for x in s.sentences for w in x.words)}
             | {"render": renders.get(s.id)}

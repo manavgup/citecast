@@ -2,6 +2,12 @@
 # overrides the provider. A commercial provider needs more than this file, on purpose.
 provider = "kokoro"
 
+# How fast each engine speaks, with its pauses. Kokoro's two hosts took 149 words a minute over the
+# two sample episodes. The test tones are faster.
+[words_a_minute]
+kokoro = 150
+fake = 205
+
 # The app stores the name on the left. "licence" records why we may use the voice.
 [voices.warm]
 label = "Warm, steady"

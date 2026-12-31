@@ -173,7 +173,7 @@ def test_one_line_that_cannot_be_said_does_not_keep_the_others(
 ) -> None:
     said: list[str] = []
 
-    def picky(_engine: Any, _store: Any, line: Any, voice: str) -> None:
+    def picky(_engine: Any, _store: Any, line: Any, voice: str, _say: Any = None) -> None:
         said.append(voice)
         if len(said) == 2:
             raise RejectedError("No")

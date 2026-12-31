@@ -15,7 +15,14 @@ class UnavailableError(SpeechError):
 
 
 class RejectedError(SpeechError):
-    """An unknown voice, or text the engine cannot say. Trying again does not help."""
+    """An unknown voice, or text the engine cannot say. Trying again does not help.
+
+    `words` are those that the engine does not know, for a person to see. They are not logged.
+    """
+
+    def __init__(self, message: str, words: tuple[str, ...] = ()) -> None:
+        super().__init__(message)
+        self.words = words
 
 
 class BadOutputError(SpeechError):

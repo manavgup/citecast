@@ -86,14 +86,18 @@ class KokoroProvider:
     def _sounds(self, text: str) -> list[str]:
         """The sounds of each word. Fails on an unknown word, because a guess could be wrong."""
         words = [""]
+        unknown: list[str] = []
         _, tokens = self._reader(text)
         for token in tokens:
             sounds = token.phonemes
             if sounds is None or UNKNOWN in sounds:
-                raise RejectedError(f"No pronunciation for {token.text!r}")
+                unknown.append(token.text)
+                continue
             words[-1] += "".join(sound for sound in sounds if sound in self._ids)
             if token.whitespace:
                 words.append("")
+        if unknown:
+            raise RejectedError("A word has no pronunciation.", tuple(unknown))
         words = words if words[-1] else words[:-1]
         if len(words) != len(text.split()) or not all(words):
             raise BadOutputError("The reader joined or dropped a word.")

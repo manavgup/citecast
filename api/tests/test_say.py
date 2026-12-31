@@ -123,8 +123,10 @@ def test_the_local_voices_know_every_word_of_the_samples() -> None:
 
 
 def test_an_unknown_word_is_refused() -> None:
-    with pytest.raises(RejectedError, match="Zqxv"):
-        KokoroProvider()._sounds("Hello Zqxv.")  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(RejectedError) as refused:
+        KokoroProvider()._sounds("Hello Zqxv, and Blorfty.")  # pyright: ignore[reportPrivateUsage]
+    assert refused.value.words == ("Zqxv", "Blorfty")
+    assert "Zqxv" not in str(refused.value), "The message goes into logs."
 
 
 REQUEST = SpeechRequest("one two", "low")
