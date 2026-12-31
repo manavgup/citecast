@@ -114,7 +114,7 @@ def test_an_old_page_cannot_approve(ready: Maker) -> None:
         ("outline", "script", "publication"), "ana"
     )
     branch = ready.http.post(f"{ready.path}/branch").json()["branch_id"]
-    voices = {"host_a": "calm", "host_b": "clear"}
+    voices = {"host_a": "bright", "host_b": "warm"}
     changed = ready.http.put(
         f"/branches/{branch}/voices", json={"branch_version": 1, "voices": voices}
     )
@@ -206,7 +206,7 @@ def test_the_script_shows_what_each_line_rests_on(
     assert about(maker, "Repairs need approval.")["state"] == "approved"
 
 
-@pytest.mark.proves("T-REV-04", "M8.41")
+@pytest.mark.proves("T-REV-04", "M8.41", "M8.13")
 def test_editing_one_line_voices_one_line(maker: Maker, monkeypatch: pytest.MonkeyPatch) -> None:
     maker.add(manual(300))
     maker.written(minutes=22)
@@ -595,3 +595,39 @@ def test_withdrawing_what_uses_a_document(ready: Maker) -> None:
     assert ready.http.get("/episodes").json()["episodes"] == []
     answer = ready.http.post(f"/episodes/{episode_of(ready)}/restore")
     assert answer.json()["detail"]["code"] == "document_deleted"
+
+
+def edit(maker: Maker) -> None:
+    line = next(one for one in maker.lines if not one["factual"] and not one["fixed"])
+    words = say(line, "Here is the next thing to look at.")
+    maker.do(f"lines/{line['id']}", words, method="PUT", status=202)
+
+
+@pytest.mark.proves("T-REV-02")
+def test_nothing_is_approved_while_an_edit_is_being_checked(ready: Maker) -> None:
+    ready.approve_lines()
+    edit(ready)
+    assert ready.refused("approvals", ready.approval("script")) == "being_checked"
+    ready.work()
+    ready.publish()
+    assert ready.making["status"] == "ready"
+
+
+@pytest.mark.proves("T-REV-02")
+def test_the_label_names_only_a_person_who_approved_these_words(ready: Maker) -> None:
+    share_with(ready, ben="reviewer")
+    ben = as_ben(ready)
+    ben.approve_lines()
+    ben.approve("script")
+    share_with(ready)
+    edit(ready)
+    ready.work()
+    ready.publish()
+    label = ready.http.get("/episodes").json()["episodes"][0]["label"]
+    assert label == "Approved by the person who made it. Not expert-reviewed."
+
+
+def test_a_stranger_cannot_see_how_the_audio_is_going(ready: Maker) -> None:
+    path = f"{ready.path}/audio"
+    assert ready.http.get(path).status_code == 200
+    assert client("ben").get(path).status_code == 404

@@ -54,7 +54,7 @@ def queue_voices(connection: Connection, branch: UUID, version: int) -> None:
 
 def use_fallback(connection: Connection, job: Job, error: Exception) -> None:
     """After a job's last try. Only an engine that fails is replaced, not a line it refused."""
-    if job.kind not in ("chapter_audio", "answer_audio", "voice_audio"):
+    if job.kind not in ("chapter_audio", "answer_audio", "voice_audio", "check_line"):
         return
     failed = isinstance(error, UnavailableError | BadOutputError)
     if not failed or job.payload.get("fallback") or settings().fallback is None:

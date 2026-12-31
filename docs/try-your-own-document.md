@@ -53,7 +53,7 @@ Open `.env` in an editor. Git ignores this file. Never paste the key into a chat
 
 | Setting | What to write |
 | --- | --- |
-| `MODEL_PROVIDER` | `openai_compatible`. Use `fake` to try the app with canned replies and no network |
+| `MODEL_PROVIDER` | `openai_compatible` |
 | `MODEL_ADDRESS` | The full address, up to and including `/chat/completions` |
 | `MODEL_NAME` | The model's name, as the service calls it |
 | `MODEL_KEY` | Your key, in single quotes |

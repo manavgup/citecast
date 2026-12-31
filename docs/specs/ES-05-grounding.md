@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.1, 2026-12-31 |
+| Version | 0.2, 2026-12-31. 0.2: the fake model needs a second setting, and a new label |
 | Requirement prefix | GRD |
 | Phase | 2 |
 | Depends on | ES-04 Documents. Tables are in the [data model](data-model.md) |
@@ -82,7 +82,7 @@ A line is one speaker's turn. Each sentence is checked, then the line as a whole
 | Code | A sentence fails if |
 | --- | --- |
 | `no_source` | It cites an ID that was not offered, or a connecting sentence has a number, date, proper name, or a word such as "must" or "never" |
-| `number` | A number, amount, percentage or date in it is not in a cited passage. "$1.2M", "1.2 million dollars" and "one point two million dollars" are equal. Rounding is not |
+| `number` | A number, amount, percentage or date in it is not in a cited passage. "$1.2M", "1.2 million dollars" and "one point two million dollars" are equal. Rounding is not. So are a changed sign, a percentage point said as a percent, another unit of time, "at most" for "at least", another quarter, and "one" for "two" of the same thing. Two numbers that changed places, or one end of a range, are left to the judge |
 | `name` | A proper name or an acronym in it is not in a cited passage or a document's name |
 | `address` | It holds a web or mail address. Hosts never read one aloud |
 | `condition` | A cited claim has a condition, and the judge neither showed which words state it nor gave an accepted reason to leave it out |
@@ -150,7 +150,7 @@ A passage that looks like an instruction to an AI gets a note in the document's 
 | Wrong form twice | Counts as a failed try |
 | The service refuses the content | That chapter becomes `needs_you`: "The model would not work on this part" |
 
-**The fake model** makes its replies from the data it gets, by simple rules. Each sentence of a passage is a claim. The script reads claims out with short links between them. It must be good enough to take any document from upload to a finished episode with no network. Tests can replace one reply, to plant a mistake. While it is used, Studio, the review and the player show "Test model. This script was made by simple rules, not by a language model."
+**The fake model** makes its replies from the data it gets, by simple rules. Each sentence of a passage is a claim. The script reads claims out with short links between them. It must be good enough to take any document from upload to a finished episode with no network. Tests can replace one reply, to plant a mistake. While it is used, Studio, the review and the player show "Test model: the text is not real writing. Simple rules made it, not a language model." It is refused unless `ALLOW_TEST_MODEL=yes` is set too, so nobody gets it by mistake.
 
 ## 9. What is asked, and the form of the reply
 

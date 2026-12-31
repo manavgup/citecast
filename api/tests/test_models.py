@@ -398,3 +398,14 @@ def test_the_fake_models_send_nothing(
     assert "nothing is sent anywhere" in capsys.readouterr().out
     with pytest.raises(RefusedError):
         ask("unknown", "", {}, Word)
+
+
+@pytest.mark.parametrize("name", ["localhost", "127.0.0.1"])
+def test_nothing_without_encryption_goes_through_a_proxy(
+    monkeypatch: pytest.MonkeyPatch, server: Server, name: str
+) -> None:
+    with serve() as proxy:
+        monkeypatch.setenv("http_proxy", f"http://localhost:{proxy.port}")
+        use(monkeypatch, ADDRESS=f"http://{name}:{server.port}/v1")
+        assert say() == "ready"
+        assert proxy.sent == [] and proxy.tunnels == [] and len(server.sent) == 1

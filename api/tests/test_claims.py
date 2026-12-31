@@ -100,7 +100,7 @@ def test_a_quote_opens_its_page_with_the_exact_words_marked(desk: Desk, studio: 
     drain(studio, "background")
     one = stored(studio, handbook_version)[0]
     shown = desk.http.get(f"/quotes/{one.quote_id}").json()
-    assert (shown["page"], len(shown["passages"])) == (None, 6)
+    assert (shown["page"], len(shown["passages"])) == (None, 10)
     # Only a PDF opens in the browser.
     original = desk.http.get(shown["original"])
     assert original.headers["content-disposition"].startswith("attachment")

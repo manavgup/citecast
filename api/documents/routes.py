@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from urllib.parse import unquote
 from uuid import UUID
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -14,6 +14,7 @@ from api.database import engine
 from api.documents import library, search
 from api.documents.reader import LARGEST, RefusedFileError, kind_of
 from api.playback.branches import NotFoundError
+from api.review.access import uses, withdraw_uses
 from api.storage import store
 
 router = APIRouter()
@@ -110,10 +111,25 @@ def confirm(version: UUID, listener: Listener) -> None:
         raise HTTPException(409, {"code": "nothing_to_confirm"}) from None
 
 
+@router.get("/documents/{document}/uses")
+def get_uses(document: UUID, listener: Listener) -> dict[str, Any]:
+    try:
+        with engine().connect() as connection:
+            library.own_document(connection, document, listener)
+            return {"podcasts": uses(connection, document)}
+    except NotFoundError:
+        raise NOT_FOUND from None
+
+
 @router.delete("/documents/{document}", status_code=204)
-def delete(document: UUID, listener: Listener) -> None:
+def delete(document: UUID, listener: Listener, withdraw: bool = False) -> None:
+    """Its podcasts are withdrawn with it, so the person has to say that they know (DOC-010)."""
     try:
         with engine().begin() as connection:
+            library.own_document(connection, document, listener)
+            if not withdraw and uses(connection, document):
+                raise HTTPException(409, {"code": "in_use"})
+            withdraw_uses(connection, document)
             files = library.delete(connection, document, listener)
     except NotFoundError:
         raise NOT_FOUND from None
@@ -138,12 +154,30 @@ def find(collection: UUID, body: Search, listener: Listener) -> dict[str, Any]:
         raise NOT_FOUND from None
 
 
+def _with_original(found: dict[str, Any], listener: UUID) -> dict[str, Any]:
+    """And a short-lived address of the original file."""
+    return found | {"original": store().address(found.pop("file_ref"), listener)}
+
+
 @router.get("/quotes/{quote}")
 def get_quote(quote: UUID, listener: Listener) -> dict[str, Any]:
-    """The source viewer's page, with a short-lived address of the original file."""
+    """The source viewer's page, with the range to mark."""
     try:
         with engine().connect() as connection:
             found = library.quoted(connection, quote, listener)
     except NotFoundError:
         raise NOT_FOUND from None
-    return found | {"original": store().address(found.pop("file_ref"), listener)}
+    return _with_original(found, listener)
+
+
+@router.get("/document-versions/{version}/text")
+def get_text(
+    version: UUID, listener: Listener, part: Annotated[int, Query(ge=1, le=100_000)] = 1
+) -> dict[str, Any]:
+    """One page of the text that was read. A file without pages comes in parts."""
+    try:
+        with engine().connect() as connection:
+            found = library.text_of(connection, version, part, listener)
+    except NotFoundError:
+        raise NOT_FOUND from None
+    return _with_original(found, listener)

@@ -405,3 +405,8 @@ def test_the_reader_sees_no_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(subprocess, "run", run)
     assert read("txt", b"words").problem == "damaged"
     assert seen == [{}]
+
+
+def test_a_small_file_with_millions_of_words_is_not_added() -> None:
+    found = reader.read("txt", ("word " * 9 + "end.\n\n").encode() * 50_001)
+    assert (found.state, found.problem, found.passages) == ("not_added", "too_large", ())

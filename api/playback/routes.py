@@ -194,10 +194,15 @@ def episodes(listener: Listener) -> dict[str, Any]:
 
 
 @router.get("/episode-versions/{version}/audio")
-def audio_progress(version: UUID, _: Listener) -> dict[str, Any]:
+def audio_progress(version: UUID, listener: Listener) -> dict[str, Any]:
     """Which chapters are ready, and which need a person. No screen shows it yet."""
+    query = """
+        select 1 from episode_version v left join episode e on e.id = v.episode_id
+        where v.id = :id and (e.id is null or e.owner_id = :person or may_hear(v.id, :person))
+    """
     with engine().connect() as connection:
-        found = progress(connection, version)
+        mine = connection.execute(text(query), {"id": version, "person": listener}).first()
+        found = progress(connection, version) if mine else None
     if found is None:
         raise HTTPException(404, {"code": "not_found"})
     return found
@@ -291,6 +296,7 @@ def playlist_of(connection: Connection, row: Any, listener: UUID) -> dict[str, A
         "made_from_documents": "sources" not in episode.sample,
         "asking": questions.asking(connection, row.episode_version_id),
         "voice": can_hear(),
+        "test_model": sources.by_test_model(connection, row.episode_version_id),
         "chapters": [
             {
                 "number": chapter.number,

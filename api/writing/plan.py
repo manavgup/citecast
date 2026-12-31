@@ -1,7 +1,7 @@
 """The job that plans a podcast, and changes that its creator makes to the plan (ES-06 5)."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, replace
 from typing import Any
 from uuid import UUID, uuid4
@@ -293,6 +293,41 @@ def change_outline(
     making.refresh(connection, version)
 
 
+def remove_refused(
+    connection: Connection, version: UUID, number: int, approved: Callable[[], None]
+) -> None:
+    """The podcast goes on without a chapter that the model would not write.
+
+    The other chapters keep their numbers, because their lines and audio have them. `approved`
+    saves that the outline without it is what this person wants.
+    """
+    row = making.lock(connection, version)
+    refused = {need["chapter"] for need in row.needs if need["kind"] == "model"}
+    if number not in refused or row.status not in making.ACTIVE:
+        raise NotAllowedError("not_allowed")
+    if number == 1:  # it says that the episode is AI-generated
+        raise NotAllowedError("first_chapter")
+    if any(i.must_keep and i.chapter == number for i in read_ledger(connection, version)):
+        raise NotAllowedError("must_keep")
+    who = {"id": version, "number": number}
+    query = "update planned_claim set chapter = null where episode_version_id = :id"
+    connection.execute(text(f"{query} and chapter = :number"), who)
+    query = "delete from chapter where episode_version_id = :id and number = :number"
+    connection.execute(text(query), who)
+    row.outline["chapters"][number - 1] |= {"minutes": 0, "removed": True}
+    connection.execute(
+        text("update making set outline = :outline where episode_version_id = :id"),
+        {"id": version, "outline": json.dumps(row.outline)},
+    )
+    making.change_needs(
+        connection,
+        version,
+        lambda needs: [n for n in needs if (n["kind"], n.get("chapter")) != ("model", number)],
+    )
+    approved()
+    making.go_on(connection, version)
+
+
 def plan_again(connection: Connection, version: UUID, note: str | None) -> None:
     row = making.lock(connection, version)
     if row.step != "outline" or row.status not in making.ACTIVE:
@@ -365,4 +400,4 @@ def coverage(connection: Connection, version: UUID) -> list[dict[str, Any]]:
 
 
 def parts(outline: dict[str, Any]) -> list[int]:
-    return share_out([chapter["minutes"] for chapter in outline["chapters"]])
+    return share_out([c["minutes"] for c in outline["chapters"] if not c.get("removed")])

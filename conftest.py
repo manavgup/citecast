@@ -21,6 +21,7 @@ from api.tests.api_client import PASSWORD, client
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    os.environ["ALLOW_TEST_MODEL"] = "yes"
     config.addinivalue_line("markers", "proves(*names): the spec tests or tasks this test proves")
 
 

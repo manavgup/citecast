@@ -20,6 +20,9 @@ export function Frame({
             <Link className="plain" href="/">
               Episodes
             </Link>
+            <Link className="plain" href="/studio">
+              Studio
+            </Link>
             <button type="button" className="plain" onClick={onSignOut}>
               Sign out
             </button>

@@ -6,7 +6,9 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from api.database import engine
-from api.playback.sources import quoted
+from api.models.contract import NoModelError, SettingsError
+from api.models.settings import model
+from api.playback.sources import by_test_model, quoted
 from api.review import approvals
 from api.review.access import Open, people
 from api.writing import claims, making
@@ -52,6 +54,8 @@ def progress(connection: Connection, episode: Open) -> dict[str, Any]:
         "wanted_minutes": row.wanted_minutes,
         "voices": making.master(connection, version).voices,
         "made_by": row.made_by,
+        "test_model": by_test_model(connection, version),
+        "host": _host(),
         "documents": [
             {"id": one.id, "name": one.name, "number": one.number, "takes_precedence": one.wins}
             for one in used
@@ -78,6 +82,14 @@ def progress(connection: Connection, episode: Open) -> dict[str, Any]:
         "people": people(connection, episode.episode),
         "label": approvals.label(connection, version),
     }
+
+
+def _host() -> str:
+    """Where the model is, for "We could not reach the model at ..."."""
+    try:
+        return model().about().host
+    except (NoModelError, SettingsError):
+        return ""
 
 
 def _step(one: making.Chapter, every: list[making.Chapter], row: Any) -> str:

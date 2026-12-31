@@ -5,7 +5,7 @@
 
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 ONES = (
@@ -45,11 +45,25 @@ ITEM = re.compile(
     r"""
     (?P<iso>\b\d{4}-\d\d-\d\d\b)
     | (?P<code>[A-Za-z]+\d[\w]*)                       # CET1 and Q4 are names, not numbers
-    | (?:(?P<money>(?:US|CA|C|A)?\$|€|£)\s?)?
+    | (?P<minus>(?<![\w.,%)\]])[-\u2212](?=(?:[A-Z]{0,2}\$|€|£)?\d))?
+      (?:(?P<money>(?:US|CA|C|A)?\$|€|£)\s?)?
       (?P<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)
       (?:(?P<scale>[KkMmBbTt][MmNn]?)(?![A-Za-z]))?(?P<percent>\s?%)?
     | (?P<word>[^\W\d_]+)
     | (?P<end>[.!?;:,()])
+    """,
+    re.X,
+)
+# In "$5-10M" and "5 to 10 million dollars", the unit at the end belongs to both numbers.
+RANGE = re.compile(
+    r"""
+    (?P<money>(?:(?:US|CA|C|A)?\$|€|£)?)(?<![\d.,-])(?P<low>\d[\d,]*(?:\.\d+)?)
+    (?:\s?[-\u2013]\s?|\s+to\s+)(?:(?:US|CA|C|A)?\$|€|£)?(?P<high>\d[\d,]*(?:\.\d+)?)
+    (?P<unit>
+      (?:[KkMmBbTt][MmNn]?(?![A-Za-z]))?(?:\s?%)?
+      (?:\s(?:thousand|million|billion|trillion)\b)?
+      (?:\s(?:percent|per\ cent|dollars?|euros?|pounds?)\b)?
+    )
     """,
     re.X,
 )
@@ -62,6 +76,8 @@ class Fact:
 
     value: str
     shown: str
+    measure: str = field(default="", compare=False)  # "hour" in "72 hours"
+    bound: str = field(default="", compare=False)  # "least" or "most"
 
 
 @dataclass
@@ -70,9 +86,20 @@ class _Token:
     number: Decimal | None = None
     unit: str = ""
     shown: str = ""
+    minus: bool = False
+    measure: str = ""
+    bound: str = ""
+
+
+def _both(found: re.Match[str]) -> str:
+    money, unit = found["money"], found["unit"]
+    if not money and not unit:
+        return found[0]
+    return f"{money}{found['low']}{unit} to {money}{found['high']}{unit}"
 
 
 def _tokens(text: str) -> Iterator[_Token]:
+    text = RANGE.sub(_both, text)
     for found in ITEM.finditer(text):
         shown = found[0].strip()
         if found["iso"]:
@@ -86,7 +113,7 @@ def _tokens(text: str) -> Iterator[_Token]:
             number = Decimal(found["number"].replace(",", ""))
             number *= SHORT_SCALES.get((found["scale"] or "").lower(), 1)
             unit = "%" if found["percent"] else (found["money"] or "")[-1:]
-            yield _Token(number=number, unit=unit, shown=shown)
+            yield _Token(number=number, unit=unit, shown=shown, minus=bool(found["minus"]))
         else:
             yield _Token(word=found["word"] or found["end"] or "", shown=shown)
 
@@ -147,14 +174,102 @@ def numbers(text: str) -> list[Fact]:
                 at += 1
             word = tokens[at].word.lower() if at < len(tokens) else ""
             after = tokens[at + 1].word.lower() if at + 1 < len(tokens) else ""
-            if not token.unit and (word in UNITS or (word, after) == ("per", "cent")):
+            points = after.rstrip("s") == "point"
+            if points and (word in ("percentage", "basis") or (token.unit, word) == ("%", "")):
+                # A rise from 10% to 13% is 3 percentage points, not 3 percent.
+                token.unit = "bp" if word == "basis" else "pp"
+                token.shown += f" {tokens[at].shown} {tokens[at + 1].shown}"
+                at += 2
+            elif not token.unit and (word in UNITS or (word, after) == ("per", "cent")):
                 token.unit = UNITS.get(word, "%")
                 token.shown += f" {tokens[at].shown}"
                 at += 2 if word == "per" else 1
+            before = [one.word.lower() for one in tokens[max(0, start - 4) : start]]
+            closed = at < len(tokens) and tokens[at].word == ")"
+            token.minus |= before[-1:] in (["minus"], ["negative"])
+            # In accounts, brackets around an amount mean a loss.
+            token.minus |= bool(token.unit) and closed and before[-1:] == ["("]
+            token.measure = _measure(tokens[at].word) if at < len(tokens) else ""
+            token.bound = _bound(" ".join(before))
             if spoken and at == start + 1 and tokens[start].word.lower() == "one":
                 token = _Token(word="one", shown=token.shown)
         read.append(token)
     return list(_dated(read))
+
+
+TIMES = frozenset("second minute hour day week month quarter year".split())
+LEAST = "at least|no less than|not less than|no fewer than|minimum of|more than|over|above"
+MOST = "at most|no more than|not more than|maximum of|up to|within|less than|fewer than|under|below"
+BOUND = re.compile(rf"\b(?:(?P<least>{LEAST})|(?P<most>{MOST}))(?: the| a)?$")
+ORDINALS = tuple("first second third fourth fifth sixth seventh eighth ninth tenth".split())
+ORDINAL = re.compile(
+    rf"\b(?:({'|'.join(ORDINALS)})|(\d+)(?:st|nd|rd|th))\s+(quarter|half|line|phase|stage)\b", re.I
+)
+SHORT_PERIOD = re.compile(r"\b([QH])(\d)\b")
+ONE = re.compile(r"\bone\s+(?:[a-z-]+\s+)?([a-z]{3,})\b", re.I)
+DOWN = re.compile(
+    r"\b(minus|negative|loss|lost|fell|falls?|fallen|down|drop\w*|decreas\w*|declin\w*|reduc\w*"
+    r"|lower\w*|less|shr[aiu]nk\w*|cuts?|below)\b",
+    re.I,
+)
+
+
+def _measure(word: str) -> str:
+    word = word.lower()
+    return re.sub(r"s$", "", word) if len(word) > 2 and word.isalpha() else ""
+
+
+def _bound(before: str) -> str:
+    found = BOUND.search(before)
+    return "" if found is None else "least" if found["least"] else "most"
+
+
+def _ordinals(text: str) -> dict[tuple[int, str], str]:
+    said = {
+        (ORDINALS.index(word.lower()) + 1 if word else int(digits), what.lower()): whole
+        for whole, word, digits, what in ((m[0], *m.groups()) for m in ORDINAL.finditer(text))
+    }
+    short = {"Q": "quarter", "H": "half"}
+    return said | {(int(n), short[kind]): kind + n for kind, n in SHORT_PERIOD.findall(text)}
+
+
+def wrong_numbers(text: str, passages: Iterable[str]) -> list[str]:
+    """What the text says about numbers that the passages do not. As it is written in the text.
+
+    It cannot see two numbers that changed places, or a range that became one of its ends. That is
+    left to the judge.
+    """
+    source = "\n".join(passages)
+    there = numbers(source)
+    wrong: list[str] = []
+    for fact in numbers(text):
+        same = [one for one in there if one.value == fact.value]
+        # "-5%" in a table is said "fell by 5%", and the other way round.
+        other = fact.value[1:] if fact.value.startswith("-") else f"-{fact.value}"
+        words = source if fact.value.startswith("-") else text
+        if not same and DOWN.search(words):
+            same = [one for one in there if one.value == other]
+        if not same:
+            wrong.append(fact.shown)
+        elif fact.measure in TIMES and all(
+            one.measure in TIMES and one.measure != fact.measure for one in same
+        ):
+            wrong.append(f"{fact.shown} {fact.measure}s")
+        elif fact.bound and all(one.bound not in ("", fact.bound) for one in same):
+            wrong.append(f"at {fact.bound} {fact.shown}")
+    counted = {one.measure for one in there if one.measure and one.value != "1"}
+    for found in ONE.finditer(text):
+        what = _measure(found[1])
+        single = rf"\b(one|1|a|an|single|each|every)\s+(?:[a-z-]+\s+)?{re.escape(what)}s?\b"
+        # "One approver", where the source has two.
+        if what in counted and not re.search(single, source, re.I):
+            wrong.append(found[0])
+    known = _ordinals(source)
+    kinds = {kind for _, kind in known}
+    wrong += [
+        shown for key, shown in _ordinals(text).items() if key not in known and key[1] in kinds
+    ]
+    return wrong
 
 
 def _dated(tokens: list[_Token]) -> Iterator[Fact]:
@@ -172,7 +287,8 @@ def _dated(tokens: list[_Token]) -> Iterator[Fact]:
             yield Fact(f"{MONTH[after.word]}/{token.number}", f"{token.shown} {after.shown}")
         elif token.number is not None:
             plain = format(token.number.normalize(), "f")
-            yield Fact(f"{plain}{token.unit}", token.shown)
+            value = f"{'-' if token.minus else ''}{plain}{token.unit}"
+            yield Fact(value, token.shown, token.measure, token.bound)
         elif token.word.lower() in LOOSE:
             yield Fact(token.word.lower(), token.shown)
 

@@ -35,6 +35,8 @@ export type Passage = {
   page: number | null;
   source: string;
   url: string | null;
+  /** The first letter of the quote, and the one after its last. */
+  mark?: [number, number];
 };
 
 export type QuestionState =
@@ -84,6 +86,10 @@ export type Playlist = {
   newer_version_id: string | null;
   title: string;
   about: string;
+  /** Who checked it. A sample has none. */
+  label?: string | null;
+  made_from_documents?: boolean;
+  test_model?: boolean;
   chapters: {
     number: number;
     title: string;
@@ -112,4 +118,5 @@ export type Episode = {
   chapters: number;
   duration_ms: number | null;
   percent: number | null;
+  label?: string | null;
 };

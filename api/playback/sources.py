@@ -7,6 +7,12 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 
+def by_test_model(connection: Connection, version: UUID) -> bool:
+    """Whoever reads or hears such a script is told so (GRD-014)."""
+    query = "select made_by like 'fake:%' from making where episode_version_id = :id"
+    return bool(connection.execute(text(query), {"id": version}).scalar_one_or_none())
+
+
 def quoted(connection: Connection, citations: Iterable[str]) -> dict[str, dict[str, Any]]:
     """By quote ID, in the form that the player already knows, with the range to mark."""
     rows = connection.execute(

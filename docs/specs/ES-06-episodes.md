@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.2, 2026-12-31. 0.2: 10% over the maximum is allowed, a rule that no line states is said in its own words, and two more calls |
+| Version | 0.3, 2026-12-31. 0.3: calls to remove a refused chapter and to hear a word. 0.2: 10% over the maximum is allowed, a rule that no line states is said in its own words, and two more calls |
 | Requirement prefix | EPI |
 | Phase | 2 |
 | Depends on | ES-03 Speech, ES-05 Grounding. Tables and jobs are in the [data model](data-model.md) |
@@ -193,6 +193,8 @@ At approval, code makes one episode for each part, with the same settings and a 
 | `PUT /episode-versions/{id}/outline` | Titles, order and removed chapters |
 | `POST /episode-versions/{id}/outline/again` | Plan again, with a note |
 | `POST /episode-versions/{id}/stop`, `.../continue` | Section 8 |
+| `DELETE /episode-versions/{id}/chapters/{number}` | Only a chapter that the model refused. Not the first one, and not one with a must-keep claim. It also approves the shorter outline |
+| `POST /pronunciations/listen` | `{word, say, voice}`. `making`, `ready` with an address, or `refused`. Asked again until it is made |
 | `PUT /collections/{id}/pronunciations` | `{word, say}` |
 | `DELETE /episodes/{id}` | Only one that was never published. It is closed to everyone, and its rows stay until ES-08 |
 | `POST /episode-versions/{id}/search` | `{text}`. Passages of its own documents, for "Change source" |
