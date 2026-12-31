@@ -1,6 +1,5 @@
 """From choices to a finished podcast, through the API, with canned replies and test tones."""
 
-import json
 from typing import Any
 from uuid import uuid4
 
@@ -534,53 +533,53 @@ def test_audio_above_the_maximum_needs_cuts(maker: Maker, monkeypatch: pytest.Mo
 # Series
 
 
+def parts(maker: Maker) -> list[str]:
+    """The versions of the parts, in order."""
+    found = maker.http.get("/studio/episodes").json()["episodes"]
+    found.sort(key=lambda one: one["part"])
+    assert [(one["part"], one["parts"]) for one in found] == [
+        (n, len(found)) for n in range(1, len(found) + 1)
+    ]
+    return [one["episode_version_id"] for one in found]
+
+
 @pytest.mark.proves("T-EPI-10", "M8.37")
-def test_a_long_podcast_becomes_three_parts(maker: Maker) -> None:
-    maker.add(manual(700))
-    maker.start(minutes=65).work()
-    assert maker.making["outline"]["parts"] == [5, 5]
-    # Two and a half hours. The words are not written here, because that takes long.
+def test_150_minutes_are_three_parts_with_one_approval(maker: Maker) -> None:
+    # Words that hold no claim, so that there is enough text for so long a podcast.
+    items = [f"Item {n} too." for n in range(1000, 10_000)]
+    filler = [" ".join(items[n : n + 20]) for n in range(0, len(items), 20)]
+    maker.add("\n\n".join([manual(600), *filler]))
+    maker.start(minutes=150).work()
     whole = maker.making["outline"]
-    with maker.engine.begin() as owner:
-        chapters = json.dumps(
-            [
-                {k: v for k, v in one.items() if k in ("title", "serves_goal")} | {"minutes": 15}
-                for one in whole["chapters"]
-            ]
-        )
-        owner.execute(
-            text("""
-                update making set outline = jsonb_set(outline, '{chapters}', cast(:c as jsonb))
-            """),
-            {"c": chapters},
-        )
+    assert len(whole["parts"]) == 3 and whole["minutes"] == 150
     maker.approve("outline")
-    parts = maker.http.get("/studio/episodes").json()["episodes"]
-    assert sorted((one["part"], one["parts"]) for one in parts) == [(1, 3), (2, 3), (3, 3)]
+    found = parts(maker)
+    assert len(found) == 3 and found[0] == maker.version
+    for version in found:
+        maker.version = version
+        now = maker.making
+        assert now["approvals"]["outline"]["by"] == "ana"
+        assert 40 <= now["outline"]["minutes"] <= 60
     twice = """
         select count(*) from (select claim_id from planned_claim where chapter is not null
           group by claim_id having count(*) > 1) x
     """
     assert count(maker.engine, twice) == 0
-    assert count(maker.engine, "select count(*) from planned_claim where chapter is not null") == (
-        sum(len(one["claims"]) for one in whole["chapters"])
-    )
+    assert count(maker.engine, "select count(*) from planned_claim where chapter > 0") == 500
     at = "select count(distinct (approver_id, created_at)) from approval where kind = 'outline'"
     assert count(maker.engine, at) == 1
-    first = maker.version
-    order: list[str] = []
-    for one in sorted(parts, key=lambda one: one["part"]):
-        maker.version = one["episode_version_id"]
-        assert maker.making["approvals"]["outline"]["by"] == "ana"
-        order.append(maker.version)
-    assert order[0] == first
-    maker.work()
-    for number, version in enumerate(order, 1):
+
+
+@pytest.mark.proves("T-EPI-10", "M8.37")
+def test_parts_are_written_in_order(maker: Maker) -> None:
+    maker.add(manual(700))
+    maker.written(minutes=62)
+    order = parts(maker)
+    assert len(order) == 2
+    for version, said in zip(order, ("one", "two"), strict=True):
         maker.version = version
-        assert maker.making["status"] in ("ready", "needs_you")
-        assert f"This is part {['one', 'two', 'three'][number - 1]} of three." in maker.text(
-            maker.lines[0]
-        )
+        assert maker.making["status"] == "ready"
+        assert f"This is part {said} of two." in maker.text(maker.lines[0])
     written = """
         select payload ->> 'episode_version_id' from job where kind = 'write_chapter'
         order by finished_at

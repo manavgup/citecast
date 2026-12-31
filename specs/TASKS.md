@@ -164,7 +164,7 @@ An indented task is one step of the task above it. The task above is ticked when
   - [x] **M8.23** The model contract, the fake model, the one adapter and `make model-check`. *Check:* T-GRD-09.
   - [x] **M8.24** Find and store exact quotes. *Check:* T-GRD-01.
   - [x] **M8.25** Read claims in batches, with the rules for conditions and must-keep. *Check:* T-GRD-02.
-  - [ ] **M8.26** The same claim twice, and conflicts. *Check:* T-GRD-07.
+  - [x] **M8.26** The same claim twice, and conflicts. *Check:* T-GRD-07.
 - [ ] **M8.6** Checks in code, then by model, then for dropped conditions. *Check:* 30 rules with exceptions.
   - [x] **M8.27** Checks in code: numbers, names, addresses and connecting sentences. *Check:* T-GRD-03.
   - [x] **M8.28** The judge, one repair, then cut or ask. *Check:* T-GRD-04 and T-GRD-06.
@@ -173,25 +173,25 @@ An indented task is one step of the task above it. The task above is ticked when
 - [x] **M8.7** Length limits by persona. *Check:* the worked examples in the product spec, D-4, and T-EPI-02.
 - [ ] **M8.8** Create flow: goal and persona.
 - [ ] **M8.9** Create flow: format, length and voices.
-  - [ ] **M8.32** The calls behind the create flow, with every refusal. *Check:* T-EPI-01.
+  - [x] **M8.32** The calls behind the create flow, with every refusal. *Check:* T-EPI-01.
 - [ ] **M8.10** Outline, with its review view and approval.
-  - [ ] **M8.33** Plan the chapters, and make the model's outline right in code. *Check:* T-EPI-03 and T-EPI-04.
+  - [x] **M8.33** Plan the chapters, and make the model's outline right in code. *Check:* T-EPI-03 and T-EPI-04.
 - [ ] **M8.11** Chapter scripts with a claim ledger. *Check:* at most 5% of claims repeated. Ticked with M8.39.
-  - [ ] **M8.34** Write one chapter: lines, checks, ledger, one commit. *Check:* T-EPI-05.
-  - [ ] **M8.35** Lines and words that the voices cannot say. *Check:* T-EPI-06.
-  - [ ] **M8.36** Preview of a finished chapter, and the last check of length and coverage. *Check:* T-EPI-09 and T-EPI-11.
-  - [ ] **M8.37** Series. *Check:* T-EPI-10.
+  - [x] **M8.34** Write one chapter: lines, checks, ledger, one commit. *Check:* T-EPI-05.
+  - [x] **M8.35** Lines and words that the voices cannot say. *Check:* T-EPI-06.
+  - [x] **M8.36** Preview of a finished chapter, and the last check of length and coverage. *Check:* T-EPI-09 and T-EPI-11.
+  - [x] **M8.37** Series. *Check:* T-EPI-10.
 - [ ] **M8.12** Making-progress view, with stop, needs you and recovery. *Check:* T-EPI-12.
-  - [ ] **M8.38** Stop, continue and recovery in the jobs. *Check:* T-EPI-07 and T-EPI-08.
+  - [x] **M8.38** Stop, continue and recovery in the jobs. *Check:* T-EPI-07 and T-EPI-08.
 - [ ] **M8.13** Script review view: approve, edit, cut, use suggestion. *Check:* editing one line renders one line.
-  - [ ] **M8.40** The script with sources, conditions and warnings, and approval by line. *Check:* T-REV-03.
-  - [ ] **M8.41** Edit, check again, and voice one line. *Check:* T-REV-04.
-  - [ ] **M8.42** Cut, overrule, and suggestions. *Check:* T-REV-05.
+  - [x] **M8.40** The script with sources, conditions and warnings, and approval by line. *Check:* T-REV-03.
+  - [x] **M8.41** Edit, check again, and voice one line. *Check:* T-REV-04.
+  - [x] **M8.42** Cut, overrule, and suggestions. *Check:* T-REV-05.
 - [ ] **M8.14** Publication view and versions. *Check:* T-REV-09.
-  - [ ] **M8.43** Approvals that count only for unchanged content. *Check:* T-REV-01.
-  - [ ] **M8.44** Settle conflicts, and the publish gate in code and database. *Check:* T-REV-06.
-  - [ ] **M8.45** Private and shared: who may approve, hear and open. *Check:* T-REV-02 and T-REV-08.
-  - [ ] **M8.46** New versions and withdrawing. *Check:* T-REV-07.
+  - [x] **M8.43** Approvals that count only for unchanged content. *Check:* T-REV-01.
+  - [x] **M8.44** Settle conflicts, and the publish gate in code and database. *Check:* T-REV-06.
+  - [x] **M8.45** Private and shared: who may approve, hear and open. *Check:* T-REV-02 and T-REV-08.
+  - [x] **M8.46** New versions and withdrawing. *Check:* T-REV-07.
 - [ ] **M8.15** Source viewer with the passage marked. *Check:* T-DOC-10.
 - [ ] **M8.22** Measure with real documents and a real search model. *Check:* T-DOC-07 and T-DOC-13. Needs the owner's model.
 - [ ] **M8.31** Measure the owner's model on claims, checks and hostile text, and record the numbers. *Check:* T-GRD-11, T-GRD-12, T-GRD-13 and T-GRD-14. Needs D2 and M2.11.

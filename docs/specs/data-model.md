@@ -1,6 +1,6 @@
 # Data model and job steps for M8 and M9
 
-Draft: approved when the pull request that adds it is merged. Version 0.1, 2026-12-31.
+Draft: approved when the pull request that adds it is merged. Version 0.2, 2026-12-31. 0.2 adds `line_edit`, `approval.audience` and `cut_line.chapter`, and names what `needs` holds for a failure.
 
 This page holds every new table and every new job, so that ES-04, ES-05, ES-06, ES-07 and ES-10 do not repeat them. The specs say what the tables mean. If this page and a spec differ, tell the author: one of them is wrong.
 
@@ -121,7 +121,7 @@ create table making (
     ('draft','being_made','needs_you','stopped','failed','ready')),
   step   text not null check (step in ('claims','plan','outline','chapters','finish','done')),
   run    int  not null default 1,           -- goes up at every stop and continue
-  needs  jsonb not null default '[]',       -- what a person must do (ES-06 section 8)
+  needs  jsonb not null default '[]',       -- what a person must do, or why it failed (ES-06 section 8)
   limits jsonb, outline jsonb,              -- ES-06 sections 4 and 5
   made_by text not null);                   -- model and rules version
 
@@ -165,9 +165,15 @@ create table line_review (                  -- a new line has none, so an edit r
   overruled text,                           -- why the judge was wrong, if the person overruled it
   primary key (episode_version_id, segment_version_id, reviewer_id));
 
+create table line_edit (                    -- insert only. A person's new words for a line
+  segment_version_id uuid primary key references segment_version(id),
+  episode_version_id uuid not null references episode_version(id),
+  written_by uuid not null references listener(id));
+
 create table cut_line (                     -- insert only
   episode_version_id uuid references episode_version(id),
   segment_version_id uuid references segment_version(id),
+  chapter int not null,
   cut_by uuid references listener(id),      -- null: the checks
   why text not null, primary key (episode_version_id, segment_version_id));
 
@@ -175,6 +181,7 @@ create table approval (                     -- insert only
   id uuid primary key, episode_version_id uuid not null references episode_version(id),
   kind text not null check (kind in ('outline','script','publication')),
   approver_id uuid not null references listener(id),
+  audience text check (audience in ('me','shared')),  -- for publication only
   content_hash text not null);              -- counts only while it matches (ES-07 section 4)
 
 -- ES-10 Live questions
@@ -200,9 +207,9 @@ Jobs use `workers/queue.py` as it is. Each has a slow part, and one commit that 
 | `extract_claims` | background | Claims from one batch, about 1,500 words | `claims:{extraction}:{batch}` | The last batch queues `plan_episode` for every podcast that waits for it |
 | `plan_episode` | background | Same claims, conflicts, limits, outline | `plan:{version}:{run}` | Status `needs_you`: approve the outline |
 | `write_chapter` | background | Script of one chapter: write, check, repair, save | `write:{version}:{run}:{chapter}` | Its `chapter_audio`, and the next `write_chapter` |
-| `chapter_audio` | background | As today (ES-03) | `chapter:{engine}:{version}:{number}:{hash of its lines}` | The last one queues `finish_episode` |
-| `finish_episode` | background | Coverage, length and the publish gate | `finish:{version}:{run}` | Status `ready` or `needs_you` |
-| `check_line` | background | Checks and voices one edited line | `line:{segment version}` | `chapter_audio` for its chapter |
+| `chapter_audio` | background | As today (ES-03) | `chapter:{engine}:{version}:{number}:{hash of its lines and pronunciations}:{run}` | The last one queues `finish_episode` |
+| `finish_episode` | background | Coverage, length and the publish gate | `finish:{version}:{run}:{hash of all chapters}` | Status `ready` or `needs_you` |
+| `check_line` | background | Checks and voices one edited line | `line:{segment version}:{run}:{hash of the pronunciations}` | `chapter_audio` for its chapter |
 | `answer` | live | One question, from evidence to insert | `answer:{question}`, as today | Nothing |
 | `hear_clip` | live | Speech to text | `hear:{clip}` | Nothing |
 | `forget_clip` | live | Deletes a clip, 10 minutes after upload, whatever happened | `forget:{clip}` | Nothing |

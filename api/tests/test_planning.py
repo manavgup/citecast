@@ -206,6 +206,14 @@ def test_a_conflict_is_found_and_says_if_it_is_about_a_rule(
 
 
 @pytest.mark.proves("T-GRD-07", "M8.26")
+def test_both_sides_of_a_small_conflict_go_in_one_chapter() -> None:
+    every = ideas(40)
+    names = {f"c{n}": idea for n, idea in enumerate(every)}
+    planned = make_right(reply(list(names)), names, every, 12, [(every[0].id, every[39].id)])
+    assert [every[0] in one.ideas for one in planned] == [every[39] in one.ideas for one in planned]
+
+
+@pytest.mark.proves("T-GRD-07", "M8.26")
 def test_the_side_that_was_not_chosen_is_left_out() -> None:
     a, b, c, d = (uuid4() for _ in range(4))
     settled: dict[tuple[UUID, UUID], str | None] = {(a, b): "a", (c, d): "both", (b, c): None}

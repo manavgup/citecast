@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.1, 2026-12-31 |
+| Version | 0.2, 2026-12-31. 0.2: 10% over the maximum is allowed, a rule that no line states is said in its own words, and two more calls |
 | Requirement prefix | EPI |
 | Phase | 2 |
 | Depends on | ES-03 Speech, ES-05 Grounding. Tables and jobs are in the [data model](data-model.md) |
@@ -37,7 +37,7 @@ Turn chosen documents and a goal into a two-host podcast. Its length comes from 
 | EPI-012 | After a crash or restart, work goes on from the last saved step, and nothing is made twice. |
 | EPI-013 | The creator can play a chapter as soon as its lines have passed the checks and have audio. |
 | EPI-014 | A podcast over 60 minutes becomes a series, split between chapters. No part is over 60 minutes. |
-| EPI-015 | The finished audio is within 10% of the chosen length and not above the maximum. If not, the creator is told why. |
+| EPI-015 | The finished audio is within 10% of the chosen length. The maximum has the same 10%, because the exact length is known only from the audio. If not, the creator is told why. |
 | EPI-016 | The first spoken line says that the episode is AI-generated. |
 
 ## 3. What the creator chooses
@@ -124,7 +124,7 @@ Standard      = usable words x 0.25 / 150
 
 2. Split a line of more than 65 words between sentences. A line is 10 to 25 seconds.
 3. Run the speech rules (section 7) and the checks (ES-05). Repair, cut or mark lines.
-4. Compare with the ledger. A must-keep claim that no line states is asked for once more, then becomes `needs_you`.
+4. Compare with the ledger. A must-keep claim that no line states is asked for once more. Then code adds the claim's own statement as a line, which gets every check, and may become `needs_you`.
 5. If the chapter has less than 80% of its words and has unused claims, ask once for more lines with those claims. If none are left, a shorter chapter is right.
 6. Save the lines, their checks, `used_in` and the playlist items in one commit. Citations are the quote IDs of the claims.
 
@@ -173,7 +173,7 @@ For an unknown word the person writes how to say it, such as "O I D C". A button
 
 **Recovery.** Each job saves everything or nothing. A worker that stops loses only its present job, and another takes it. The settings, claims, outline and finished chapters are all in the database.
 
-**Finish.** `finish_episode` checks that every line passed, every must-keep claim is stated, every chapter has its file, and the length is right. Too short: "The documents gave 14 minutes, not 17" is a note, and the podcast is ready. Above the maximum: the need `length`.
+**Finish.** `finish_episode` checks that every line passed, every must-keep claim is stated, every chapter has its file, and the length is right. Too short: "The documents gave 14 minutes, not 17" is a note, and the podcast is ready. More than 10% above the maximum: the need `length`.
 
 ## 9. Series
 
@@ -194,6 +194,8 @@ At approval, code makes one episode for each part, with the same settings and a 
 | `POST /episode-versions/{id}/outline/again` | Plan again, with a note |
 | `POST /episode-versions/{id}/stop`, `.../continue` | Section 8 |
 | `PUT /collections/{id}/pronunciations` | `{word, say}` |
+| `DELETE /episodes/{id}` | Only one that was never published. It is closed to everyone, and its rows stay until ES-08 |
+| `POST /episode-versions/{id}/search` | `{text}`. Passages of its own documents, for "Change source" |
 | `GET /episode-versions/{id}/preview` | The playlist of ES-02 section 8, read from the master, for the owner and reviewers. No questions, and no saved place |
 
 A chapter's step is one of `waiting`, `writing`, `speaking`, `done` and `needs_you`. The page asks every 2 seconds while it can be seen.

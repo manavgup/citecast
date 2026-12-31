@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.1, 2026-12-31 |
+| Version | 0.2, 2026-12-31. 0.2: an edit may cite a passage, and must still state its rules |
 | Requirement prefix | REV |
 | Phase | 2 |
 | Depends on | ES-05 Grounding, ES-06 Episodes. Tables are in the [data model](data-model.md) |
@@ -86,7 +86,7 @@ A listener's change of voice is in none of them.
 
 **Approve.** One line, or "Approve the rest of this chapter". The second leaves out lines marked "Look at this" and "Needs you", which must be opened one at a time.
 
-**Edit.** The person changes the words of each sentence. Its sources stay, and they can pick another passage by search. Saving makes a new version of the line and queues `check_line`. The old version stays in place until the new one passes, so the episode is never silent. If the new one fails, the reason stands beside the text the person wrote, and they can go on editing.
+**Edit.** The person changes the words of each sentence. Its sources stay, and they can pick another passage by search. An edit that no longer states the only copy of a must-keep claim fails with `must_keep`. Saving makes a new version of the line and queues `check_line`. The old version stays in place until the new one passes, so the episode is never silent. If the new one fails, the reason stands beside the text the person wrote, and they can go on editing.
 
 **Suggestion.** If the checks found a wording that passes, "Use this wording" takes it. It still needs approval.
 
@@ -164,7 +164,7 @@ Listeners keep their copy and are offered the new version (ES-02 7.1). A reviewe
 | `POST /episode-versions/{id}/approvals` | `{kind, hash}`, and `audience` for publication. `409 changed` if the hash is old, `409 not_allowed` with the reason |
 | `GET /episode-versions/{id}/script` | Lines with state, sources, conditions, warnings, suggestion and audio, cut lines, and the present hashes |
 | `POST /episode-versions/{id}/lines/{line}/approve`, `.../cut`, `.../overrule` | Section 5 |
-| `PUT /episode-versions/{id}/lines/{line}` | `{sentences: [{text, citations}]}`. Returns the new line's ID. `409 changed` if someone else edited it first |
+| `PUT /episode-versions/{id}/lines/{line}` | `{sentences: [{text, citations}]}`. A citation is a quote ID, or the ID of a passage, which is then cited as a whole. Returns the new line's ID. `409 changed` if someone else edited it first |
 | `POST /episode-versions/{id}/chapters/{number}/approve` | The rest of a chapter |
 | `POST /conflicts/{id}` | `{settled: "a"}` |
 | `PUT /episodes/{id}/people` | Names, each with the role reviewer or listener |

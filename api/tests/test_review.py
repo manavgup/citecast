@@ -1,8 +1,10 @@
 """Reviewing, approving, publishing, versions and withdrawing, through the API (ES-07)."""
 
-from collections.abc import Iterator
+import json
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +12,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from api.models.fake import REPLIES
+from api.review.access import uses, withdraw_uses
 from api.speech.contract import SpeechRequest, SpeechResult
 from api.speech.fake import FakeProvider
 from api.tests.api_client import client
@@ -26,7 +29,7 @@ def ready(maker: Maker) -> Maker:
 
 
 @contextmanager
-def as_the_app(maker: Maker) -> Iterator[Connection]:
+def as_the_app(maker: Maker) -> Generator[Connection]:
     with maker.engine.begin() as connection:
         connection.execute(text("set local role citecast_app"))
         yield connection
@@ -78,8 +81,6 @@ def test_an_approval_counts_only_for_unchanged_content(ready: Maker) -> None:
             owner.execute(text(f"update making set {column} = {value}"))
         assert ready.making["approvals"].keys() == {"script"}, column
         with ready.engine.begin() as owner:
-            import json
-
             back = json.dumps(before) if column == "outline" else before
             owner.execute(text(f"update making set {column} = :old"), {"old": back})
         assert ready.making["approvals"].keys() == {"outline", "script"}, column
@@ -174,7 +175,7 @@ def test_the_script_shows_what_each_line_rests_on(
 
     monkeypatch.setitem(REPLIES, "chapter", planting("chapter", leave_out))
     monkeypatch.setitem(REPLIES, "support", planting("support", excuse))
-    maker.add(manual(20) + "\n\n" + "More words that say nothing at all here. " * 90)
+    maker.add(manual(60))
     maker.written(minutes=5, goal="Know which repairs need approval")
     script = maker.script
     for line in maker.lines:
@@ -205,7 +206,7 @@ def test_the_script_shows_what_each_line_rests_on(
     assert about(maker, "Repairs need approval.")["state"] == "approved"
 
 
-@pytest.mark.proves("T-REV-04", "M8.41", "M8.13")
+@pytest.mark.proves("T-REV-04", "M8.41")
 def test_editing_one_line_voices_one_line(maker: Maker, monkeypatch: pytest.MonkeyPatch) -> None:
     maker.add(manual(300))
     maker.written(minutes=22)
@@ -273,7 +274,7 @@ def test_a_rule_cannot_be_cut_or_edited_away(ready: Maker) -> None:
     rule = about(ready, "The gate")
     assert ready.refused(f"lines/{rule['id']}/cut") == "must_keep"
     other = about(ready, "winches")
-    away = {"sentences": [{"text": "Let us go on.", "citations": []}]}
+    away: dict[str, Any] = {"sentences": [{"text": "Let us go on.", "citations": []}]}
     ready.do(f"lines/{rule['id']}", away, method="PUT", status=202)
     ready.work()
     line = about(ready, "The gate")
@@ -495,7 +496,7 @@ def test_the_newest_documents_start_from_the_claims_again(ready: Maker) -> None:
 def addresses(version: str, line: str) -> list[tuple[str, str, Any]]:
     """Every address of a version, with a body that is right in form."""
     path, code = f"/episode-versions/{version}", "0" * 64
-    words = {"sentences": [{"text": "Words", "citations": []}]}
+    words: dict[str, Any] = {"sentences": [{"text": "Words", "citations": []}]}
     return [
         ("GET", f"{path}/making", None),
         ("GET", f"{path}/script", None),
@@ -582,10 +583,6 @@ def test_deleting_a_podcast_that_was_never_published(ready: Maker) -> None:
 
 def test_withdrawing_what_uses_a_document(ready: Maker) -> None:
     """The two functions that the documents side calls before it deletes a document."""
-    from uuid import UUID
-
-    from api.review.access import uses, withdraw_uses
-
     ready.publish()
     with ready.engine.begin() as connection:
         document: UUID = connection.execute(text("select id from document")).scalar_one()
