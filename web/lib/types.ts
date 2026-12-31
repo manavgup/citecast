@@ -88,7 +88,6 @@ export type Playlist = {
   about: string;
   /** Who checked it. A sample has none. */
   label?: string | null;
-  made_from_documents?: boolean;
   test_model?: boolean;
   chapters: {
     number: number;
