@@ -46,6 +46,17 @@ make start
 
 This starts the web app at <http://localhost:3000>, the API at <http://localhost:8000/ready>, two workers and the database. Making the audio takes a few minutes the first time, and each episode appears when it is ready. Two test people exist, `ana` and `ben`, both with the password `citecast`. `make stop` stops everything and keeps the data.
 
+### Without Docker
+
+On a Mac or Linux, with no administrator rights. You need [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and `make`. Ports 3000, 8000 and 55432 must be free.
+
+```bash
+make voices        # once, about 350 MB
+make start-local   # stays open; Ctrl-C stops everything
+```
+
+The database comes from an npm package and ffmpeg from a Python package, so both download programs. If your company's computer blocks them, ask its IT team for the approved way. All data stays in `.local/`, and only your own computer can open the app. Behind a company proxy with its own certificate, set `HTTPS_PROXY`, `SSL_CERT_FILE` and `NODE_EXTRA_CA_CERTS` first. Do not start the Docker version at the same time.
+
 ## Run the checks
 
 You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 or later, and Docker for the database.

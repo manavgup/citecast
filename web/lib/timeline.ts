@@ -32,7 +32,14 @@ export type Timeline = {
 /** The same file gets a new address each time the playlist is loaded. */
 export const fileOf = (url: string) => url.split("?")[0] ?? url;
 
-export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
+/** The original episode has only the script. Its split lines join up again, because a line is a
+ *  sentence. Lines in "kept" stay in the file they are in, for example until a voice has finished,
+ *  or until the current segment ends when a chapter file has just become ready. */
+export function buildTimeline(
+  playlist: Playlist,
+  scriptOnly = false,
+  kept: Line[] = [],
+): Timeline {
   const lines: Line[] = [];
   let at = 0;
   let original = 0;
@@ -40,17 +47,9 @@ export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
     const render = item.render;
     const sentences = playlist.segments[item.segment_version_id];
     if (!render || !sentences) continue;
+    if (scriptOnly && item.origin !== "script") continue;
     const chapter = playlist.chapters.find((c) => c.number === item.chapter);
-    const chapterFile = chapter?.audio ? fileOf(chapter.audio.url) : null;
-    // A chapter file that arrives while this segment is playing waits until the next segment
-    // (ES-01 section 3.2). Later segments of the same chapter use the new file.
-    const keep =
-      !!hold &&
-      item.origin === "script" &&
-      item.segment_version_id === hold.segment &&
-      hold.file !== chapterFile;
-    const starts =
-      item.origin === "script" && !keep ? chapter?.audio?.starts : null;
+    const starts = item.origin === "script" ? chapter?.audio?.starts : null;
     const begin = starts?.[item.segment_version_id];
     const whole = begin !== undefined && chapter?.audio;
     const base = whole ? begin / 1000 : 0;
@@ -67,10 +66,18 @@ export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
       const times = render.sentences[n];
       if (!text || !times) continue;
       const next = render.sentences[n + 1];
-      const start = base + times.start_ms / 1000;
-      const end = next ? base + next.start_ms / 1000 : finish;
+      const key = `${item.segment_version_id}:${text.id}`;
+      const { start, end, ...sound } = kept.find(
+        (line) => line.key === key,
+      ) ?? {
+        url,
+        file: fileOf(url),
+        start: base + times.start_ms / 1000,
+        end: next ? base + next.start_ms / 1000 : finish,
+        wordStarts: times.words.map(([from]) => base + from / 1000),
+      };
       lines.push({
-        key: `${item.segment_version_id}:${text.id}`,
+        key,
         segment: item.segment_version_id,
         sentence: text.id,
         speaker: item.speaker_id,
@@ -79,11 +86,11 @@ export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
         question: item.question_id,
         words: text.words,
         citations: text.citations,
-        url,
-        file: fileOf(url),
+        url: sound.url,
+        file: sound.file,
         start,
         end,
-        wordStarts: times.words.map(([from]) => base + from / 1000),
+        wordStarts: sound.wordStarts,
         at,
       });
       at += end - start;

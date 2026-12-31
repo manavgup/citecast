@@ -22,6 +22,7 @@ from api.database import engine
 from api.playback.answers import plain
 from api.playback.order_keys import first_keys
 from api.speech.audio_jobs import queue_episode
+from api.speech.catalogue import queue_catalogue
 
 FILES = sorted((Path(__file__).resolve().parent.parent.parent / "samples").glob("*.json"))
 FILE = next(file for file in FILES if file.stem == "first-change")
@@ -228,6 +229,9 @@ def main() -> int:
         sample = read(file)
         with engine().begin() as connection:
             version = load(connection, sample, publish=False)
+            queue_catalogue(connection)
+        # Queued after the voices' own lines, so voices can be chosen once the episode is there.
+        with engine().begin() as connection:
             queue_episode(connection, version)
         print(f"Sample episode loaded: {sample.title} ({version})")
     return 0

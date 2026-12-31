@@ -5,6 +5,7 @@ import type { Heard, Sound } from "./sound";
 import {
   buildTimeline,
   carryOver,
+  fileOf,
   findPosition,
   locate,
   positionOf,
@@ -12,6 +13,7 @@ import {
   type Timeline,
 } from "./timeline";
 import type { Playlist, Position, Question } from "./types";
+import { partToFinish } from "./voices";
 
 /** How long a listener waits for an answer before the podcast goes on. */
 export const PATIENCE_MS = 8000;
@@ -37,8 +39,19 @@ export type Notice =
       unsent?: Asked;
     }
   | { kind: "remove"; question: string; followups: number }
-  | { kind: "blocked" }
+  /** Something else that was asked of the server did not work. */
   | { kind: "trouble" };
+
+/** What stops the sound. The question that is being answered is told apart from this. */
+export type Problem =
+  // The audio has not loaded yet. It goes on by itself.
+  | "waiting"
+  // The browser wants a press on Play first.
+  | "blocked"
+  // Two tries, and this part still does not load.
+  | "failed"
+  // The listener may no longer hear this episode.
+  | "removed";
 
 /** These wait for the listener. A message about progress must not push them away. */
 const NEEDS_ACTION: Notice["kind"][] = [
@@ -57,6 +70,9 @@ export type Snapshot = {
   ended: boolean;
   rate: number;
   notice: Notice | null;
+  problem: Problem | null;
+  /** Only the script is played and shown. The saved copy stays as it is (ES-01 section 6). */
+  original: boolean;
 };
 
 type Pending = {
@@ -105,11 +121,18 @@ export class Session {
   } | null = null;
   /** The newest version of the copy that this player has heard of. */
   private wanted = 0;
-  /** Counts what the listener does, to notice if something was done during a load. */
-  private acts = 0;
+  /** How many loads of the copy have begun, and the newest one that was used. */
+  private loads = 0;
+  private loaded = 0;
+  /** New addresses are being loaded. Whether to play after that is what the listener did last. */
+  private recovering: { play: boolean } | null = null;
+  /** Where a file failed, to notice that it fails there again. */
+  private broken: { file: string; time: number } | null = null;
   private later: Notice[] = [];
   private stops: Record<string, () => void> = {};
   private speaking: Speech | null = null;
+  /** The lines that finish in their old voice. */
+  private finishing: Line[] = [];
   private closed = false;
   private unfollow: () => void;
 
@@ -130,11 +153,36 @@ export class Session {
       ended: false,
       rate: 1,
       notice: null,
+      problem: null,
+      original: false,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
       const ended = this.snapshot.ended && !sound.playing;
-      this.set({ heard, playing: sound.playing, ended });
+      const playing = this.speaking
+        ? this.snapshot.playing
+        : sound.playing || !!this.recovering?.play;
+      this.set({ heard, playing, ended });
+      // Heard past the place that failed. If it fails there again later, that is a new failure.
+      const { broken } = this;
+      if (
+        sound.playing &&
+        broken?.file === this.line()?.file &&
+        heard.time > (broken?.time ?? 0) + 1
+      )
+        this.broken = null;
+      const key = this.line()?.key;
+      const inside = this.finishing.some((line) => line.key === key);
+      // Later, because the sound may be in the middle of a move.
+      if (this.finishing.length && !(sound.playing && inside))
+        this.after("newVoice", 0, () => {
+          const { playlist, original } = this.snapshot;
+          this.lay(playlist, original);
+        });
+    };
+    sound.onWait = (waiting) => {
+      if (waiting) this.tellProblem("waiting");
+      else if (this.snapshot.problem === "waiting") this.tellProblem(null);
     };
     sound.onHeld = () => this.held();
     sound.onEnd = () => {
@@ -143,8 +191,8 @@ export class Session {
     };
     sound.onTrouble = (kind, wasPlaying) => {
       if (kind === "blocked") {
-        this.set({ playing: false });
-        this.show({ kind });
+        this.rest();
+        this.tellProblem(kind);
       } else void this.recover(wasPlaying);
     };
     const place = start ? findPosition(timeline.lines, start) : null;
@@ -180,7 +228,7 @@ export class Session {
     if (this.closed || this.snapshot.playlist.version >= this.wanted) return;
     // Playback goes on with what is loaded if this fails (PLY-005).
     await this.reload().catch(() => {});
-    if (this.closed || this.snapshot.playlist.version >= this.wanted) return;
+    if (this.over() || this.snapshot.playlist.version >= this.wanted) return;
     this.after("catchUp", wait, () => this.catchUp(Math.min(wait * 2, 30_000)));
   }
 
@@ -222,6 +270,16 @@ export class Session {
     if (now && which(now)) this.dismiss();
   }
 
+  private tellProblem(problem: Problem | null) {
+    // Nothing that happens later gives access back.
+    if (this.snapshot.problem !== "removed") this.set({ problem });
+  }
+
+  /** The page has closed, or the listener may no longer hear this episode. */
+  private over(): boolean {
+    return this.closed || this.snapshot.problem === "removed";
+  }
+
   private line(): Line | undefined {
     return this.snapshot.timeline.lines[this.snapshot.heard.index];
   }
@@ -229,7 +287,9 @@ export class Session {
   // --- Play controls ---------------------------------------------------------------------------
 
   play() {
-    this.acts++;
+    if (this.over()) return;
+    // Pressing Play again is a new try.
+    this.broken = null;
     if (this.speaking) {
       this.speaking.play();
       this.set({ playing: true });
@@ -248,13 +308,25 @@ export class Session {
   private start() {
     // Something that was being loaded or sent can end after the page has closed.
     if (this.closed) return;
-    this.sound.play();
+    if (this.over()) return this.rest();
+    if (this.snapshot.problem !== "waiting") this.tellProblem(null);
     this.set({ playing: true, ended: false });
+    // The file that failed would fail again before its new address is here.
+    if (this.recovering) {
+      this.recovering.play = true;
+      this.tellProblem("waiting");
+    } else this.sound.play();
     this.saveSoon();
   }
 
+  /** Nothing plays, and nothing starts by itself. */
+  private rest() {
+    if (this.recovering) this.recovering.play = false;
+    if (this.snapshot.problem === "waiting") this.tellProblem(null);
+    this.set({ playing: false });
+  }
+
   pause() {
-    this.acts++;
     const { pending } = this;
     if (this.speaking) this.speaking.pause();
     else if (pending?.held && !pending.late) {
@@ -265,7 +337,7 @@ export class Session {
         this.carryOn();
       }
     } else this.sound.pause();
-    this.set({ playing: false });
+    this.rest();
     this.save();
   }
 
@@ -297,20 +369,71 @@ export class Session {
   }
 
   private goTo(index: number, time: number) {
-    this.acts++;
-    const { playing, ended } = this.snapshot;
-    // Silent only because an answer was being looked for. Seeking ends that wait (rule 2).
+    if (this.over()) return;
+    const { ended } = this.snapshot;
+    this.leaveFor(() => {
+      this.returnTo = null;
+      this.sound.go(index, time);
+      this.set({ ended: false });
+      if (this.snapshot.problem === "failed") this.tellProblem(null);
+      return ended;
+    });
+  }
+
+  /** Ends what the hosts say or wait for, and moves. Plays there if it played, or if move says so. */
+  private leaveFor(move: () => boolean) {
+    const { playing } = this.snapshot;
+    // Silent only because an answer was being looked for. Moving ends that wait (rule 2).
     const { pending } = this;
     const waited = pending?.held && !pending.late && !pending.pauseAfter;
     const interrupted = this.interrupt();
     this.goOn();
-    this.returnTo = null;
     this.setHold(null);
-    this.sound.go(index, time);
-    this.set({ ended: false });
-    if (waited || ended || (interrupted && playing)) this.start();
+    if (move() || waited || (interrupted && playing)) this.start();
     this.save();
     if (interrupted) this.askNext();
+  }
+
+  /** "Hear the original" and "Back to my copy", at the same word (ES-01 section 6). */
+  hearOriginal(original: boolean) {
+    if (this.over() || original === this.snapshot.original) return;
+    this.leaveFor(() => {
+      this.lay(this.snapshot.playlist, original);
+      // From a late answer, the place is where the listener would go back to.
+      const back = this.returnTo;
+      this.returnTo = null;
+      const { lines } = this.snapshot.timeline;
+      const place = back && findPosition(lines, back.position);
+      if (place) this.sound.go(place.index, place.time);
+      this.forgetFailure();
+      return false;
+    });
+  }
+
+  /** Goes on after the file that does not load. */
+  skipPart() {
+    if (this.over()) return;
+    const { lines } = this.snapshot.timeline;
+    const { index } = this.snapshot.heard;
+    const file = lines[index]?.file;
+    const next = lines.findIndex((l, n) => n > index && l.file !== file);
+    const stop = lines.findIndex((line) => line.key === this.hold);
+    if (this.snapshot.problem === "failed") this.tellProblem(null);
+    if (stop >= index && (next < 0 || stop < next)) {
+      // The place to stop is in the part that is skipped, so this counts as reaching it.
+      const after = lines[stop + 1];
+      if (after) this.sound.go(stop + 1, after.start);
+      this.held();
+    } else if (next < 0) this.set({ playing: false, ended: true });
+    else if (stop < 0) {
+      this.goTo(next, lines[next]?.start ?? 0);
+      this.start();
+    } else {
+      this.sound.go(next, lines[next]?.start ?? 0);
+      this.applyHold();
+      this.start();
+    }
+    this.save();
   }
 
   private setHold(key: string | null) {
@@ -354,8 +477,10 @@ export class Session {
 
   async ask(text: string) {
     const words = text.trim();
+    if (!words || this.over()) return;
+    this.hearOriginal(false);
     const line = this.line();
-    if (!words || !line) return;
+    if (!line) return;
     const anchor = positionOf(line, this.snapshot.heard.word);
     const asked = { text: words, anchor, request: this.clock.newId() };
     if (this.pending) {
@@ -385,7 +510,8 @@ export class Session {
     try {
       pending.id = await this.send(asked);
       // Cancelled while it was being sent.
-      if (this.pending !== pending) void this.api.cancel(pending.id);
+      if (this.pending !== pending)
+        void this.api.cancel(pending.id).catch(() => {});
       else this.poll();
     } catch {
       if (this.pending !== pending) return;
@@ -451,7 +577,7 @@ export class Session {
         if (this.pending === pending && question.state === "inserted")
           await this.reload();
       } catch {
-        if (!this.closed) this.poll(again);
+        if (!this.over()) this.poll(again);
         return;
       }
       if (this.closed || this.pending !== pending) return;
@@ -491,8 +617,10 @@ export class Session {
     const place = back && findPosition(lines, back.position);
     if (place) this.sound.go(place.index, place.time);
     if (back) this.setHold(null);
-    if (back && !back.playing) this.set({ playing: false });
-    else this.start();
+    if (back && !back.playing) {
+      this.sound.pause();
+      this.rest();
+    } else this.start();
   }
 
   /** Stops waiting. The answer is offered when it comes (PLY-012). */
@@ -656,7 +784,8 @@ export class Session {
 
   /** Rule 6: play a late answer without its bridge, then return to where the listener was. */
   playLate(question: string) {
-    this.acts++;
+    if (this.over()) return;
+    this.hearOriginal(false);
     const { lines } = this.snapshot.timeline;
     const line = this.line();
     const first = lines.findIndex((l) => l.question === question);
@@ -711,6 +840,8 @@ export class Session {
   }
 
   async retry(question: string | null, text: string) {
+    if (this.over()) return;
+    this.hearOriginal(false);
     const now = this.snapshot.notice;
     const failed = now?.kind === "failed" && now.question === question;
     // The same request, in case the first one did arrive.
@@ -811,18 +942,79 @@ export class Session {
     await this.reload();
   }
 
+  /** Loads the copy again, for example after a change of voices. The place stays at the same word. */
+  async refresh(): Promise<void> {
+    if (!this.over()) await this.reload();
+  }
+
   private async reload() {
-    const playlist = await this.api.playlist(this.snapshot.playlist.branch_id);
-    const now = this.snapshot;
+    const load = ++this.loads;
+    let playlist: Playlist;
+    try {
+      playlist = await this.api.playlist(this.snapshot.playlist.branch_id);
+    } catch (error) {
+      this.checkAccess(error);
+      throw error;
+    }
     // Two loads can overlap, and the older one can come last.
-    if (this.closed || playlist.version < now.playlist.version) return;
+    // New audio does not change the version, so the loads are numbered too.
+    if (this.over() || load < this.loaded) return;
+    if (playlist.version < this.snapshot.playlist.version) return;
+    this.loaded = load;
+    this.lay(playlist, this.snapshot.original);
+    // An answer that was removed can no longer be played.
+    this.drop(
+      (n) =>
+        n.kind === "ready" &&
+        !playlist.items.some((item) => item.question_id === n.question),
+    );
+  }
+
+  /** New lines, with the listener at the same word, or at the first line after it that is there. */
+  private lay(playlist: Playlist, original: boolean) {
+    const now = this.snapshot;
     const { lines } = now.timeline;
     const { heard, ended } = now;
-    const timeline = buildTimeline(playlist, lines[heard.index]);
+    let timeline = buildTimeline(playlist, original);
     const { index, same } = carryOver(lines, heard.index, timeline.lines);
+    // The part that is playing finishes in its old voice. When paused, the new one starts here.
+    this.finishing =
+      same && this.sound.playing
+        ? partToFinish(lines, heard.index, timeline.lines, index)
+        : [];
+    // A chapter file that arrives mid-segment waits until the next segment (ES-01 3.2).
+    const current = lines[heard.index];
+    const upcoming = timeline.lines[index];
+    const chapter = playlist.chapters.find(
+      (c) => c.number === current?.chapter,
+    );
+    const chapterFile = chapter?.audio ? fileOf(chapter.audio.url) : null;
+    const stay =
+      same &&
+      current?.origin === "script" &&
+      upcoming?.segment === current.segment &&
+      current.file !== chapterFile &&
+      upcoming.file === chapterFile
+        ? lines.filter((line) => line.segment === current.segment)
+        : [];
+    const kept = [
+      ...this.finishing,
+      ...stay.filter(
+        (line) => !this.finishing.some((held) => held.key === line.key),
+      ),
+    ];
+    if (kept.length) timeline = buildTimeline(playlist, original, kept);
     const line = timeline.lines[index];
     const moved = same && line?.file !== lines[heard.index]?.file;
-    this.set({ playlist, timeline });
+    const back = this.returnTo;
+    const from = back && findPosition(lines, back.position);
+    if (back && from) {
+      // The place to go back to can itself be in an answer that is gone.
+      const to = carryOver(lines, from.index, timeline.lines);
+      const there = timeline.lines[to.index];
+      if (!to.same && there) back.position = positionOf(there, 0);
+    }
+    this.set({ playlist, timeline, original });
     this.sound.setLines(timeline.lines, index, same && !moved);
     if (moved && line) {
       // The same word, in a file with other times. For example in another voice.
@@ -830,46 +1022,70 @@ export class Session {
       if (place) this.sound.go(place.index, place.time);
     }
     if (ended && same) this.set({ ended });
-    // An answer that was removed can no longer be played.
-    this.drop(
-      (n) =>
-        n.kind === "ready" &&
-        !timeline.lines.some((line) => line.question === n.question),
-    );
+    this.forgetFailure();
     this.applyHold();
   }
 
-  /** An audio address ran out, or a file did not load. Try once with new addresses. */
+  /** The listener is in another file now, so what failed no longer matters. */
+  private forgetFailure() {
+    const other = this.line()?.file !== this.broken?.file;
+    if (other && this.snapshot.problem === "failed") this.tellProblem(null);
+  }
+
+  /** An audio address ran out, or a file did not load. Try once more, with new addresses. */
   private async recover(wasPlaying: boolean) {
-    if (this.stops.recovering) {
-      this.set({ playing: false });
-      this.show({ kind: "trouble" });
+    if (this.over()) return this.rest();
+    if (this.recovering) {
+      this.recovering.play ||= wasPlaying;
       return;
     }
-    this.after("recovering", 5000, () => {
-      delete this.stops.recovering;
-    });
-    const { acts } = this;
-    try {
-      await this.reload();
-    } catch {
-      this.set({ playing: false });
-      this.show({ kind: "trouble" });
+    const { time } = this.snapshot.heard;
+    const file = this.line()?.file ?? "";
+    const { broken } = this;
+    if (broken?.file === file && Math.abs(broken.time - time) < 1) {
+      this.rest();
+      this.tellProblem("failed");
+      this.save();
       return;
     }
-    if (this.closed) return;
-    const { heard, playing } = this.snapshot;
+    this.broken = { file, time };
+    const now = { play: wasPlaying };
+    this.recovering = now;
+    if (wasPlaying) {
+      this.set({ playing: true });
+      this.tellProblem("waiting");
+    }
+    // If this fails, the old address may still work. The question service can be down by itself.
+    await this.reload().catch(() => {});
+    this.recovering = null;
+    if (this.over()) return this.rest();
+    const { heard } = this.snapshot;
     this.sound.go(heard.index, heard.time);
     this.applyHold();
-    // The listener may have paused or moved while it loaded.
-    if (acts === this.acts ? wasPlaying : playing) this.start();
+    if (now.play) this.start();
+  }
+
+  private checkAccess(error: unknown) {
+    const refused =
+      error instanceof ApiError && [401, 403, 404].includes(error.status);
+    if (!refused || this.over()) return;
+    // The line that is playing ends first (ES-01 section 9).
+    this.unfollow();
+    Object.values(this.stops).forEach((stop) => stop());
+    this.pending = null;
+    this.returnTo = null;
+    this.queue = [];
+    this.later = [];
+    this.set({ notice: null, problem: "removed" });
+    if (this.sound.playing) this.setHold(this.line()?.key ?? null);
+    else if (!this.speaking) this.rest();
   }
 
   // --- Keeping the place -----------------------------------------------------------------------
 
   save() {
     const line = this.line();
-    if (!line || this.closed) return;
+    if (!line || this.over()) return;
     const { playlist, timeline, heard } = this.snapshot;
     // During a late answer, the place to keep is where the listener goes back to.
     const back = this.returnTo?.position;
@@ -883,7 +1099,7 @@ export class Session {
         percent: this.snapshot.ended ? 100 : Math.round(share * 100),
         device_id: this.device,
       })
-      .catch(() => {});
+      .catch((error: unknown) => this.checkAccess(error));
   }
 
   private saveSoon() {

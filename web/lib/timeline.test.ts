@@ -44,8 +44,10 @@ describe("the timeline [M5.1]", () => {
   test("a chapter file that arrives mid-segment is used from the next segment [M5.5]", () => {
     const waiting = playlist();
     waiting.chapters[0]!.audio = null;
-    const hold = buildTimeline(waiting).lines[1];
-    const { lines } = buildTimeline(playlist(), hold);
+    const stay = buildTimeline(waiting).lines.filter(
+      (line) => line.segment === "a",
+    );
+    const { lines } = buildTimeline(playlist(), false, stay);
     expect(
       lines.filter((line) => line.segment === "a").map((line) => line.file),
     ).toEqual(Array(3).fill("/files/a"));

@@ -16,6 +16,7 @@ from api.playback import answers, branches, events, operations, questions
 from api.playback.model import Position
 from api.playback.positions import find
 from api.speech.audio_jobs import queue_voices
+from api.speech.catalogue import offered
 from api.speech.settings import settings
 from api.storage import store
 
@@ -407,12 +408,30 @@ def remove(
     return {"version": version}
 
 
+@router.get("/voices")
+def voices(listener: Listener) -> dict[str, Any]:
+    with engine().connect() as connection:
+        ready = offered(connection)
+    return {
+        "voices": [
+            {
+                "id": voice,
+                "label": settings().labels[voice],
+                "preview": store().address(ref, listener),
+            }
+            for voice, ref in ready.items()
+        ]
+    }
+
+
 @router.put("/branches/{branch}/voices")
 def change_voices(branch: UUID, body: Voices, listener: Listener) -> dict[str, int]:
-    if not set(body.voices.values()) <= settings().voices.keys():
-        raise HTTPException(422, {"code": "voice_not_offered"})
     try:
         with engine().begin() as connection:
+            # A voice that this copy already uses can always stay.
+            used = branches.own_branch(connection, branch, listener).voices
+            if not set(body.voices.values()) <= {*offered(connection), *used.values()}:
+                raise HTTPException(422, {"code": "voice_not_offered"})
             version = branches.change_voices(
                 connection, branch, listener, body.branch_version, body.voices
             )

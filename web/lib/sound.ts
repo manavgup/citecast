@@ -10,6 +10,8 @@ export interface Sound {
   onHeld: () => void;
   onEnd: () => void;
   onTrouble: (kind: "blocked" | "load", wasPlaying: boolean) => void;
+  /** It should play, but the audio has not loaded yet. False again when it is heard, or stops. */
+  onWait: (waiting: boolean) => void;
   readonly playing: boolean;
   readonly heard: Heard;
   setLines(lines: Line[], index: number, same: boolean): void;
@@ -21,11 +23,17 @@ export interface Sound {
   close(): void;
 }
 
+/** How much is kept ready, in seconds of listening (ES-01 section 3.3). */
+const AHEAD = 30;
+/** A shorter silence is not worth telling. */
+const WAIT_MS = 300;
+
 export class TwoElements implements Sound {
   onMove: Sound["onMove"] = () => {};
   onHeld: Sound["onHeld"] = () => {};
   onEnd: Sound["onEnd"] = () => {};
   onTrouble: Sound["onTrouble"] = () => {};
+  onWait: Sound["onWait"] = () => {};
 
   playing = false;
   heard: Heard = { index: 0, word: 0, time: 0 };
@@ -37,6 +45,11 @@ export class TwoElements implements Sound {
   private pair: [HTMLAudioElement, HTMLAudioElement];
   private files: [string, string] = ["", ""];
   private active = 0;
+  private waiting = 0;
+  /** Whole files that were loaded ahead, and their addresses in this browser. */
+  private loaded = new Map<string, string>();
+  private loading = false;
+  private closing = new AbortController();
 
   constructor() {
     this.pair = [new Audio(), new Audio()];
@@ -58,6 +71,12 @@ export class TwoElements implements Sound {
           this.onTrouble("load", wasPlaying);
         }
       });
+      element.addEventListener("waiting", () => {
+        if (n === this.active && this.playing) this.expectSound();
+      });
+      element.addEventListener("playing", () => {
+        if (n === this.active) this.stopWaiting();
+      });
       // For example a phone call, or the pause key on a headset.
       element.addEventListener("pause", () => {
         const stopped = element.paused && !element.ended;
@@ -73,6 +92,9 @@ export class TwoElements implements Sound {
   setLines(lines: Line[], index: number, same: boolean) {
     this.lines = lines;
     this.stop = null;
+    const files = new Set(lines.map((line) => line.file));
+    for (const file of this.loaded.keys())
+      if (!files.has(file)) this.forget(file);
     if (same) {
       this.heard = { ...this.heard, index };
       this.prepare();
@@ -93,8 +115,10 @@ export class TwoElements implements Sound {
   private start() {
     const element = this.now;
     element.playbackRate = this.rate;
+    this.expectSound();
     element.play().then(
       () => {
+        this.stopWaiting();
         this.prepare();
         this.watch();
       },
@@ -106,9 +130,20 @@ export class TwoElements implements Sound {
     );
   }
 
+  private expectSound() {
+    this.waiting ||= window.setTimeout(() => this.onWait(true), WAIT_MS);
+  }
+
+  private stopWaiting() {
+    clearTimeout(this.waiting);
+    this.waiting = 0;
+    this.onWait(false);
+  }
+
   pause() {
     this.playing = false;
     clearTimeout(this.timer);
+    this.stopWaiting();
     this.now.pause();
     this.onMove(this.heard);
   }
@@ -147,6 +182,9 @@ export class TwoElements implements Sound {
   close() {
     this.playing = false;
     clearTimeout(this.timer);
+    clearTimeout(this.waiting);
+    this.closing.abort();
+    [...this.loaded.keys()].forEach((file) => this.forget(file));
     this.pair.forEach((element) => {
       element.pause();
       element.removeAttribute("src");
@@ -157,8 +195,9 @@ export class TwoElements implements Sound {
   private point(which: number, line: Line, time: number) {
     const element = this.pair[which] as HTMLAudioElement;
     if (this.files[which] !== line.file || element.error) {
+      if (element.error) this.forget(line.file);
       this.files[which] = line.file;
-      element.src = `/api${line.url}`;
+      element.src = this.loaded.get(line.file) ?? `/api${line.url}`;
       element.preservesPitch = true;
       element.defaultPlaybackRate = this.rate;
     }
@@ -178,7 +217,57 @@ export class TwoElements implements Sound {
 
   private prepare() {
     const next = this.lines[this.runEnd() + 1];
-    if (next) this.point(1 - this.active, next, next.start);
+    // Not sooner, because on a slow connection it would hold up what is playing.
+    if (next && next.at < this.soon())
+      this.point(1 - this.active, next, next.start);
+    void this.loadAhead();
+  }
+
+  /** What starts before this time in the listener's copy must be ready. */
+  private soon(): number {
+    const { index, time } = this.heard;
+    const line = this.lines[index];
+    return line ? line.at + time - line.start + AHEAD * this.rate : 0;
+  }
+
+  /**
+   * The two elements load their own files. Answers are short, so more files can be needed soon.
+   * One at a time and in order, so that a slow connection brings the next one first.
+   */
+  private async loadAhead() {
+    if (this.loading) return;
+    const until = this.soon();
+    const next = this.lines.find(
+      (line, n) =>
+        n > this.heard.index &&
+        line.at < until &&
+        !this.files.includes(line.file) &&
+        !this.loaded.has(line.file),
+    );
+    if (!next) return;
+    this.loading = true;
+    let more = false;
+    try {
+      const { signal } = this.closing;
+      const answer = await fetch(`/api${next.url}`, { signal });
+      if (answer.ok) {
+        const file = await answer.blob();
+        // The lines can have changed, or the page can have closed.
+        more = this.lines.some((line) => line.file === next.file);
+        if (more && !signal.aborted)
+          this.loaded.set(next.file, URL.createObjectURL(file));
+      }
+    } catch {
+      // Tried again at the next line. If it still fails, the element that plays it says so.
+    }
+    this.loading = false;
+    if (more && !this.closing.signal.aborted) void this.loadAhead();
+  }
+
+  private forget(file: string) {
+    const address = this.loaded.get(file);
+    if (address) URL.revokeObjectURL(address);
+    this.loaded.delete(file);
   }
 
   private watch = () => {
@@ -192,8 +281,10 @@ export class TwoElements implements Sound {
     const line = this.lines[index];
     if (!line) return;
     const heard = { index, time, word: wordAt(line, time) };
+    const moved = index !== this.heard.index;
     this.heard = heard;
     this.onMove(heard);
+    if (moved) this.prepare();
     const left = (this.lines[last]?.end ?? 0) - time;
     if (left <= 0.004) this.finishRun();
     else {
@@ -211,6 +302,7 @@ export class TwoElements implements Sound {
     if (held || !next) {
       this.playing = false;
       this.now.pause();
+      this.stopWaiting();
       if (next) this.go(last + 1, next.start);
       else this.onMove(this.heard);
       if (held) this.onHeld();

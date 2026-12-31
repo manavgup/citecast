@@ -4,7 +4,7 @@ export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/cit
 # Real voices if they have been fetched, or else test tones.
 export SPEECH_PROVIDER ?= $(if $(wildcard speech-files/kokoro-v1.0-lengths.onnx),kokoro,fake)
 
-.PHONY: voices start stop verify-start evidence setup check
+.PHONY: voices start start-local stop verify-start evidence setup check
 # About 350 MB, once.
 voices:
 	uv run --with onnx==1.24.0 python -m tools.get_voices
@@ -12,6 +12,10 @@ voices:
 start:
 	mkdir -p speech-files
 	docker compose up --build --wait
+
+# Without Docker or administrator rights. Stays in front, and Ctrl-C stops it (tools/start_local.py).
+start-local:
+	uv run --no-default-groups --group speech python -m tools.start_local
 
 stop:
 	docker compose down
