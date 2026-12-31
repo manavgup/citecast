@@ -133,7 +133,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [x] **M6.14** Microphone refused. It needs the talk button (M6.7). The other problems are M6.19.
 - [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
 - [ ] **M6.16** Phone layouts for M6.3 to M6.15 and M6.17 to M6.19. *Check:* on a real iPhone and a real Android phone.
-- [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer". *Check:* T-PLY-18.
+- [x] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer". *Check:* T-PLY-18.
 - [ ] **M6.18** Offer a new version once, and keep the listener's copy. *Check:* T-PLY-19.
 - [x] **M6.19** Problems that need no microphone, split from M6.14: waiting, part failed, access removed, sound blocked, services down. *Check:* T-PLY-05.
 

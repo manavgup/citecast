@@ -22,6 +22,7 @@ import { TestModel } from "./studio/parts";
 import { SourceViewer } from "./studio/source-viewer";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
+import { Tag } from "./ui";
 import { VoicesPanel, VoicesProgress } from "./voices-panel";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
@@ -195,10 +196,10 @@ function Player({
           {playlist.label && <p className="quiet">{playlist.label}</p>}
         </div>
         <div className="row">
-          <span className="tag">AI-generated</span>
+          <Tag>AI-generated</Tag>
           {timeline.added > 0 && (
             <>
-              <span className="tag blue">Your copy</span>
+              <Tag tone="blue">Your copy</Tag>
               <button
                 type="button"
                 className="button"
@@ -210,7 +211,7 @@ function Player({
           )}
           {now.original && (
             <>
-              <span className="tag">Original</span>
+              <Tag>Original</Tag>
               <button
                 type="button"
                 className="button"
