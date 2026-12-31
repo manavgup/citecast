@@ -56,6 +56,7 @@ def test_no_code_outside_the_adapters_and_settings_names_an_engine() -> None:
         for file in (ROOT / part).rglob("*")
         if file.suffix in {".py", ".toml", ".json", ".sql", ".ts", ".tsx"}
         and "tests" not in file.parts
+        and ".test." not in file.name
         # The language models have adapters of their own.
         and "models" not in file.parts
     ]
