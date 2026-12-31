@@ -1,4 +1,4 @@
-"""Downloads the local voices into speech-files/, checks them, and prepares the model. About 350 MB.
+"""Downloads the local voices and the transcriber into speech-files/. About 500 MB.
 
     uv run --with onnx==1.24.0 python -m tools.get_voices
 
@@ -19,6 +19,13 @@ FILES = {
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
 }
 LENGTHS = "/encoder/Clip_output_0"
+HEAR = "https://huggingface.co/Systran/faster-whisper-base.en/resolve/main"
+HEAR_FILES = {
+    "model.bin": "2a166925539a16005f14ff328359f9b9adb9dc4fb631bb3b227526862e93e2ef",
+    "config.json": "f3bc3821e9fc76a27bae538e11ae5b677dcdd352b4600429ce7951d398569aeb",
+    "tokenizer.json": "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df",
+    "vocabulary.txt": "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf",
+}
 
 
 def is_right(file: Path, wanted: str) -> bool:
@@ -51,6 +58,16 @@ def main() -> int:
         partial = target.with_suffix(".partial")
         tools.save(model, partial)
         partial.replace(target)
+    hear = folder / "whisper-base.en"
+    hear.mkdir(parents=True, exist_ok=True)
+    for name, wanted in HEAR_FILES.items():
+        if not is_right(hear / name, wanted):
+            print(f"Downloading {name}", flush=True)
+            urllib.request.urlretrieve(f"{HEAR}/{name}", hear / name)  # noqa: S310
+        if not is_right(hear / name, wanted):
+            print(f"{name} is not the file we expected. It was not used.", file=sys.stderr)
+            (hear / name).unlink()
+            return 1
     print(f"The voices are ready in {folder}")
     return 0
 

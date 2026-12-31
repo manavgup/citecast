@@ -5,7 +5,7 @@ export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/cit
 export SPEECH_PROVIDER ?= $(if $(wildcard speech-files/kokoro-v1.0-lengths.onnx),kokoro,fake)
 
 .PHONY: voices start stop verify-start evidence setup check
-# About 350 MB, once.
+# About 500 MB, once. Voices and the transcriber that checks them.
 voices:
 	uv run --with onnx==1.24.0 python -m tools.get_voices
 

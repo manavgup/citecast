@@ -17,6 +17,7 @@ dev = [
 # The local voices. The API works without them; the workers need them (decision D28).
 speech = [
     "en-core-web-sm",
+    "faster-whisper==1.2.1",
     "misaki==0.9.4",
     "num2words",
     "numpy",

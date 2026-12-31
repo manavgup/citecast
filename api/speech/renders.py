@@ -11,6 +11,7 @@ from sqlalchemy import Connection, Engine, text
 from api.playback.model import Segment
 from api.speech import audio
 from api.speech import say as rules
+from api.speech.check import verify
 from api.speech.contract import RejectedError, SpeechRequest, check
 from api.speech.settings import provider, settings
 from api.storage import FileStore
@@ -89,6 +90,8 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
         made = provider().synthesize(request)
         check(request, made)
         done = audio.finish(made.samples, made.words)
+        script = " ".join(w for s in segment.sentences for w in s.words)
+        verify(script, spoken.text, done.samples, key)
         file = store.put(audio.for_player(done.samples), "m4a")
         times = {
             "duration_ms": done.duration_ms,
@@ -106,7 +109,7 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
             "provider": can.provider,
             "model_version": can.model_version,
             "cache_key": key,
-            "script_text": " ".join(w for s in segment.sentences for w in s.words),
+            "script_text": script,
             "spoken_text": spoken.text,
             "file_ref": file,
             "timings_ref": timings,

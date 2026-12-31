@@ -40,7 +40,7 @@ Read ES-02 first. The other two use its terms.
 You need Docker with Compose 2, and `make`. On a Mac, `xcode-select --install` provides `make`. Ports 3000, 5432 and 8000 must be free.
 
 ```bash
-make voices   # once, about 350 MB. Without it, the hosts are test tones
+make voices   # once, about 500 MB. Without it, the hosts are test tones
 make start
 ```
 
