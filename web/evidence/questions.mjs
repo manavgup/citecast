@@ -192,6 +192,12 @@ for (const { name, who, ...size } of SIZES) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const button = (label, on = page) =>
     on.getByRole("button", { name: label, exact: true });
+  // On a desktop the source beside it has a "Close" too.
+  const closeNotice = () =>
+    button(
+      "Close",
+      page.getByRole("region", { name: "Ask a question" }),
+    ).click();
   const says = (text, on = page) =>
     on.getByText(text, { exact: true }).first().waitFor();
   const picture = async (label, on = page) => {
@@ -258,7 +264,7 @@ for (const { name, who, ...size } of SIZES) {
   await says("The documents answer part of this");
   await answered(PARTLY, "The documents do not cover the rest");
   await picture("Part of the question is covered");
-  await button("Close").click();
+  await closeNotice();
 
   await word("lanterns").click();
   await pause();
@@ -281,7 +287,7 @@ for (const { name, who, ...size } of SIZES) {
   await says("Not in the documents");
   assert.equal(await block(OUTSIDE).count(), 0, "Nothing was added");
   await picture("The documents do not cover it");
-  await button("Close").first().click();
+  await closeNotice();
 
   // Spoken.
   await word("lanterns").click();
