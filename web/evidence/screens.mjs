@@ -92,6 +92,9 @@ for (const { name, who, ...size } of SIZES) {
   };
   const total = () => page.locator(".controls .right > span").innerText();
 
+  await page.goto(`${address}/controls`);
+  await page.getByRole("heading", { name: "Shared controls" }).waitFor();
+  await picture("Shared controls");
   await page.goto(address);
   await page.getByLabel("Name").fill(who);
   await page.getByLabel("Password").fill(password);

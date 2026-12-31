@@ -117,7 +117,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 
 Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, against its wireframe on the "Phase 1 build set" page. Leave out pilot features: links, search, saved, ratings, "Go deeper", "Explain it simpler" and the panel.
 
-- [ ] **M6.1** Colours, type and shared controls. *Check:* contrast at least 4.5:1; every control works by keyboard.
+- [x] **M6.1** Colours, type and shared controls. *Check:* contrast at least 4.5:1; every control works by keyboard.
 - [ ] **M6.2** Sign-in and a simple list of sample episodes with "Resume". The full library comes in M10.
 - [ ] **M6.3** Play controls, time and speed. *Check:* play, seek and speed by keyboard.
 - [ ] **M6.4** Timeline: chapter scale, whole episode, question marks. *Check:* T-PLY-11.
