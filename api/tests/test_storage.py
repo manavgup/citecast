@@ -137,7 +137,7 @@ def test_a_file_is_saved_before_its_name_appears(
     monkeypatch.setattr("api.storage.os.replace", watch_replace)
     ref = files.put(AUDIO, "m4a")
     assert steps == ["folder", "file", "name", "folder"]
-    assert stat.S_IMODE(files.path(ref).stat().st_mode) == 0o440
+    assert stat.S_IMODE(files.path(ref).stat().st_mode) == 0o400
 
 
 def test_a_browser_keeps_a_file_only_while_its_address_works(
