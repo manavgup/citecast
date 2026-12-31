@@ -42,9 +42,14 @@ for (const { name, who, ...size } of SIZES) {
   page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
   page.on("console", (message) => {
     // Being told to sign in is how the app finds out that nobody is signed in.
-    const expected = message.location().url.endsWith("/api/me");
+    // A remove with follow-ups is refused until the listener confirms (ES-02 7.4).
+    const url = message.location().url;
+    const expected =
+      url.endsWith("/api/me") ||
+      (url.includes("/api/questions/") &&
+        url.includes("include_followups=false"));
     if (message.type() === "error" && !expected)
-      problems.push(`${name}: ${message.text()} ${message.location().url}`);
+      problems.push(`${name}: ${message.text()} ${url}`);
   });
   const button = (label, exact = true) =>
     page.getByRole("button", { name: label, exact });
@@ -107,9 +112,18 @@ for (const { name, who, ...size } of SIZES) {
   await page.getByRole("link", { name: EPISODE }).click();
   await page.locator(".turn").first().waitFor();
   // Left over if an earlier run was stopped partway.
-  while (await button("Remove from my copy").count()) {
-    const left = await button("Remove from my copy").count();
-    await button("Remove from my copy").first().click();
+  const removeButtons = () =>
+    page.getByRole("button", { name: /Remove from my copy/ });
+  while (await page.locator(".answer").count()) {
+    const left = await page.locator(".answer").count();
+    await removeButtons().first().click();
+    const warning = page.getByRole("button", { name: "Remove all" });
+    try {
+      await warning.waitFor({ timeout: 2000 });
+      await warning.click();
+    } catch {
+      // No follow-ups: the answer is removed at once.
+    }
     await page.waitForFunction(
       (n) => document.querySelectorAll(".answer").length < n,
       left,
@@ -177,10 +191,49 @@ for (const { name, who, ...size } of SIZES) {
   await picture("A question the slides do not cover");
   await button("Close").click();
   await tab("My questions");
+  await page.getByRole("listitem", { name: QUESTION }).waitFor();
+  await page
+    .getByRole("heading", { name: "My questions" })
+    .scrollIntoViewIfNeeded();
   await picture("My questions");
-  await tab("Transcript");
 
-  await button("Remove from my copy").first().click();
+  // A follow-up asked during the answer, then the warning that states how many.
+  await tab("Transcript");
+  await page.getByRole("button", { name: "Play answer again" }).click();
+  await page.locator(".answer .turn.now").waitFor();
+  await ask("What is RBC's CET1 ratio?");
+  await page.getByText("Your question is next").waitFor();
+  await page.getByText("Follow-up:").waitFor();
+  await tab("My questions");
+  await page
+    .getByRole("listitem", { name: "Follow-up: What is RBC's CET1 ratio?" })
+    .waitFor();
+  await page
+    .getByRole("listitem", { name: "Follow-up: What is RBC's CET1 ratio?" })
+    .evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await picture("My questions, with a follow-up");
+  await page
+    .getByRole("button", { name: `Remove from my copy, ${QUESTION}` })
+    .click();
+  await page
+    .getByText(
+      "Its 1 follow-up will be removed too. The podcast goes back to how it was.",
+    )
+    .waitFor();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Remove this question?" })
+    .scrollIntoViewIfNeeded();
+  await picture("The follow-up warning");
+  await button("Keep").click();
+  await page
+    .getByRole("button", { name: `Remove from my copy, ${QUESTION}` })
+    .click();
+  await button("Remove all").click();
+  await page
+    .getByRole("listitem", { name: QUESTION })
+    .waitFor({ state: "detached" });
+  await tab("Transcript");
   await page.locator(".answer").waitFor({ state: "detached" });
   assert.equal(await total(), length, "The length is as it was");
   assert.equal(

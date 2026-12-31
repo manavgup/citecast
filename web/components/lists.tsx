@@ -2,7 +2,9 @@
 
 import type { Session, Snapshot } from "@/lib/session";
 import { clock, findPosition } from "@/lib/timeline";
-import type { QuestionState } from "@/lib/types";
+import type { Question, QuestionState } from "@/lib/types";
+
+import { Alert, Button, Tag, type TagTone } from "./ui";
 
 export function Chapters({
   now,
@@ -48,7 +50,7 @@ export function Chapters({
   );
 }
 
-const STATES: Partial<Record<QuestionState, [string, string]>> = {
+const STATES: Partial<Record<QuestionState, [string, TagTone]>> = {
   captured: ["Being prepared", "blue"],
   preparing: ["Being prepared", "blue"],
   inserted: ["Example answer", "green"],
@@ -56,6 +58,65 @@ const STATES: Partial<Record<QuestionState, [string, string]>> = {
   text_only: ["Text only", "amber"],
   failed: ["Failed", "red"],
 };
+
+const CAN_REMOVE: QuestionState[] = ["inserted", "text_only"];
+
+/** The follow-up warning (BRN-006, ES-02 7.4). Shared with the question box. */
+export function RemoveWarning({
+  session,
+  question,
+  followups,
+}: {
+  session: Session;
+  question: string;
+  followups: number;
+}) {
+  const many = followups === 1 ? "follow-up" : "follow-ups";
+  return (
+    <Alert>
+      <div className="row">
+        <Tag tone="amber">Remove</Tag>
+        <b>Remove this question?</b>
+      </div>
+      <p>
+        Its {followups} {many} will be removed too. The podcast goes back to how
+        it was.
+      </p>
+      <div className="row">
+        <Button
+          variant="primary"
+          onClick={() => void session.remove(question, true)}
+        >
+          Remove all
+        </Button>
+        <Button onClick={() => session.dismiss()}>Keep</Button>
+      </div>
+    </Alert>
+  );
+}
+
+function itemName(question: Question) {
+  return question.parent_question_id
+    ? `Follow-up: ${question.text}`
+    : question.text;
+}
+
+/** Roots in the order they were asked, each followed by its own follow-ups. */
+function inThreadOrder(questions: Question[]) {
+  const shown = questions.filter((q) => STATES[q.state]);
+  const seen = new Set<string>();
+  const walk = (question: Question): Question[] => {
+    seen.add(question.question_id);
+    return [
+      question,
+      ...shown
+        .filter((other) => other.parent_question_id === question.question_id)
+        .flatMap(walk),
+    ];
+  };
+  const roots = shown.filter((q) => !q.parent_question_id).flatMap(walk);
+  return [...roots, ...shown.filter((q) => !seen.has(q.question_id))];
+}
 
 export function MyQuestions({
   session,
@@ -65,11 +126,20 @@ export function MyQuestions({
   now: Snapshot;
 }) {
   const { lines } = now.timeline;
-  const asked = now.playlist.questions.filter((q) => STATES[q.state]);
+  const asked = inThreadOrder(now.playlist.questions);
+  const warning =
+    now.notice?.kind === "remove" ? (
+      <RemoveWarning
+        session={session}
+        question={now.notice.question}
+        followups={now.notice.followups}
+      />
+    ) : null;
   if (asked.length === 0)
     return (
       <>
         <h2>My questions</h2>
+        {warning}
         <p>
           Questions you ask appear here. The answers join your own copy of the
           episode.
@@ -79,16 +149,20 @@ export function MyQuestions({
   return (
     <>
       <h2>My questions</h2>
-      <div className="list">
+      {warning}
+      <div className="list" role="list">
         {asked.map((question) => {
-          const [label, colour] = STATES[question.state] ?? ["", ""];
+          const [label, tone] = STATES[question.state] ?? ["", "neutral"];
           const inside = lines.find((l) => l.question === question.question_id);
           const place = findPosition(lines, question.anchor);
           const at = inside?.at ?? (place && lines[place.index]?.at);
           const id = question.question_id;
+          const play = inside ? "Play answer" : "Go to this point";
           return (
             <div
               key={id}
+              role="listitem"
+              aria-label={itemName(question)}
               className={question.parent_question_id ? "followup" : undefined}
             >
               <div className="row">
@@ -96,40 +170,37 @@ export function MyQuestions({
                   {at !== null && at !== undefined && clock(at)}
                   {question.parent_question_id && ", follow-up"}
                 </span>
-                <span className={`tag ${colour}`}>{label}</span>
+                <Tag tone={tone}>{label}</Tag>
               </div>
               <p className="question">{question.text}</p>
               {question.result.text && <p>{question.result.text}</p>}
               <div className="row">
                 {at !== null && at !== undefined && (
-                  <button
-                    type="button"
-                    className="button"
+                  <Button
+                    aria-label={`${play}, ${question.text}`}
                     onClick={() => {
                       session.seek(at + 0.01);
                       session.play();
                     }}
                   >
-                    {inside ? "Play answer" : "Go to this point"}
-                  </button>
+                    {play}
+                  </Button>
                 )}
                 {["failed", "text_only"].includes(question.state) && (
-                  <button
-                    type="button"
-                    className="button"
+                  <Button
+                    aria-label={`Try again, ${question.text}`}
                     onClick={() => void session.retry(id, question.text)}
                   >
                     Try again
-                  </button>
+                  </Button>
                 )}
-                {inside && (
-                  <button
-                    type="button"
-                    className="button"
+                {CAN_REMOVE.includes(question.state) && (
+                  <Button
+                    aria-label={`Remove from my copy, ${question.text}`}
                     onClick={() => void session.remove(id)}
                   >
                     Remove from my copy
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>

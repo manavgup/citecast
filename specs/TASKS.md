@@ -126,7 +126,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [x] **M6.7** Question box: typed questions, and a talk button that pauses. *Check:* T-PLY-08 and T-PLY-09.
 - [ ] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.
 - [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
-- [ ] **M6.10** My questions tab, remove, and the follow-up warning.
+- [x] **M6.10** My questions tab, remove, and the follow-up warning. *Check:* `follow-up warning and remove [BRN-006] [T-BRN-06] [M6.10]`.
 - [ ] **M6.11** Chapters tab.
 - [ ] **M6.12** Voices panel with previews.
 - [ ] **M6.13** "Hear the original" and "Back to my copy".

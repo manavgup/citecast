@@ -624,6 +624,9 @@ main {
 .list .followup {
   margin-left: 28px;
 }
+.list[role="list"] {
+  margin-top: 8px;
+}
 .list .question {
   font-size: 17px;
   font-weight: 600;

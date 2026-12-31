@@ -3,9 +3,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { RemoveWarning } from "./lists";
 import { Button, Field } from "./ui";
 
-export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
+export function AskBox({
+  session,
+  now,
+  hideRemove = false,
+}: {
+  session: Session;
+  now: Snapshot;
+  /** The My questions tab shows the follow-up warning itself. */
+  hideRemove?: boolean;
+}) {
   const [draft, setDraft] = useState("");
   const began = useRef(0);
   const fromPointer = useRef(false);
@@ -30,7 +40,7 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   return (
     <section className="ask" aria-label="Ask a question">
       <div aria-live="polite">
-        {notice && (
+        {notice && !(hideRemove && notice.kind === "remove") && (
           <NoticeView session={session} notice={notice} onEdit={edit} />
         )}
         {capturing && <Capturing session={session} />}
@@ -291,27 +301,14 @@ function NoticeView({
           {close()}
         </>,
       );
-    case "remove": {
-      const many = notice.followups === 1 ? "follow-up" : "follow-ups";
-      return box(
-        "Remove",
-        "amber",
-        "Remove this question?",
-        said(
-          `Its ${notice.followups} ${many} will be removed too. The podcast goes back to how it was.`,
-        ),
-        <>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void session.remove(notice.question, true)}
-          >
-            Remove all
-          </button>
-          {close("Keep")}
-        </>,
+    case "remove":
+      return (
+        <RemoveWarning
+          session={session}
+          question={notice.question}
+          followups={notice.followups}
+        />
       );
-    }
     case "blocked":
       return box(
         "Paused",

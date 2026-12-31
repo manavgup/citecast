@@ -105,7 +105,10 @@ export function playlist(asked: Asked[] = [], version = 1): Playlist {
     segments,
     passages: {},
     suggestions: [],
-    questions: asked.map((one) => question(one.id, one.state ?? "inserted")),
+    questions: asked.map((one) => ({
+      ...question(one.id, one.state ?? "inserted"),
+      parent_question_id: one.parent ?? null,
+    })),
   };
 }
 
