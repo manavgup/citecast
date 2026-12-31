@@ -37,11 +37,21 @@ D1 to D24 were approved by Manav Gupta on 2026-12-30. Later entries are approved
 | D29 | The playlist comes with its words, word times, sources and questions in one answer | The spec gave the player no way to get the words. One request instead of one for each line |
 | D30 | The demonstration episode is built early, on the real backend. Its script and answers are written ahead of time, and only wordings on the list are answered | Manav can judge the experience before the rest is built. A near match could answer the wrong question |
 | D31 | An event says only that a copy has a new version. The player then loads the playlist, instead of applying the change itself | A lost or late event can never leave a wrong playlist, and there is one way to build it instead of two. A playlist is small |
+| D32 | M8 and M9 are built now, before the phase 1 gate (M7), with a fake language model. No gate is dropped | Manav wants to try his own documents. The checks that need people and devices can go on beside the building |
+| D33 | Files are read with pypdf, python-docx and python-pptx, not Docling. Text in scans and pictures is not read, and the person is told which pages | Small, open licences, no graphics card. Docling can be added later behind the same function |
+| D34 | Vectors for search are compared in our own code, not with pgvector. Without a search model, search uses keywords only | A podcast has a few thousand passages at most. The database then needs no extension |
+| D35 | A podcast has no fixed limit such as 5 minutes. Its longest length comes from the documents (ES-06 section 4), in chapters of 5 to 8 minutes. Over 60 minutes it becomes a series | It confirms the product spec. A fixed limit would drop content that the documents support |
+| D36 | The language model is a setting. Text goes only to the address that is set, with no fallback. `fake` is for tests. Nobody states how good a real model is here until it has been measured | Manav will use a model and key that his company has approved. D2 stays open until he names it |
+| D37 | Screens B1 to B4, B10 to B12, B14 and B18 are described in words in the specs, not drawn first | The builders can start at once. Manav judges the pictures of the real screens on each pull request |
+| D38 | Until D3 is decided: a person may approve all of a podcast that only they can hear, with the label "Approved by the person who made it. Not expert-reviewed." Sharing needs another person to approve the script | One person can try the whole product, and nobody else hears a script that only its maker has checked |
+| D39 | A reviewer may overrule the judge on `support` and `name`, with a written reason. A wrong number, a missing source, a hidden condition or a web address can never be overruled | The judge is a model and can be wrong. The other checks protect the facts that cost most |
+| D40 | A recording is turned into text on our own machine, and deleted when the text is stored, before the listener accepts it | Earlier than the product spec asks. A voice is personal data, and nothing needs it after that |
+| D41 | A person who may hear a shared podcast may also read the documents behind it. The owner is told before sharing | Answers use all of those documents, so hiding them would only look safe |
 | D42 | The app can also start without Docker, as `make start-local`. PostgreSQL comes from an npm package and ffmpeg from a Python package. Neither is part of Citecast or handed on by us | Manav's work laptop has no administrator rights and may have no Docker. D32 to D41 belong to the specs for M8 and M9 |
 
 ## Open
 
 | ID | Question | Blocks |
 | --- | --- | --- |
-| D2 | Which language model may be used for scripts and answers? | Phase 2 |
-| D3 | Who builds this, and who approves the first episode? | Dates; phase 2 review |
+| D2 | Which language model may be used for scripts and answers? | Measuring M8 and M9 with a real model. Building goes on (D36) |
+| D3 | Who builds this, and who approves the first episode? | Dates; the expert review in M8.39. D38 is the default until then |

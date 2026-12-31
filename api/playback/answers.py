@@ -1,6 +1,6 @@
 """Phase 1 answers: written by hand, with the episode, for a fixed set of questions (M3.14).
 
-ES-10 replaces finding an answer here. Making its audio and inserting it stay the same.
+api/questions answers questions about every other episode, and uses the same audio and insert.
 """
 
 import json
@@ -18,7 +18,7 @@ from api.playback.playlist import read_segments
 from api.playback.questions import insert_answer, move
 from api.speech.audio_jobs import queue_voices
 from api.speech.contract import SpeechError, UnavailableError
-from api.speech.renders import render
+from api.speech.renders import LINE_MS, render, respelled
 from api.storage import store
 from workers.queue import Commit, add_job
 
@@ -84,11 +84,16 @@ def _row(sentence: Sentence) -> dict[str, Any]:
     }
 
 
-def _make_audio(segments: list[Segment], voices: dict[str, str]) -> None:
+def make_audio(
+    segments: list[Segment], voices: dict[str, str], version: UUID | None = None
+) -> None:
+    with engine().connect() as connection:
+        say = respelled(connection, version) if version else {}
     for segment in segments:
         for last_try in (False, True):
             try:
-                render(engine(), store(), segment, voices[segment.speaker_id])
+                voice = voices[segment.speaker_id]
+                render(engine(), store(), segment, voice, say, deadline_ms=LINE_MS)
                 break
             except UnavailableError:
                 if last_try:
@@ -103,7 +108,7 @@ def answer(payload: dict[str, Any]) -> Commit:
         move(connection, question, "preparing", only_from="captured")
         row = connection.execute(
             text("""
-                select q.state, q.text, q.parent_question_id, q.branch_id, b.voices, v.sample
+                select q.id, q.state, q.text, q.parent_question_id, q.branch_id, b.voices, v.sample
                 from question q join branch b on b.id = q.branch_id
                 join episode_version v on v.id = b.episode_version_id where q.id = :id
             """),
@@ -119,45 +124,50 @@ def answer(payload: dict[str, Any]) -> Commit:
     if row.state != "preparing":
         return lambda _: None
     if found is None:
-        return lambda c: _finish(c, question, "not_covered", {"reason": NO_ANSWER})
+        return lambda c: finish(c, question, "not_covered", {"reason": NO_ANSWER})
     spoken = [line for line in templates if line.origin == "answer"]
     said = " ".join(" ".join(s.words) for line in spoken for s in line.sentences)
     match found["kind"]:
         case "failed":
-            return lambda c: _finish(c, question, "failed", {})
+            return lambda c: finish(c, question, "failed", {})
         case "text_only":
-            return lambda c: _finish(c, question, "text_only", {"text": said})
+            return lambda c: finish(c, question, "text_only", {"text": said})
         case "not_covered":
             result = {"reason": "not_in_documents", "text": said, "lines": found["lines"]}
             try:
                 # Made ahead in the episode's own voices. The listener may have chosen others.
-                _make_audio(templates, row.voices)
+                make_audio(templates, row.voices)
             except SpeechError as error:
                 log.warning("Question %s keeps the old voice: %s", question, type(error).__name__)
-            return lambda c: _finish(c, question, "not_covered", result)
+            return lambda c: finish(c, question, "not_covered", result)
         case "slow" if not payload.get("waited"):
             key = f"answer:{question}:slow"
             return lambda c: queue_answer(c, question, key, delay=SLOW_SECONDS)
         case _:
             pass
     try:
-        _make_audio(own, row.voices)
+        make_audio(own, row.voices)
     except SpeechError as error:
         log.warning("Question %s has no audio: %s", question, type(error).__name__)
-        return lambda c: _finish(c, question, "text_only", {"text": said})
+        return lambda c: finish(c, question, "text_only", {"text": said})
 
+    return insert_when_ready(row, own, {})
+
+
+def insert_when_ready(row: Any, lines: list[Segment], result: dict[str, Any]) -> Commit:
+    """The commit that puts spoken lines into the copy. `row` is the question, with its voices."""
     parts = Answer(
-        tuple(s for s in own if s.origin == "acknowledgement"),
-        tuple(s for s in own if s.origin == "answer"),
-        next((s for s in own if s.origin == "bridge"), None),
+        tuple(s for s in lines if s.origin == "acknowledgement"),
+        tuple(s for s in lines if s.origin == "answer"),
+        next((s for s in lines if s.origin == "bridge"), None),
     )
 
     def commit(connection: Connection) -> None:
         try:
-            insert_answer(connection, question, parts)
+            insert_answer(connection, row.id, parts, result)
         except (AnchorNotFoundError, ParentNotFoundError):
             # The answer it was asked in has been removed, so there is nowhere to put this.
-            _finish(connection, question, "failed", {})
+            finish(connection, row.id, "failed", {})
             return
         # The listener may have chosen other voices while this answer was being made.
         branch = {"id": row.branch_id}
@@ -170,5 +180,5 @@ def answer(payload: dict[str, Any]) -> Commit:
     return commit
 
 
-def _finish(connection: Connection, question: UUID, state: Any, result: dict[str, Any]) -> None:
+def finish(connection: Connection, question: UUID, state: Any, result: dict[str, Any]) -> None:
     move(connection, question, state, result)

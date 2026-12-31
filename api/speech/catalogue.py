@@ -6,6 +6,7 @@ licence, or one that sounds like another, stops the settings from loading at all
 """
 
 import hashlib
+from contextlib import suppress
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -15,6 +16,7 @@ from api.database import engine
 from api.playback.answers import save_segments
 from api.playback.model import Segment, Sentence
 from api.playback.playlist import read_segments
+from api.speech.contract import RejectedError
 from api.speech.renders import render
 from api.speech.settings import settings
 from api.storage import store
@@ -30,6 +32,40 @@ def _preview(voice: str) -> Segment:
     return Segment(
         uuid5(NAMESPACE_URL, name), "preview", "script", (Sentence("s1", tuple(PREVIEW.split())),)
     )
+
+
+def _word(word: str, say: str, voice: str) -> tuple[Segment, str]:
+    """The line for one word, and the key of its job."""
+    name = f"citecast:word:{settings().provider}:{settings().voice(voice)}:{word}:{say}"
+    key = uuid5(NAMESPACE_URL, name)
+    return Segment(key, "preview", "script", (Sentence("s1", (word,)),)), f"word:{key}"
+
+
+def hear_word(connection: Connection, word: str, say: str, voice: str) -> tuple[str, str | None]:
+    """`making`, `ready` with its file, or `refused`. The live worker makes it, as someone waits."""
+    segment, key = _word(word, say, voice)
+    query = """
+        select file_ref from audio_render
+        where segment_version_id = :id and state = 'finished' limit 1
+    """
+    if file := connection.execute(text(query), {"id": segment.id}).scalar_one_or_none():
+        return "ready", file
+    payload = {"word": word, "say": say, "voice": voice}
+    if add_job(connection, "live", "say_word", payload, key=key):
+        return "making", None
+    query = "select state from job where key = :key"
+    state = connection.execute(text(query), {"key": key}).scalar_one_or_none()
+    return "refused" if state in ("done", "failed") else "making", None
+
+
+def say_word(payload: dict[str, Any]) -> Commit:
+    segment, _ = _word(payload["word"], payload["say"], payload["voice"])
+    with engine().begin() as connection:
+        save_segments(connection, [segment])
+    # The voice may not know the new spelling either. No sound then means "refused".
+    with suppress(RejectedError):
+        render(engine(), store(), segment, payload["voice"], {payload["word"]: payload["say"]})
+    return lambda _: None
 
 
 def _fixed_lines(connection: Connection, *, published: bool) -> list[UUID]:

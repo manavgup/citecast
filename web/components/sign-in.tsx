@@ -4,6 +4,8 @@ import { useState, type SyntheticEvent } from "react";
 
 import { api, ApiError } from "@/lib/api";
 
+import { Alert, Button, Card, Field } from "./ui";
+
 const REASONS: Record<string, string> = {
   wrong_name_or_password: "That name or password is not right.",
   try_again: "Many people are signing in. Try again in a moment.",
@@ -38,36 +40,29 @@ export function SignIn({ onDone }: { onDone: () => void }) {
           any time.
         </p>
       </div>
-      {problem && (
-        <div role="alert" className="alert">
-          {problem}
-        </div>
-      )}
-      <form className="card" onSubmit={submit}>
-        <label>
-          Name
-          <input
-            className="field"
+      {problem && <Alert>{problem}</Alert>}
+      <Card>
+        <form onSubmit={submit}>
+          <Field
+            label="Name"
             name="name"
             autoComplete="username"
+            autoFocus
             required
           />
-        </label>
-        <label>
-          Password
-          <input
-            className="field"
+          <Field
+            label="Password"
             name="password"
             type="password"
             autoComplete="current-password"
             required
           />
-        </label>
-        <button className="primary" disabled={busy}>
-          {busy ? "Signing in" : "Sign in"}
-        </button>
-        <p className="quiet">Only invited people can sign in.</p>
-      </form>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy ? "Signing in" : "Sign in"}
+          </Button>
+          <p className="quiet">Only invited people can sign in.</p>
+        </form>
+      </Card>
     </div>
   );
 }

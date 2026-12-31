@@ -1,0 +1,32 @@
+# Copy this to measure.toml, write your own, start the app, and run: make measure
+# Only your own model gets this text. Git ignores measure.toml and measure.md.
+
+# The title of a podcast that you published. Leave it empty for the newest one.
+podcast = ""
+
+# About 30 questions that you know the answer to, and 20 that the documents do not cover.
+# expect: "covered", "partly" or "not covered"
+[[questions]]
+ask = "How many people review a pull request?"
+expect = "covered"
+
+[[questions]]
+ask = "Who won the chess cup last winter?"
+expect = "not covered"
+
+# Asked just after a line of the podcast that has these words.
+# [[questions]]
+# ask = "What does that mean?"
+# after = "some words of that line"
+# expect = "covered"
+
+# Lines that a host could say, with the text they rest on. expect: "passes" or "fails"
+[[lines]]
+say = "Two people review every pull request."
+source = "Two people review every pull request. One of them must not have worked on the change."
+expect = "passes"
+
+[[lines]]
+say = "Anyone may review a pull request."
+source = "Two people review every pull request. One of them must not have worked on the change."
+expect = "fails"

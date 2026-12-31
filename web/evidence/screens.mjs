@@ -141,7 +141,11 @@ async function originalAndProblems(context, url, script, picture, inView) {
   await moves();
   await picture("A question that was not sent", page);
   await page.unroute(services);
-  await press("Close");
+  // On a desktop the source beside it has a "Close" too.
+  await page
+    .getByRole("region", { name: "Ask a question" })
+    .getByRole("button", { name: "Close", exact: true })
+    .press("Enter");
 
   await page.evaluate(() => {
     HTMLMediaElement.prototype.play = () =>
@@ -187,6 +191,23 @@ for (const { name, who, ...size } of SIZES) {
   });
   const button = (label, exact = true) =>
     page.getByRole("button", { name: label, exact });
+  const closeSource = () =>
+    page
+      .getByRole("complementary", { name: "Source" })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+  const closeNotice = () =>
+    page
+      .getByRole("region", { name: "Ask a question" })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+  /** Without scrolling. "Visible" is not enough: that is also true far above the screen. */
+  const onScreen = async (label) => {
+    const box = await button(label).boundingBox();
+    const inside =
+      box && box.y >= 0 && box.y + box.height <= size.viewport.height;
+    assert.ok(inside, `"${label}" is on the screen: ${JSON.stringify(box)}`);
+  };
   const tab = (label) => page.getByRole("tab", { name: label }).click();
   /** The spoken word can be seen, and nothing is wider than the screen. */
   const inView = async (label, on = page) => {
@@ -231,6 +252,9 @@ for (const { name, who, ...size } of SIZES) {
   };
   const total = () => page.locator(".controls .right > span").innerText();
 
+  await page.goto(`${address}/controls`);
+  await page.getByRole("heading", { name: "Shared controls" }).waitFor();
+  await picture("Shared controls");
   await page.goto(address);
   await page.getByLabel("Name").fill(who);
   await page.getByLabel("Password").fill(password);
@@ -238,10 +262,28 @@ for (const { name, who, ...size } of SIZES) {
   await button("Sign in").click();
   await page.getByRole("heading", { name: "Your episodes" }).waitFor();
   await page.getByRole("heading", { name: EPISODE }).waitFor();
+  assert.ok(
+    (await page.getByText("AI-generated").count()) >= 1,
+    "The episode list says AI-generated",
+  );
   await picture("Your episodes");
 
   await page.getByRole("link", { name: EPISODE }).click();
   await page.locator(".turn").first().waitFor();
+  assert.ok(
+    await page.getByText("AI-generated").first().isVisible(),
+    "The player says AI-generated",
+  );
+  const opening = await page.locator(".said").first().innerText();
+  assert.match(
+    opening,
+    /AI-generated/,
+    "The first spoken line says AI-generated",
+  );
+  await page.getByRole("slider", { name: "Place in this chapter" }).waitFor();
+  await page.getByRole("group", { name: "Whole episode" }).waitFor();
+  await picture("Timeline, chapter scale and whole episode");
+  await picture("Play controls, time and speed");
   // Left over if an earlier run was stopped partway.
   while (await button("Remove from my copy").count()) {
     const left = await button("Remove from my copy").count();
@@ -253,11 +295,26 @@ for (const { name, who, ...size } of SIZES) {
   }
   await tab("Chapters");
   await picture("Chapters");
-  await button("Play chapter 1").click();
+  await page.getByRole("button", { name: /^Play chapter 1,/ }).click();
   await tab("Transcript");
   await page.locator(".turn.now .w.on").waitFor();
   await page.locator(".turn.now .cite").first().waitFor();
   await picture("Listening, with the spoken word marked");
+  const later = page.locator(".w").nth(8);
+  const chosen = (await later.innerText()).trim();
+  await later.click();
+  await page.waitForFunction(
+    (word) => document.querySelector(".w.on")?.textContent?.trim() === word,
+    chosen,
+  );
+  await picture("A chosen word starts playback");
+  await page.mouse.wheel(0, 1200);
+  await button("Back to current word").waitFor();
+  // The spoken word is meant to be out of view once following has stopped.
+  await picture("Following stopped after a scroll", page, false);
+  await button("Back to current word").click();
+  await button("Back to current word").waitFor({ state: "detached" });
+  await inView("Back to the spoken word");
   const script = await sentences();
   const length = await total();
 
@@ -276,13 +333,34 @@ for (const { name, who, ...size } of SIZES) {
     .locator(".answer .turn.now", { hasText: "They do disagree" })
     .waitFor();
   await page.locator(".answer .turn.now .cite").first().waitFor();
+  assert.equal(
+    await page
+      .locator(".answer")
+      .getByText("Example answer", { exact: true })
+      .count(),
+    1,
+    "A canned answer says Example answer",
+  );
   await picture("The answer, added where it was asked");
+  await page.getByRole("button", { name: /Your question at/ }).waitFor();
+  await picture("Timeline with the question marked and labelled");
   assert.notEqual(await total(), length, "The added time is counted");
   await page.locator(".answer .cite").first().click();
   await page.getByText("Source you chose").waitFor();
   assert.ok(await button("Pause").isVisible(), "It plays on");
   await picture("The slide behind a line");
-  await button("Close").click();
+  await closeSource();
+  await button("Show source").waitFor();
+  assert.ok(
+    await button("Pause").isVisible(),
+    "Hiding the source keeps playing",
+  );
+  await picture("The source hidden, still playing");
+  await button("Show source").click();
+  // It follows the voice again.
+  await page.getByText("Source for this line").waitFor();
+  await closeSource();
+  await button("Show source").waitFor();
 
   await other.locator(".answer").waitFor();
   console.log(`${name}: the answer reached the other window by itself`);
@@ -299,13 +377,58 @@ for (const { name, who, ...size } of SIZES) {
   await button("Pause").click();
 
   await page.reload();
+  await page.getByRole("button", { name: "Resume" }).waitFor();
+  await onScreen("Resume");
   await page.locator(".answer").waitFor();
+  await page.getByRole("button", { name: "Resume", exact: true }).waitFor();
   const place = await page.locator(".turn.now .said").innerText();
   assert.equal(place, goesOn, "A refresh keeps the place and the answer");
+  await picture("Resume after a refresh");
+  await button("Resume").click();
+  await button("Pause").click();
+  const here = await page.locator(".turn.now .said").innerText();
+
+  // A second browser is another device. It starts at the latest save, then moves on.
+  const elsewhere = await browser.newContext({
+    ...size,
+    deviceScaleFactor: 2,
+  });
+  const otherPage = await elsewhere.newPage();
+  otherPage.setDefaultTimeout(60_000);
+  await otherPage.goto(address);
+  await otherPage.getByLabel("Name").fill(who);
+  await otherPage.getByLabel("Password").fill(password);
+  await otherPage.getByRole("button", { name: "Sign in", exact: true }).click();
+  await otherPage.getByRole("link", { name: EPISODE }).click();
+  await otherPage.locator(".turn").first().waitFor();
+  if (
+    await otherPage.getByRole("button", { name: "Resume", exact: true }).count()
+  )
+    await otherPage
+      .getByRole("button", { name: "Resume", exact: true })
+      .click();
+  await otherPage
+    .getByRole("button", { name: "Play", exact: true })
+    .click()
+    .catch(() => {});
+  await otherPage.waitForTimeout(4000);
+  await otherPage.getByRole("button", { name: "Pause", exact: true }).click();
+  await elsewhere.close();
+
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Continue from the other device" })
+    .waitFor();
+  const stayed = await page.locator(".turn.now .said").innerText();
+  assert.equal(stayed, here, "The other device does not move this place");
+  await onScreen("Continue from the other device");
+  await picture("Continue from the other device");
+  await page.getByRole("button", { name: "Stay here", exact: true }).click();
+
   await ask(OUTSIDE);
   await page.getByText("Not in the documents").waitFor();
   await picture("A question the slides do not cover");
-  await button("Close").click();
+  await closeNotice();
   await tab("My questions");
   await picture("My questions");
   await tab("Transcript");

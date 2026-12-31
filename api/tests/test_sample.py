@@ -52,6 +52,23 @@ def test_it_has_what_the_player_needs() -> None:
     assert "AI-generated" in episode.chapters[0].segments[0].sentences[0][0]
 
 
+@pytest.mark.proves("T-PLY-18", "M6.17")
+def test_the_first_spoken_line_says_the_episode_is_ai_generated(tmp_path: Path) -> None:
+    for file in sample.FILES:
+        episode = sample.read(file)
+        first = episode.chapters[0].segments[0].sentences[0][0]
+        assert "AI-generated" in first
+    text_ = sample.FILE.read_text(encoding="utf-8")
+    opening = "This is an AI-generated episode, made from an example change policy."
+    assert opening in text_
+    file = tmp_path / "unlabelled.json"
+    file.write_text(
+        text_.replace(opening, "This episode is made from an example change policy.", 1)
+    )
+    with pytest.raises(ValueError, match="AI-generated"):
+        sample.read(file)
+
+
 def test_loading_again_changes_nothing_and_an_edit_is_a_new_version(db: Connection) -> None:
     episode = sample.read()
     first = sample.load(db, episode)

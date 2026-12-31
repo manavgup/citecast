@@ -3,6 +3,7 @@
 import os
 from collections.abc import Iterator
 from functools import cache
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -12,13 +13,15 @@ from sqlalchemy import Connection, Engine, create_engine, text
 
 from api import database, storage
 from api.access import test_users
+from api.models import settings as models
 from api.speech import audio
 from api.speech import settings as speech
-from api.tests import listening
+from api.tests import listening, making
 from api.tests.api_client import PASSWORD, client
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    os.environ["ALLOW_TEST_MODEL"] = "yes"
     config.addinivalue_line("markers", "proves(*names): the spec tests or tasks this test proves")
 
 
@@ -94,3 +97,18 @@ def studio(people: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
 def player(studio: Engine) -> listening.Player:
     """Ana, with her own copy of the first sample episode."""
     return listening.Player(client("ana"), studio, listening.publish(studio)).open()
+
+
+@pytest.fixture
+def maker(studio: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[making.Maker]:
+    """Ana in Studio, with canned replies in place of a model.
+
+    Levelling and encoding are left out, because they take most of the time and have their own
+    tests. test_whole_way.py keeps them.
+    """
+    monkeypatch.setenv("MODEL_PROVIDER", "fake")
+    monkeypatch.setattr(audio, "finish", audio.Finished)
+    monkeypatch.setattr(audio, "for_player", lambda sound: b"not encoded" + sha256(sound).digest())  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    models.model.cache_clear()
+    yield making.Maker(client("ana"), studio)
+    models.model.cache_clear()

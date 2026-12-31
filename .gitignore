@@ -13,3 +13,9 @@ next-env.d.ts
 !.env.example
 speech-files/
 .local/
+certificates/*
+!certificates/README.md
+
+# The owner's own questions and a real model's answers (make measure).
+measure.toml
+measure.md

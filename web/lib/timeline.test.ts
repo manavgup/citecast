@@ -9,6 +9,7 @@ import {
   locate,
   positionOf,
   runsOn,
+  shownLength,
   wordAt,
 } from "./timeline";
 
@@ -98,5 +99,18 @@ describe("the timeline [M5.1]", () => {
       "1:01",
       "11:11",
     ]);
+  });
+
+  test("the length shows the original and the added time separately [PLY-004] [M6.3]", () => {
+    expect(shownLength(17 * 60, 0)).toBe("17:00");
+    expect(shownLength(17 * 60, 34)).toBe("17:34 (17:00 + 0:34)");
+    const plain = buildTimeline(playlist());
+    expect(shownLength(plain.original, plain.added)).toBe(
+      clock(plain.original),
+    );
+    const changed = buildTimeline(playlist(asked));
+    expect(shownLength(changed.original, changed.added)).toBe(
+      `${clock(Math.round(changed.original) + Math.round(changed.added))} (${clock(changed.original)} + ${clock(changed.added)})`,
+    );
   });
 });

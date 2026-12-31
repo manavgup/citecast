@@ -27,6 +27,7 @@ class Element extends EventTarget {
     this.paused = true;
   }
   load() {}
+  setAttribute() {}
   removeAttribute() {
     this.src = "";
   }
@@ -217,4 +218,20 @@ describe("loading ahead [M5.6]", () => {
     sound.play();
     expect(part!.src).toBe("/api/files/one?signature=2");
   });
+});
+
+test("however often it is asked to look, there is one clock loop [M5.5]", async () => {
+  let moves = 0;
+  sound.onMove = () => (moves += 1);
+  sound.play();
+  await active()?.heard();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  for (let n = 0; n < 200; n++)
+    active()?.dispatchEvent(new Event("timeupdate"));
+  hidden.mockRestore();
+  const timers = vi.getTimerCount();
+  expect(timers).toBeLessThan(5);
+  moves = 0;
+  await vi.advanceTimersByTimeAsync(200);
+  expect(moves).toBeLessThan(30);
 });

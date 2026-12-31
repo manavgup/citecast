@@ -119,6 +119,11 @@ export function wordAt(line: Line, time: number): number {
   return word;
 }
 
+/** True when a render has no time for each script word (ES-01 section 9). */
+export function timingsMissing(line: Line): boolean {
+  return line.words.length > 0 && line.wordStarts.length !== line.words.length;
+}
+
 /** The line and the time in its file for a time in the listener's copy. */
 export function locate(
   timeline: Timeline,
@@ -169,4 +174,11 @@ export function carryOver(
 export function clock(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** ES-01 3.5: `17:34 (17:00 + 0:34)`, or `17:00` when nothing was added. */
+export function shownLength(original: number, added: number): string {
+  if (added < 0.5) return clock(original);
+  const total = Math.round(original) + Math.round(added);
+  return `${clock(total)} (${clock(original)} + ${clock(added)})`;
 }

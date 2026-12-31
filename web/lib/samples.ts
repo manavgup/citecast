@@ -87,6 +87,9 @@ export function playlist(asked: Asked[] = [], version = 1): Playlist {
     );
   return {
     branch_id: "branch",
+    made_from_documents: false,
+    asking: "on",
+    voice: false,
     version,
     newer_version_id: null,
     title: "Sample",
@@ -105,7 +108,10 @@ export function playlist(asked: Asked[] = [], version = 1): Playlist {
     segments,
     passages: {},
     suggestions: [],
-    questions: asked.map((one) => question(one.id, one.state ?? "inserted")),
+    questions: asked.map((one) => ({
+      ...question(one.id, one.state ?? "inserted"),
+      parent_question_id: one.parent ?? null,
+    })),
   };
 }
 

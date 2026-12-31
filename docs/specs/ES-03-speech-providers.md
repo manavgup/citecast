@@ -3,9 +3,9 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.5, 2026-12-31. Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
+| Version | 0.6, 2026-12-31. Section 11 names the engine that is used for speech-to-text. How a second engine is set up, how good estimated word times are (section 4), when a chapter moves to the fallback or needs a person (section 9), how finished lines are checked by listening (section 10), and the contract for speech-to-text, with SPK-016 to SPK-018 (section 11). 0.5: Kokoro runs inside the worker instead of as a separate service (D28). The key includes the script, and chapter files are described |
 | Requirement prefix | SPK |
-| Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
+| Phase | 1 for speech; 3 for speech-to-text (section 11) |
 | Depends on | Nothing |
 | Used by | ES-01 Playback, ES-02 Playlists, ES-06 Episodes, ES-10 Live questions |
 
@@ -39,6 +39,9 @@ Turn a checked line into audio with a time for every word. The product must do t
 | SPK-013 | Only listed, licensed stock voices can be used. Speakers in one episode have different voices. |
 | SPK-014 | Every file meets the audio format in section 6. |
 | SPK-015 | A line whose audio drops or changes words is caught by a sampled check and reported. |
+| SPK-016 | Speech-to-text runs on our own machine and needs no outside network. A recording is never sent anywhere. |
+| SPK-017 | Every transcriber returns the text, and whether it is sure if it can tell. Changing it needs configuration only. |
+| SPK-018 | If the transcriber cannot tell how sure it is, a word that the episode's documents do not use makes the text unsure. |
 
 ## 3. Provider contract
 
@@ -92,6 +95,8 @@ class SpeechResult:
 | `openai_compatible` | Any other server with the same style of endpoint; proves the contract |
 | `fake` | Tests: predictable tones and exact timings |
 
+`openai_compatible` calls `/v1/audio/speech` on a server of our own. `SPEECH_ADDRESS` gives its address and `SPEECH_MODEL` its exact model. The address must be plain `http` on this machine or a private network. Anything else counts as commercial and is refused, and the adapter never connects to it. It sends no key, uses no proxy and follows no redirect.
+
 ElevenLabs or a cloud provider can be added later as adapters. None is needed for any gate.
 
 ## 4. Rendering a segment
@@ -111,8 +116,18 @@ flowchart TD
 Audio is made after a line passes the automatic checks and before a person approves the script, so the reviewer can listen (decision D20). Until publication, only the creator and reviewers can fetch it. Editing a line makes a new segment version and renders only that one.
 
 1. Split text longer than `max_characters` between sentences, and join the audio before step E.
-2. If the provider gives no word times, run a local aligner on the audio and spoken text.
+2. If the provider gives no word times, estimate them from the audio and spoken text: match its pauses to the punctuation, then give each word its share of the sound between two pauses.
 3. Mark a render finished only after its file is stored and its checksum is read back. ES-02 depends on this.
+
+**Estimated times miss the 150 ms rule.** They were compared with Kokoro's own times. The word lengths were fitted to the 200 test lines, so only the two sample episodes are a fair test.
+
+| Start of a word | Words | Within 150 ms | Within 300 ms | Middle error |
+| --- | --- | --- | --- | --- |
+| Rule | | 95% | | |
+| Two sample episodes | 896 | 89% | 99% | 52 ms |
+| 200 test lines, used for fitting | 1,870 | 91% | 99% | 46 ms |
+
+The highlight is therefore sometimes a word early or late with an engine that gives no times. Kokoro is not affected. A real aligner (M4.5) is needed before such an engine becomes the default.
 
 ## 5. Text, words and times
 
@@ -235,7 +250,15 @@ Two segments with the same key may share a file. Access is always checked agains
 
 Separate workers are not enough if both use one speech server. Run a second speech process for live lines, or cap bulk requests so that one slot is always free. Proof A measures which the hardware can support.
 
-**Fallback.** Keep finished chapters. Re-render the unfinished chapter from its start with the fallback, for every speaker. If no fallback is set, stop and say so.
+**Which errors are tried again.** `Unavailable` is tried again as the table says. For bulk work the delays are 5 and 20 seconds. `BadOutput` is asked for once more at once. `Rejected` is not tried again.
+
+**Fallback.** `SPEECH_FALLBACK`, or `fallback` in the settings, names another engine. It needs a voice for every voice we offer. Keep finished chapters. Re-render the unfinished chapter from its start with the fallback, for every speaker. The next chapter tries the usual engine first. Prepared answers and a change of voices move as a whole too. If no fallback is set, stop and say so.
+
+A `Rejected` line never moves to the fallback, because the fault is in the line, and another engine might guess. A person changes the line or the pronunciation list.
+
+**Needs a person.** `GET /episode-versions/{id}/audio` says for each chapter, and for the prepared answers, `ready`, `making` or `needs_you` with a reason: `engine_unavailable`, `bad_audio`, `line_refused`, `engine_not_allowed` or `worker_failed`. The worker's log names the line. Queueing the episode again makes only what is missing.
+
+**Playing it.** A chapter's words are timed by the engine that made its file, even if another engine has also spoken some of its lines.
 
 ## 10. Checks
 
@@ -246,11 +269,35 @@ Separate workers are not enough if both use one speech server. Run a second spee
 | Loudness, peak and silence are in range | Every render |
 | Transcribe and compare with the spoken text | Every live answer in phase 3 if time allows; 5% of bulk lines; every line with a number or a must-keep rule |
 
-A mismatch in a number, a name or a negative such as "not" or "unless" fails the line. Other small differences are only recorded, because the transcriber makes mistakes too.
+A mismatch in a number, a name or a negative such as "not" or "unless" fails the line. Other small differences are only recorded, because the transcriber makes mistakes too. A missing word that carries meaning, or one replaced by a quite different word, fails too.
 
-## 11. Speech-to-text (phase 3, placeholder)
+`python -m tools.listen_back` makes this check on the finished lines and names those that need a person. It is run by hand, and the worker does not hold a line back yet. The transcriber is Whisper small.en through sherpa-onnx (Apache-2.0). It runs on this machine and is an optional development dependency, because it adds about 640 MB to download. `make listener` fetches it. Must-keep rules are added when scripts have them (phase 2).
 
-ES-03 will be extended before phase 3 with a second contract: audio clip in; text, confidence and language out; glossary hints accepted; clip deleted after use. Faster-Whisper is the first candidate. In phase 1 it is used only for the check in section 10.
+## 11. Speech-to-text (phase 3)
+
+One short recording goes in, and text comes out. ES-10 section 11 says when it is used and how the recording is deleted.
+
+```python
+class Transcriber(Protocol):
+    def hear(self, sound: bytes) -> Heard: ...   # 16-bit, mono, 16 kHz
+
+@dataclass(frozen=True)
+class Heard:
+    text: str                     # empty if there was no speech
+    sure: bool | None             # None if the engine cannot tell
+```
+
+| Adapter | Use |
+| --- | --- |
+| `whisper` | Default. Whisper small.en through sherpa-onnx, inside the live worker, with files fetched once by `make listener`. Section 10 uses the same one, so there is no other dependency |
+| `fake` | Tests. The result depends only on the clip |
+
+- `TRANSCRIBER` chooses one, or `none`. If its files are missing, voice questions are off and typing works.
+- A clip is WebM or MP4 as the browser records it, at most 30 seconds and 5 MB, because Whisper hears 30 seconds at once. `ffmpeg` turns it into 16 kHz mono in memory, with a limit of 5 seconds. Anything else is `Rejected`.
+- A silent clip has no speech, and neither has a text such as "(water running)".
+- **Sure.** This engine gives no probabilities. The text then counts as sure only if the episode's documents use all of its words that mean something, and it has no number and no word such as "not". Otherwise the listener sees it first.
+- It takes no hints, so a name in the documents can be written wrongly. The rule above then asks the listener.
+- Errors are those in section 3. A clip and its text are never logged.
 
 ## 12. Tests
 
@@ -268,6 +315,7 @@ ES-03 will be extended before phase 3 with a second contract: audio clip in; tex
 | T-SPK-10 | 012, 013 | Missing fixed lines, a missing licence or a shared voice each stop the voice being offered |
 | T-SPK-11 | 014 | Every file is measured when it is made, and refused if it is out of range. 200 lines in the real voices pass on every PR. 45 minutes of lines, in every voice, are measured once for each engine |
 | T-SPK-12 | 015 | Plant 20 faulty renders with missing words, wrong numbers and a dropped "not"; all are caught when checked |
+| T-SPK-13 | 016, 017, 018 | One suite for every transcriber, with no network: three clips made by our own voices, one silent clip and one damaged clip. |
 
 ## 13. What proof A must answer
 
@@ -286,5 +334,6 @@ Kokoro's licence comes from its published pages. The library that turns words in
 | Point | Default until decided |
 | --- | --- |
 | Hardware for production speech | The cloud machine used for the proofs (decision D1) is slightly too slow |
-| Word aligner, if needed | Chosen in proof A |
+| Word aligner | Not needed for Kokoro. Needed for engines that give no times (section 4) |
+| Which size of transcriber fits the live worker | The smallest English one. Measure it with T-ASK-17 |
 | How long to keep audio nobody plays | Keep; review in ES-08 |
