@@ -29,6 +29,29 @@ describe("the timeline [M5.1]", () => {
     expect(joins).toEqual([true, true, true, true, true, false, true]);
   });
 
+  test("until a chapter file is ready, each segment uses its own file [M5.5]", () => {
+    const waiting = playlist();
+    waiting.chapters[0]!.audio = null;
+    const { lines } = buildTimeline(waiting);
+    expect(lines.map((line) => line.file)).toEqual([
+      ...Array(3).fill("/files/a"),
+      ...Array(3).fill("/files/b"),
+      "/files/c",
+      "/files/c",
+    ]);
+  });
+
+  test("a chapter file that arrives mid-segment is used from the next segment [M5.5]", () => {
+    const waiting = playlist();
+    waiting.chapters[0]!.audio = null;
+    const hold = buildTimeline(waiting).lines[1];
+    const { lines } = buildTimeline(playlist(), hold);
+    expect(
+      lines.filter((line) => line.segment === "a").map((line) => line.file),
+    ).toEqual(Array(3).fill("/files/a"));
+    expect(lines.find((line) => line.segment === "b")?.file).toBe("/files/one");
+  });
+
   test("an answer is a detour, and the script goes on at the same place in its file", () => {
     const { lines } = buildTimeline(playlist(asked.slice(0, 1)));
     expect(lines.map((line) => line.key)).toEqual([

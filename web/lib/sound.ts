@@ -42,8 +42,14 @@ export class TwoElements implements Sound {
     this.pair = [new Audio(), new Audio()];
     this.pair.forEach((element, n) => {
       element.preload = "auto";
+      // iPhone Safari otherwise takes the sound fullscreen, and may stop it when locked.
+      element.setAttribute("playsinline", "");
       element.addEventListener("ended", () => {
         if (n === this.active && this.playing) this.finishRun();
+      });
+      // Timers slow down in a hidden tab. The audio clock still moves, and timeupdate still fires.
+      element.addEventListener("timeupdate", () => {
+        if (n === this.active && this.playing) this.watch();
       });
       element.addEventListener("error", () => {
         if (n === this.active && element.src) {
@@ -215,8 +221,9 @@ export class TwoElements implements Sound {
     this.active = 1 - this.active;
     this.point(this.active, next, next.start);
     this.heard = { index: last + 1, time: next.start, word: 0 };
-    before.pause();
     this.onMove(this.heard);
+    // Start the next file first, so the join has no silent gap (PLY-007).
     this.start();
+    before.pause();
   }
 }

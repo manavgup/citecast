@@ -32,7 +32,7 @@ export type Timeline = {
 /** The same file gets a new address each time the playlist is loaded. */
 export const fileOf = (url: string) => url.split("?")[0] ?? url;
 
-export function buildTimeline(playlist: Playlist): Timeline {
+export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
   const lines: Line[] = [];
   let at = 0;
   let original = 0;
@@ -41,7 +41,16 @@ export function buildTimeline(playlist: Playlist): Timeline {
     const sentences = playlist.segments[item.segment_version_id];
     if (!render || !sentences) continue;
     const chapter = playlist.chapters.find((c) => c.number === item.chapter);
-    const starts = item.origin === "script" ? chapter?.audio?.starts : null;
+    const chapterFile = chapter?.audio ? fileOf(chapter.audio.url) : null;
+    // A chapter file that arrives while this segment is playing waits until the next segment
+    // (ES-01 section 3.2). Later segments of the same chapter use the new file.
+    const keep =
+      !!hold &&
+      item.origin === "script" &&
+      item.segment_version_id === hold.segment &&
+      hold.file !== chapterFile;
+    const starts =
+      item.origin === "script" && !keep ? chapter?.audio?.starts : null;
     const begin = starts?.[item.segment_version_id];
     const whole = begin !== undefined && chapter?.audio;
     const base = whole ? begin / 1000 : 0;

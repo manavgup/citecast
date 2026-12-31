@@ -818,7 +818,7 @@ export class Session {
     if (this.closed || playlist.version < now.playlist.version) return;
     const { lines } = now.timeline;
     const { heard, ended } = now;
-    const timeline = buildTimeline(playlist);
+    const timeline = buildTimeline(playlist, lines[heard.index]);
     const { index, same } = carryOver(lines, heard.index, timeline.lines);
     const line = timeline.lines[index];
     const moved = same && line?.file !== lines[heard.index]?.file;

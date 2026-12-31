@@ -516,3 +516,24 @@ describe("the listener's place [M3.12]", () => {
     expect([sound.playing, kind()]).toEqual([false, undefined]);
   });
 });
+
+describe("chapter files [M5.5]", () => {
+  test("a chapter file that arrives mid-segment is used from the next segment", async () => {
+    const waiting = playlist();
+    waiting.chapters[0]!.audio = null;
+    server.playlist = waiting;
+    session = new Session(api, sound, waiting, "device", null, clock);
+    session.play();
+    expect(session.read().timeline.lines[0]?.file).toBe("/files/a");
+    server.playlist = playlist([], 2);
+    heard(2);
+    await settle();
+    const { lines } = session.read().timeline;
+    expect(
+      lines
+        .filter((line) => line.segment === "a")
+        .every((line) => line.file === "/files/a"),
+    ).toBe(true);
+    expect(lines.find((line) => line.segment === "b")?.file).toBe("/files/one");
+  });
+});
