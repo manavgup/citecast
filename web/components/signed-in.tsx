@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/api";
 import { Frame } from "./frame";
 import { SignIn } from "./sign-in";
+import { Alert, Button } from "./ui";
 
 /** Shows its content to a signed-in person, and the sign-in form to anyone else. */
 export function SignedIn({ children }: { children: ReactNode }) {
@@ -36,12 +37,10 @@ export function SignedIn({ children }: { children: ReactNode }) {
       {state === "checking" && <p role="status">Loading</p>}
       {state === "out" && <SignIn onDone={() => void check()} />}
       {state === "down" && (
-        <div role="alert" className="alert">
+        <Alert>
           <p>We could not reach Citecast.</p>
-          <button type="button" className="button" onClick={() => void check()}>
-            Try again
-          </button>
-        </div>
+          <Button onClick={() => void check()}>Try again</Button>
+        </Alert>
       )}
       {state === "in" && children}
     </Frame>

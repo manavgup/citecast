@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { Button, ButtonLink } from "./ui";
 
 export function Frame({
   children,
@@ -17,15 +18,15 @@ export function Frame({
         <strong>Citecast</strong>
         {onSignOut && (
           <nav aria-label="Main">
-            <Link className="plain" href="/">
+            <ButtonLink variant="plain" href="/">
               Episodes
-            </Link>
-            <Link className="plain" href="/studio">
+            </ButtonLink>
+            <ButtonLink variant="plain" href="/studio">
               Studio
-            </Link>
-            <button type="button" className="plain" onClick={onSignOut}>
+            </ButtonLink>
+            <Button variant="plain" onClick={onSignOut}>
               Sign out
-            </button>
+            </Button>
           </nav>
         )}
       </header>
