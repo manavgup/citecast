@@ -21,7 +21,7 @@ def acknowledgements(player: Player) -> list[str]:
     ]
 
 
-@pytest.mark.proves("T-PLY-20", "PLY-022", "M6.8")
+@pytest.mark.proves("T-PLY-20", "M6.8")
 @pytest.mark.parametrize("words", [SHORT, LONG, MISSPELLED, NAMED])
 def test_a_host_says_the_question_aloud_before_the_answer_and_on_replay(
     player: Player, words: str
