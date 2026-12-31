@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from api.episodes import sample
-from api.playback import events
+from api.playback import events, routes
 from api.tests.listening import Player, drain, publish
 from api.tests.test_listening import STANDARD
 
@@ -165,3 +165,28 @@ def test_a_new_version_changes_nothing_in_an_older_copy(player: Player, studio: 
     assert new.playlist["newer_version_id"] is None
     assert player.ask_and_wait(STANDARD, player.place(0))["state"] == "inserted"
     drain(studio, "live")
+
+
+@pytest.mark.proves("M3.10")
+def test_signing_out_ends_the_stream(
+    player: Player, studio: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(events, "LOOK_SECONDS", 0.01)
+    still = [True, True, False]
+
+    async def listen() -> int:
+        owner = ana(studio)
+        heard = events.stream(UUID(player.branch), owner, 1, lambda: still.pop(0))
+        return len([one async for one in heard])
+
+    assert asyncio.run(listen()) == 1
+    assert still == []
+    # Through the API, with a session that is gone partway.
+    monkeypatch.setattr(events, "LONGEST_SECONDS", 20.0)
+    monkeypatch.setattr(events, "QUIET_SECONDS", 0.0)
+
+    def gone(_: str | None) -> None:
+        return None
+
+    monkeypatch.setattr(routes, "find_listener", gone)
+    assert player.http.get(f"/branches/{player.branch}/events").text == ": connected\n\n"

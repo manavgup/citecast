@@ -63,14 +63,18 @@ ENDINGS = [
 LINES = [f"{subject} {ending}" for subject in SUBJECTS for ending in ENDINGS]
 
 
-@pytest.fixture(params=[pytest.param("fake"), pytest.param("kokoro", marks=pytest.mark.voices)])
+# Only the real voices prove these. The test tones pass the same suite, but prove nothing about it.
+REAL = [pytest.mark.voices, pytest.mark.proves("T-SPK-02", "M4.4")]
+
+
+@pytest.fixture(params=[pytest.param("fake"), pytest.param("kokoro", marks=REAL)])
 def engine_to_test(request: pytest.FixtureRequest) -> tuple[SpeechProvider, list[str]]:
     name: str = request.param
     raw = settings.read(settings.raw(), name)
     return settings.ADAPTERS[name](), list(raw.voices.values())
 
 
-@pytest.mark.proves("T-SPK-02", "M4.1", "M4.4")
+@pytest.mark.proves("M4.1")
 def test_every_engine_gives_audio_with_a_time_for_each_word(
     engine_to_test: tuple[SpeechProvider, list[str]],
 ) -> None:
@@ -90,7 +94,7 @@ def test_every_engine_gives_audio_with_a_time_for_each_word(
         assert 0.12 < seconds / len(spoken.text.split()) < 1.2, line
 
 
-@pytest.mark.proves("M4.1", "M4.4")
+@pytest.mark.proves("M4.1")
 def test_every_engine_refuses_the_same_things_and_repeats_itself(
     engine_to_test: tuple[SpeechProvider, list[str]],
 ) -> None:
@@ -111,7 +115,6 @@ def test_a_line_longer_than_the_model_allows_is_joined() -> None:
     assert len(made.words) == 175
 
 
-@pytest.mark.proves("M4.4")
 def test_missing_voice_files_can_be_tried_again(tmp_path: Path) -> None:
     with pytest.raises(UnavailableError):
         KokoroProvider(tmp_path).synthesize(SpeechRequest("Hello.", "af_heart"))

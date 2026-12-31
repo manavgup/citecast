@@ -2,7 +2,7 @@
 import type { Api } from "./api";
 import type { Clock } from "./session";
 import type { Heard, Sound } from "./sound";
-import { runsOn, type Line } from "./timeline";
+import { runsOn, wordAt, type Line } from "./timeline";
 import type { Item, Origin, Playlist, Question, QuestionState } from "./types";
 
 /** Each word lasts 0.5 s. Sentences have two words. */
@@ -155,7 +155,8 @@ export class SilentSound implements Sound {
   }
   go(index: number, time: number) {
     this.stop = null;
-    this.heard = { index, time, word: 0 };
+    const line = this.lines[index];
+    this.heard = { index, time, word: line ? wordAt(line, time) : 0 };
     this.onMove(this.heard);
   }
   stopAfter(index: number | null) {

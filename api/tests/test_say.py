@@ -40,7 +40,15 @@ WORDS = {"CET1": "C E T one", "CI/CD": "C I C D", "U.S.": "U S", "ROE": "R O E"}
         ('"Yes," he (really) said…', "Yes, he really said…"),
         ("don’t stop", "don't stop"),
         ("December 3, 2026", "December third, twenty twenty-six"),
-        ("On May 21 we", "On May twenty-first we"),
+        ("On May 21, we", "On May twenty-first, we"),
+        ("by March 5", "by March fifth"),
+        ("In March 5 million", "In March five million"),
+        ("in March. 12 banks", "in March. twelve banks"),
+        ("In May, 12 banks", "In May, twelve banks"),
+        ("In March 12% left", "In March twelve percent left"),
+        ("$3.5 Billion", "three point five Billion dollars"),
+        ("$1.50 or $1.01", "one dollar and fifty cents or one dollar and one cent"),
+        ("$1.0 billion and $5.", "one point zero billion dollars and five dollars."),
         (
             "the 5th, 12th, 20th and 101st",
             "the fifth, twelfth, twentieth and one hundred and first",
@@ -64,6 +72,27 @@ def test_script_words_become_spoken_words(script: str, spoken: str) -> None:
 def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
     with pytest.raises(CannotSayError):
         say((word,), {})
+
+
+@pytest.mark.proves("M4.2")
+@pytest.mark.parametrize(
+    "words",
+    [
+        "In May 5 people left.",
+        "In December 3 of 10 failed.",
+        "a loss (5%) this year",
+        "($4) million",
+        "Basel III rules",
+        "Tier I capital",
+        "agent 007",
+        "since FY08",
+        "$5 hundred million",
+        "$20 million-a-year",
+    ],
+)
+def test_what_can_be_read_two_ways_is_refused(words: str) -> None:
+    with pytest.raises(CannotSayError):
+        say(tuple(words.split()), {})
 
 
 def test_the_local_voices_know_every_word_of_the_samples() -> None:
@@ -139,6 +168,8 @@ def test_bad_settings_are_refused() -> None:
             read(good | {"voices": voices}, None)
     with pytest.raises(ValueError):
         read(good, "unknown")
+    with pytest.raises(ValueError):
+        read(good | {"pronunciations": {"two words": "x"}}, None)
 
 
 @pytest.mark.usefixtures("people")

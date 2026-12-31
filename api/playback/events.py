@@ -7,7 +7,7 @@ never leave it with a wrong one (decision D31).
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import UUID
 
@@ -59,12 +59,17 @@ def look(
     return found, (changes[-1].branch_version if changes else version), now
 
 
-async def stream(branch: UUID, listener: UUID, version: int) -> AsyncIterator[str]:
+async def stream(
+    branch: UUID, listener: UUID, version: int, signed_in: Callable[[], bool] = lambda: True
+) -> AsyncIterator[str]:
     started = spoke = time.monotonic()
     states: Seen | None = None
     # The page starts to receive at once, instead of after the first change.
     yield ": connected\n\n"
     while time.monotonic() - started < LONGEST_SECONDS:
+        # Signing out ends it too, and so does a sign-in that runs out.
+        if not await run_in_threadpool(signed_in):
+            return
         try:
             found, version, states = await run_in_threadpool(
                 look, branch, listener, version, states

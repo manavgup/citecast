@@ -73,19 +73,50 @@ export const api = {
       "DELETE",
       `/questions/${id}?branch_version=${version}&include_followups=${followups}`,
     ),
-  /** Hears when the copy changes, for example on another device. Returns how to stop. */
+  /**
+   * Hears when the copy changes, for example on another device. Returns how to stop.
+   *
+   * A browser gives up after one bad answer, so this connects again itself, with growing delays.
+   * A hidden window is not connected, because a browser allows only a few connections to one site.
+   */
   follow: (
     branch: string,
     seen: number,
     onChange: (version: number) => void,
   ) => {
-    const source = new EventSource(
-      `/api/branches/${branch}/events?seen=${seen}`,
-    );
-    source.addEventListener("change", (event: MessageEvent<string>) =>
-      onChange((JSON.parse(event.data) as { version: number }).version),
-    );
-    return () => source.close();
+    let source: EventSource | null = null;
+    let wait = 1000;
+    let timer = 0;
+    let last = seen;
+    const stop = () => {
+      clearTimeout(timer);
+      source?.close();
+      source = null;
+    };
+    const connect = () => {
+      stop();
+      if (document.hidden) return;
+      const here = new EventSource(
+        `/api/branches/${branch}/events?seen=${last}`,
+      );
+      source = here;
+      here.addEventListener("open", () => (wait = 1000));
+      here.addEventListener("change", (event: MessageEvent<string>) => {
+        last = (JSON.parse(event.data) as { version: number }).version;
+        onChange(last);
+      });
+      here.addEventListener("error", () => {
+        if (here.readyState !== EventSource.CLOSED) return;
+        timer = window.setTimeout(connect, wait);
+        wait = Math.min(wait * 2, 60_000);
+      });
+    };
+    connect();
+    document.addEventListener("visibilitychange", connect);
+    return () => {
+      document.removeEventListener("visibilitychange", connect);
+      stop();
+    };
   },
   progress: (branch: string, device: string) =>
     call<{ position: Position | null }>(

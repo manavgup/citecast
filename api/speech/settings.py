@@ -40,6 +40,8 @@ def read(found: dict[str, Any], provider: str | None) -> Settings:
     if any(not row.get("licence") for row in offered.values()):
         raise ValueError("A voice has no licence record.")
     voices: dict[str, str] = {name: row[provider] for name, row in offered.items()}
+    if any(len(word.split()) != 1 for word in found["pronunciations"]):
+        raise ValueError("A pronunciation is for one word.")
     if len(set(voices.values())) != len(voices):
         raise ValueError("Two voices would sound the same.")
     labels = {name: row["label"] for name, row in offered.items()}

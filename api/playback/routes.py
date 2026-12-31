@@ -5,12 +5,12 @@ from functools import lru_cache
 from typing import Annotated, Any, Literal, NoReturn
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 
-from api.access.sign_in import Listener
+from api.access.sign_in import COOKIE, Listener, find_listener
 from api.database import engine
 from api.playback import answers, branches, events, operations, questions
 from api.playback.model import Position
@@ -307,6 +307,7 @@ def _question(
 
 @router.get("/branches/{branch}/events")
 def follow(
+    request: Request,
     branch: UUID,
     listener: Listener,
     seen: int = 0,
@@ -320,7 +321,12 @@ def follow(
         refuse(error)
     version = last_event_id if last_event_id is not None else seen
     return StreamingResponse(
-        events.stream(branch, listener, version),
+        events.stream(
+            branch,
+            listener,
+            version,
+            lambda: find_listener(request.cookies.get(COOKIE)) == listener,
+        ),
         media_type="text/event-stream",
         # Without no-transform, a proxy may hold events back to compress them.
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},

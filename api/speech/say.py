@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 # Part of the key that finds stored audio. Change it whenever this file changes what is said.
-VERSION = "2"
+VERSION = "3"
 
 ONES = [
     "zero",
@@ -32,11 +32,17 @@ ONES = [
     "nineteen",
 ]
 TENS = ["zero", "ten", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
-SCALES = ("hundred", "thousand", "million", "billion", "trillion")
+SCALES = ("thousand", "million", "billion", "trillion")
 UNITS = {"%": "percent", "$": "dollars"}
 NUMBER = re.compile(r"([$]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(%?)")
 ORDINAL = re.compile(r"(\d{1,3})(?:st|nd|rd|th)")
-QUARTER = re.compile(r"(Q|H|FY)(\d{1,4})")
+QUARTER = re.compile(r"(Q|H|FY)([1-9]\d{0,3})")
+YEAR = re.compile(r"(?:19|20)\d\d")
+# "Tier II" would be read "Tier I I". "I" alone is a word, except after one of these.
+ROMAN = re.compile(r"[IVX]{2,}")
+NUMBERED = frozenset(
+    ["Basel", "Category", "Class", "Level", "Part", "Phase", "Tier", "Type", "Volume"]
+)
 MONTHS = frozenset(
     [
         "January",
@@ -113,16 +119,18 @@ def _amount(match: re.Match[str], after: str) -> str:
     plain_year = not (money or part or percent or "," in whole) and 1900 <= value < 2100
     words = year(value) if plain_year else number(value)
     # Dollars with two decimals and no "billion" after them are dollars and cents.
+    dollar = " dollar" if value == 1 else " dollars"
     if money and part and len(part) == 3 and after not in SCALES:
         cents = int(part[1:])
-        return f"{words} dollars" + (f" and {number(cents)} cents" if cents else "")
+        ending = "cent" if cents == 1 else "cents"
+        return words + dollar + (f" and {number(cents)} {ending}" if cents else "")
     if part:
         words += " point " + " ".join(ONES[int(digit)] for digit in part[1:])
     if percent:
         words += " percent"
     # "$72.2 billion" is said "seventy-two point two billion dollars".
     if money and after not in SCALES:
-        words += " dollar" if value == 1 and not part else " dollars"
+        words += " dollars" if part else dollar
     return words
 
 
@@ -141,6 +149,8 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
     spoken: list[str] = []
     for index, (part, core) in enumerate(zip(parts, cores, strict=True)):
         after = cores[index + 1] if index + 1 < len(cores) else ""
+        before = cores[index - 1] if index else ""
+        _refuse_what_is_unclear(words, parts, index)
         # Punctuation shapes the voice, but quotation marks and brackets only confuse it.
         end = "".join(mark for mark in part[3] if mark in ".,;:!?…")
         owner = ""
@@ -158,19 +168,44 @@ def say(words: tuple[str, ...], pronunciations: dict[str, str]) -> Spoken:
             value = int(match[2])
             said = year(value) if value >= 1900 else number(value)
             text = f"{' '.join(match[1])} {said}"
-        elif index and cores[index - 1] in MONTHS and _is_day(core):
+        elif before in MONTHS and not parts[index - 1][3] and _is_day(core) and after not in SCALES:
             text = ordinal(int(core))
         elif match := NUMBER.fullmatch(core):
-            text = _amount(match, after)
+            text = _amount(match, after.lower())
         elif re.search(r"[\d$%&/+=<>~#@*_|\\]", core) or not re.search(r"[^\W_]", core):
             raise CannotSayError(f"No rule says how to read {core!r}")
         else:
             text = core.replace("’", "'").replace("—", " ").replace("–", " ")
-        if index and core in SCALES and _is_money(words[index - 1]):
+        if index and core.lower() in SCALES and _is_money(words[index - 1]):
             text += " dollars"
         spoken.append(text + end)
     counts = tuple(len(text.split()) for text in spoken)
     return Spoken(" ".join(" ".join(spoken).split()), counts)
+
+
+def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], index: int) -> None:
+    """Some words have more than one reading. A wrong number is worse than a line to rewrite."""
+    part, core = parts[index], parts[index][2]
+    before = parts[index - 1] if index else None
+    after = parts[index + 1][2] if index + 1 < len(parts) else ""
+    why = ""
+    if NUMBER.fullmatch(core) and re.match(r"\$?0\d", core):
+        why = "starts with a zero"
+    elif NUMBER.fullmatch(core) and "(" in part[1] and ")" in part[3]:
+        why = "may be a loss, as brackets mean in accounts"
+    elif ROMAN.fullmatch(core) or (core == "I" and before and before[2] in NUMBERED):
+        why = "may be a Roman numeral"
+    elif before and _is_money(words[index - 1]) and re.match(r"hundred\b", core, re.I):
+        why = "is an amount in hundreds"
+    elif before and _is_money(words[index - 1]) and "-" in core:
+        if core.lower().split("-")[0] in SCALES:
+            why = "joins an amount to other words"
+    elif before and before[2] in MONTHS and not before[3] and _is_day(core):
+        # "March 5." and "March 5, 2026" are dates. "In March 5 people" may not be.
+        clear = part[3] or YEAR.fullmatch(after) or after.lower() in SCALES or not after
+        why = "" if clear else "may be a day or a number"
+    if why:
+        raise CannotSayError(f"{core!r} {why}. Write it another way.")
 
 
 def _is_day(core: str) -> bool:

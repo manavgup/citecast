@@ -126,7 +126,7 @@ One script word can become several spoken ones.
 
 Normalization returns the spoken text and a map from each script word to its spoken tokens. If a token cannot be matched, share the time between its neighbours and record a warning. More than 2% of unmatched words in a segment is `BadOutput`.
 
-Nothing is guessed. A number or sign that no rule covers, or a word the engine has no pronunciation for, fails the line. A person then adds it to the pronunciation list.
+Nothing is guessed. What can be read in two ways fails too, such as "In May 5 people", an amount in brackets, or a Roman numeral. One rule to know: a plain number from 1900 to 2099 is read as a year, so an amount needs its comma ("2,026"). A number or sign that no rule covers, or a word the engine has no pronunciation for, fails the line. A person then adds it to the pronunciation list.
 
 ### Pronunciation list
 
@@ -139,7 +139,7 @@ entries:
   - { word: "OIDC",  say: "O I D C" }
 ```
 
-Match whole words, longest entry first. Entries use plain respelling so they work with any provider. Do not write a separate capital A: Kokoro reads it as "uh". An adapter may accept phonetic spelling as an extra, but nothing depends on it.
+Each entry is for one whole word. Entries use plain respelling so they work with any provider. Do not write a separate capital A: Kokoro reads it as "uh". An adapter may accept phonetic spelling as an extra, but nothing depends on it.
 
 ### Timings file
 
