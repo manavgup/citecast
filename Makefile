@@ -13,6 +13,11 @@ verify-start:
 	curl -fsS http://localhost:3000 | grep -q Citecast
 	curl -fsS http://localhost:8000/ready
 	docker compose exec -T api python -m api.check_role
+	test "$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/me)" = 401
+	curl -fsS -c /tmp/citecast-cookie -H 'Content-Type: application/json' -d '{"name": "ana", "password": "citecast"}' http://localhost:8000/sessions
+	curl -fsS -b /tmp/citecast-cookie http://localhost:8000/me | grep -q ana
+	docker compose logs test-data | grep "Sample episode ready"
+	docker compose exec -T api python -c "from api.storage import store; store().put(b'{}', 'json')"
 	docker compose logs worker-live | grep "live worker is ready"
 	docker compose logs worker-background | grep "background worker is ready"
 	test "$$(docker compose ps --status running --services | sort | tr '\n' ' ')" = "api db web worker-background worker-live "

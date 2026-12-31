@@ -28,4 +28,15 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: security-extended
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - id: scan
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      # The scan itself passes even when it finds something, so "All checks" would too.
+      - name: Nothing was found
+        env:
+          FOUND: ${{ steps.scan.outputs.sarif-output }}
+        run: |
+          jq -r '.runs[].results[] | "\(.locations[0].physicalLocation.artifactLocation.uri):\(
+            .locations[0].physicalLocation.region.startLine) \(.ruleId) \(.message.text)"' \
+            "$FOUND"/*.sarif > /tmp/found
+          cat /tmp/found
+          test ! -s /tmp/found

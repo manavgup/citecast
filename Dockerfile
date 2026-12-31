@@ -10,6 +10,7 @@ RUN uv sync --locked --no-dev
 COPY alembic.ini ./
 COPY api api
 COPY workers workers
-RUN useradd --system app
+COPY samples samples
+RUN useradd --system app && install -d -o app /files
 USER app
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

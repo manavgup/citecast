@@ -1,0 +1,56 @@
+{
+  "about": "Written by hand for testing. The change policy in it is made up.",
+  "slug": "first-change",
+  "title": "Your first change, from spec to pull request",
+  "voices": { "host_a": "warm", "host_b": "bright" },
+  "sources": [
+    {
+      "id": "policy",
+      "title": "Example change policy",
+      "passages": [
+        { "id": "p1", "heading": "1. Before you start", "text": "Every change starts with a written spec. The spec states the intent, how the result will be checked, and what must not change." },
+        { "id": "p2", "heading": "2. Approval", "text": "A person approves the spec before any code is written. An AI agent may draft a spec, but it may never approve one." },
+        { "id": "p3", "heading": "3. Standard changes", "text": "A standard change is on the pre-approved list. It must be low risk, done before, and already tested. It needs no meeting, unless it touches customer data." },
+        { "id": "p4", "heading": "4. Review", "text": "Two people review every pull request. One of them must not have worked on the change." },
+        { "id": "p5", "heading": "5. When a check fails", "text": "A failed check stops the change. Do not merge until it passes, even if the failure looks unrelated." },
+        { "id": "p6", "heading": "6. After the merge", "text": "Watch the change for 30 minutes after release. If errors rise above 2 percent, undo it first and investigate second." }
+      ]
+    }
+  ],
+  "links": [
+    { "id": "guide", "label": "AI-DLC workflows on GitHub", "url": "https://github.com/awslabs/aidlc-workflows", "segment": "c3-05" }
+  ],
+  "chapters": [
+    {
+      "title": "Write the spec",
+      "segments": [
+        { "id": "c1-01", "speaker": "host_b", "sentences": [["This is an AI-generated episode, made from an example change policy."], ["Today we follow one change from a spec to a pull request."]] },
+        { "id": "c1-02", "speaker": "host_a", "sentences": [["Every change starts with a written spec.", "p1"], ["It states the intent, how you will check the result, and what must not change.", "p1"]] },
+        { "id": "c1-03", "speaker": "host_b", "sentences": [["So the spec comes before the code."]] },
+        { "id": "c1-04", "speaker": "host_a", "sentences": [["Yes."], ["And a person approves it before any code is written.", "p2"]] },
+        { "id": "c1-05", "speaker": "host_b", "sentences": [["Can an agent write the spec for me?"]] },
+        { "id": "c1-06", "speaker": "host_a", "sentences": [["It can draft one.", "p2"], ["It may never approve one.", "p2"], ["That decision stays with a person.", "p2"]] }
+      ]
+    },
+    {
+      "title": "Choose the right path",
+      "segments": [
+        { "id": "c2-01", "speaker": "host_b", "sentences": [["Does every change need a meeting?"]] },
+        { "id": "c2-02", "speaker": "host_a", "sentences": [["No."], ["A standard change is on the pre-approved list.", "p3"], ["It must be low risk, done before, and already tested.", "p3"]] },
+        { "id": "c2-03", "speaker": "host_b", "sentences": [["And then there is no meeting at all?"]] },
+        { "id": "c2-04", "speaker": "host_a", "sentences": [["There is no meeting, unless it touches customer data.", "p3"], ["That exception matters, so check it first.", "p3"]] },
+        { "id": "c2-05", "speaker": "host_b", "sentences": [["Low risk, done before, tested, and no customer data."]] }
+      ]
+    },
+    {
+      "title": "Review and release",
+      "segments": [
+        { "id": "c3-01", "speaker": "host_a", "sentences": [["Two people review every pull request.", "p4"], ["One of them must not have worked on the change.", "p4"]] },
+        { "id": "c3-02", "speaker": "host_b", "sentences": [["What if a check fails, and it has nothing to do with my change?"]] },
+        { "id": "c3-03", "speaker": "host_a", "sentences": [["It still stops the change.", "p5"], ["Do not merge until it passes, even if the failure looks unrelated.", "p5"]] },
+        { "id": "c3-04", "speaker": "host_a", "sentences": [["After the merge, watch it for 30 minutes.", "p6"], ["If errors rise above 2 percent, undo it first and investigate second.", "p6"]] },
+        { "id": "c3-05", "speaker": "host_b", "sentences": [["Undo first, then investigate."], ["For a fuller method, see the link in this chapter."]] }
+      ]
+    }
+  ]
+}

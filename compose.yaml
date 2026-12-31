@@ -7,6 +7,10 @@ x-python: &python
   image: citecast-python
   environment: &app
     DATABASE_URL: postgresql+psycopg://citecast_api:citecast@db:5432/citecast
+    FILES_DIR: /files
+    FILE_SIGNING_KEY: local-machine-only-not-a-secret-0000
+    ALLOW_INSECURE_COOKIE: "true"
+  volumes: ["files:/files"]
 
 services:
   db:
@@ -42,11 +46,20 @@ services:
     depends_on:
       roles: { condition: service_completed_successfully }
 
+  test-data:
+    <<: *python
+    command: ["sh", "-c", "python -m api.access.test_users && python -m api.episodes.sample"]
+    environment:
+      <<: *app
+      TEST_USER_PASSWORD: citecast
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   api:
     <<: *python
     ports: ["127.0.0.1:8000:8000"]
     depends_on: &after_migrate
-      migrate: { condition: service_completed_successfully }
+      test-data: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready')"]
       interval: 3s
@@ -76,3 +89,4 @@ services:
 
 volumes:
   db:
+  files:
