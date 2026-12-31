@@ -43,6 +43,7 @@ const file = (id: string, more = {}) => ({
   state: "ready",
   problem: null,
   missing: [],
+  told_ai: null,
   pages: 3,
   usable_words: 4000,
   confirmed: false,
@@ -611,6 +612,22 @@ test("a pronunciation stays typed when another need is solved", async () => {
   );
 });
 
+test("more rules than fit: it says so, and there is no way on [M8.9]", async () => {
+  answers["POST /collections/c/lengths"] = {
+    body: { ...limits, shortest: 13, maximum: 4, rules_do_not_fit: true },
+  };
+  render(<Create />);
+  fireEvent.change(await screen.findByLabelText(/What should listeners/), {
+    target: { value: goal },
+  });
+  press("Next");
+  await screen.findByText(/more rules than fit. Choose fewer documents/);
+  const plan = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Plan the podcast",
+  });
+  expect(plan.disabled).toBe(true);
+});
+
 test("two quick presses make one podcast", async () => {
   await secondStep();
   const plan = screen.getByRole<HTMLButtonElement>("button", {
@@ -719,4 +736,12 @@ test("a bad newer file is told, and another file replaces the same document", as
   await waitFor(() =>
     expect(opened).toEqual(Array(2).fill("/api/documents/one/versions")),
   );
+  // Over the limit: told at once, and nothing is sent.
+  const large = new File(["x"], "large.pdf");
+  Object.defineProperty(large, "size", { value: 50_000_001 });
+  fireEvent.change(screen.getByLabelText("Files to add"), {
+    target: { files: [large] },
+  });
+  await screen.findByText(/over 50 MB or 1,000 pages/);
+  expect(opened).toHaveLength(2);
 });

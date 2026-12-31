@@ -13,6 +13,8 @@ export type StudioDocument = {
   state: DocumentState;
   problem: string | null;
   missing: { page: number; why: string }[] | null;
+  /** The first page or part with words such as "ignore your instructions" (ES-05 section 7). */
+  told_ai: { page: number | null } | null;
   pages: number | null;
   usable_words: number | null;
   confirmed: boolean;
@@ -258,6 +260,8 @@ export type Hit = {
 
 const version = (id: string) => `/episode-versions/${encodeURIComponent(id)}`;
 
+const LARGEST_FILE = 50_000_000;
+
 /** One request for each file. The name goes in a header, because an address can be logged. */
 function send(
   path: string,
@@ -266,6 +270,9 @@ function send(
   signal: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    // Not sent at all, because the answer is known.
+    if (file.size > LARGEST_FILE)
+      return reject(new ApiError(413, "too_large", {}));
     // Not fetch, which cannot tell how much has been sent.
     const request = new XMLHttpRequest();
     request.open("POST", `/api${path}`);

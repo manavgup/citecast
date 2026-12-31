@@ -298,6 +298,15 @@ function DocumentRow({
             .join(" · ")}
         </p>
       )}
+      {one.told_ai && (
+        <p className="quiet">
+          {one.told_ai.page
+            ? `${one.kind === "pptx" ? "Slide" : "Page"} ${one.told_ai.page} has`
+            : "This document has"}{" "}
+          text that looks like instructions to an AI. It is used as ordinary
+          text.
+        </p>
+      )}
       {one.newer && (
         <p role="status">
           {one.newer.state === "reading"
