@@ -603,9 +603,9 @@ main {
   gap: 6px;
   font-weight: 500;
 }
-/* A long passage scrolls, so that the buttons under it stay in reach. */
-.source blockquote {
-  max-height: max(120px, calc(100vh - 690px));
+/* Between the player and the question box. All of a long source can be reached by scrolling it. */
+.columns > .card.source {
+  max-height: max(200px, calc(100vh - 575px));
   overflow-y: auto;
 }
 
@@ -1165,6 +1165,7 @@ mark {
     box-shadow: 0 -8px 30px #14212b33;
   }
   .columns > .card.source {
+    max-height: 60vh;
     padding: 18px 18px max(20px, env(safe-area-inset-bottom));
     border: 1px solid var(--line);
     background: #fff;
