@@ -127,7 +127,7 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
 
     jobs = [job.partition("=") for job in options.job]
     problems = [
-        f"GitHub check “{name}”: {result or 'no result'}"
+        f"Check “{name}”: {result or 'no result'}"
         for name, _, result in jobs
         if result != "success"
     ]
@@ -142,7 +142,7 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
     else:
         verdict = (
             f'<p class="good">All {python_count + web_count} tests passed, and so did these '
-            f"GitHub checks: {escape(', '.join(name for name, _, _ in jobs))}.</p>"
+            f"checks: {escape(', '.join(name for name, _, _ in jobs))}.</p>"
         )
     made = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     where = f'<a href="{escape(run, quote=True)}">GitHub run</a>' if run else "Not made on GitHub"

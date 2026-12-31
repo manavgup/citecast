@@ -35,7 +35,7 @@ def test_a_complete_page_holds_everything_in_one_file(
     assert make(tmp_path) == 0
     page = (tmp_path / "evidence.html").read_text(encoding="utf-8")
     assert base64.b64encode(b"picture").decode() in page
-    assert "All 2 tests passed, and so did these GitHub checks: Python." in page
+    assert "All 2 tests passed, and so did these checks: Python." in page
     assert "&lt;script&gt;" in page and "<script" not in page
     assert "Fix &lt;b&gt;" in page and "<b>bold" not in page
 
