@@ -73,8 +73,8 @@ for (const { name, who, ...size } of SIZES) {
         ),
       );
   };
-  const picture = async (label) => {
-    await inView(label);
+  const picture = async (label, checkView = true) => {
+    if (checkView) await inView(label);
     number += 1;
     const file = `${String(number).padStart(2, "0")} ${label}, ${name}.png`;
     await page.screenshot({ path: `${folder}/${file}` });
@@ -132,7 +132,8 @@ for (const { name, who, ...size } of SIZES) {
   await picture("A chosen word starts playback");
   await page.mouse.wheel(0, 1200);
   await button("Back to current word").waitFor();
-  await picture("Following stopped after a scroll");
+  // The spoken word is meant to be out of view once following has stopped.
+  await picture("Following stopped after a scroll", false);
   await button("Back to current word").click();
   await button("Back to current word").waitFor({ state: "detached" });
   await inView("Back to the spoken word");

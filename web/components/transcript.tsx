@@ -88,7 +88,6 @@ export function Transcript({
 }) {
   const { timeline, heard, playlist } = now;
   const box = useRef<HTMLDivElement>(null);
-  const ignoreScroll = useRef(false);
   const [held, setHeld] = useState<typeof heard | null>(null);
   const shown = held ?? heard;
   const block = blocks(timeline.lines);
@@ -99,8 +98,6 @@ export function Transcript({
   // Follow the voice until the listener scrolls (PLY-015).
   useEffect(() => {
     const away = (event?: Event) => {
-      // Follow moves the page itself. That scroll is not the listener leaving.
-      if (event?.type === "scroll" && ignoreScroll.current) return;
       // Moving the timeline or the list of ideas is not scrolling the transcript.
       const on = event?.target;
       if (on instanceof Element && on.closest(".transport, .ask, .source"))
@@ -112,12 +109,10 @@ export function Transcript({
     };
     window.addEventListener("wheel", away, { passive: true });
     window.addEventListener("touchmove", away, { passive: true });
-    window.addEventListener("scroll", away, { passive: true });
     window.addEventListener("keydown", keys);
     return () => {
       window.removeEventListener("wheel", away);
       window.removeEventListener("touchmove", away);
-      window.removeEventListener("scroll", away);
       window.removeEventListener("keydown", keys);
     };
   }, [onScrollAway]);
@@ -128,13 +123,7 @@ export function Transcript({
     return () => document.removeEventListener("visibilitychange", sync);
   }, [heard]);
   useEffect(() => {
-    if (!following) return;
-    if (!follow(box.current)) return;
-    ignoreScroll.current = true;
-    const done = window.setTimeout(() => {
-      ignoreScroll.current = false;
-    }, 120);
-    return () => clearTimeout(done);
+    if (following) follow(box.current);
   }, [following, current, shown.word, now.notice]);
 
   const turn = (one: Turn) => {
