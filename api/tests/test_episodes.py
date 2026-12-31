@@ -10,7 +10,7 @@ from api.tests.api_client import client
 from api.tests.listening import Player
 
 
-@pytest.mark.proves("M6.2", "PLY-006")
+@pytest.mark.proves("M6.2")
 def test_the_episode_list_says_play_or_resume_from_saved_progress(player: Player) -> None:
     listed = player.http.get("/episodes").json()["episodes"]
     mine = next(one for one in listed if one["id"] == str(player.version))
@@ -31,7 +31,7 @@ def test_the_episode_list_says_play_or_resume_from_saved_progress(player: Player
     assert saved["position"] == player.place(2)
 
 
-@pytest.mark.proves("M6.2", "PLY-020")
+@pytest.mark.proves("M6.2")
 def test_the_first_spoken_line_says_the_episode_is_ai_generated() -> None:
     episode = sample.read()
     first = episode.chapters[0].segments[0].sentences[0][0]
