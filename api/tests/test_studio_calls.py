@@ -189,5 +189,5 @@ def test_the_test_model_needs_a_second_setting_and_says_what_it_is(
     with pytest.raises(SettingsError, match="for tests only"):
         models.model()
     chosen = maker.http.get("/studio/choices").json()["model"]
-    assert chosen["provider"] is None and "for tests only" in chosen["problem"]
+    assert chosen["provider"] is None and chosen["problem"] == "settings"
     assert maker.ask().json()["detail"]["code"] == "no_model"

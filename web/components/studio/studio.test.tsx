@@ -155,7 +155,7 @@ test("a goal is asked for, and only usable documents can be chosen [M8.8]", asyn
 test("without a model nothing can be started [M8.8]", async () => {
   const { body } = answers["GET /studio/choices"]!;
   answers["GET /studio/choices"] = {
-    body: { ...(body as object), model: { provider: null, problem: "None" } },
+    body: { ...(body as object), model: { provider: null, problem: "none" } },
   };
   render(<Create />);
   await screen.findByText(/No language model is set/);

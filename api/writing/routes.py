@@ -110,8 +110,11 @@ def get_choices(listener: Listener) -> dict[str, Any]:
     try:
         about = model().about()
         chosen = {"provider": about.provider, "model": about.model, "host": about.host}
-    except (NoModelError, SettingsError) as error:
-        chosen = {"provider": None, "problem": str(error)}
+    except NoModelError:
+        chosen = {"provider": None, "problem": "none"}
+    except SettingsError:
+        # The error itself stays on this machine. "make model-check" shows it.
+        chosen = {"provider": None, "problem": "settings"}
     every = choices()
     return {
         "personas": [

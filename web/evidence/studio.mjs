@@ -477,7 +477,7 @@ for (const { name, who, other, ...size } of SIZES) {
   const making = `**/api/episode-versions/${made}/making`;
   await answer(choices, (all) => ({
     ...all,
-    model: { provider: null, problem: "No language model is set." },
+    model: { provider: null, problem: "none" },
   }));
   await page.goto(`${address}/studio/new`);
   await says("No language model is set, so a podcast cannot be made.");
