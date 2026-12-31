@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
 import type { Episode } from "@/lib/types";
 
-import { Alert, ButtonLink, Card, Tag } from "./ui";
+import { Alert, Button, ButtonLink, Card, Tag } from "./ui";
 
 const minutes = (ms: number | null) =>
   ms === null ? "" : ` · ${Math.max(1, Math.round(ms / 60_000))} min`;
@@ -22,9 +22,19 @@ export function Episodes() {
   const [episodes, setEpisodes] = useState<Episode[] | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    api.episodes().then(setEpisodes, () => setFailed(true));
+  const load = useCallback(() => {
+    api.episodes().then(
+      (list) => {
+        setFailed(false);
+        setEpisodes(list);
+      },
+      () => setFailed(true),
+    );
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   return (
     <>
@@ -35,7 +45,16 @@ export function Episodes() {
       <div className="episodes" aria-busy={!episodes && !failed}>
         {failed && (
           <Alert>
-            Your episodes could not load. Reload the page to try again.
+            <p>Your episodes could not load.</p>
+            <Button
+              onClick={() => {
+                setFailed(false);
+                setEpisodes(null);
+                load();
+              }}
+            >
+              Try again
+            </Button>
           </Alert>
         )}
         {episodes?.length === 0 && (

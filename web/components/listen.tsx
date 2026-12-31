@@ -14,9 +14,11 @@ import { Session, type Snapshot } from "@/lib/session";
 import { TwoElements } from "@/lib/sound";
 import { previewApi } from "@/lib/studio";
 import { clock } from "@/lib/timeline";
+import type { Position } from "@/lib/types";
 import { AskBox } from "./ask-box";
 import { Chapters, MyQuestions } from "./lists";
 import { ProblemView } from "./problem";
+import { ResumeOffer } from "./resume-offer";
 import { SourcePanel } from "./source-panel";
 import { TestModel } from "./studio/parts";
 import { SourceViewer } from "./studio/source-viewer";
@@ -54,6 +56,7 @@ export function Listen({
     "",
   );
   const [tries, setTries] = useState(0);
+  const [saved, setSaved] = useState<Position | null>(null);
 
   useEffect(() => {
     let current: Session | null = null;
@@ -73,6 +76,7 @@ export function Listen({
       const { chapters } = current.read().timeline;
       const start = chapters.find((one) => one.number === chapter);
       if (preview && start) current.seek(start.at + 0.01);
+      if (!preview) setSaved(place);
       setSession(current);
     };
     start().catch((error: unknown) => {
@@ -123,7 +127,13 @@ export function Listen({
       </div>
     );
   if (!session) return <p role="status">Opening the episode</p>;
-  return <Player session={session} preview={preview ? version : null} />;
+  return (
+    <Player
+      session={session}
+      preview={preview ? version : null}
+      saved={saved}
+    />
+  );
 }
 
 const TABS = ["Transcript", "Chapters", "My questions"] as const;
@@ -131,10 +141,13 @@ const TABS = ["Transcript", "Chapters", "My questions"] as const;
 function Player({
   session,
   preview,
+  saved,
 }: {
   session: Session;
   /** The version that is only previewed. */
   preview: string | null;
+  /** Where this browser stopped last time. */
+  saved: Position | null;
 }) {
   const now = useSyncExternalStore(
     session.subscribe,
@@ -147,6 +160,7 @@ function Player({
   const [cited, setCited] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
   const [sourceOpen, setSourceOpen] = useState(true);
+  const [offerResume, setOfferResume] = useState(saved !== null);
   const tabs = useRef<HTMLDivElement>(null);
   const [voices, setVoices] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -245,6 +259,20 @@ function Player({
         </div>
       </div>
       {playlist.test_model && <TestModel />}
+      {offerResume && !now.playing && (
+        <div style={{ marginBottom: 18 }}>
+          <ResumeOffer
+            onResume={() => {
+              setOfferResume(false);
+              session.play();
+            }}
+            onStartOver={() => {
+              session.seek(0);
+              setOfferResume(false);
+            }}
+          />
+        </div>
+      )}
       <div className="deck">
         {preview && (
           <p className="preview-note between">

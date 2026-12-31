@@ -491,6 +491,36 @@ describe("the listener's place [M3.12]", () => {
     expect(playing).toBe(false);
   });
 
+  test("resume is offered at the last saved word, at most 10 seconds behind [PLY-006] [M6.2]", async () => {
+    session.play();
+    await clock.pass(9_000);
+    expect(api.saveProgress).not.toHaveBeenCalled();
+    await clock.pass(1_000);
+    expect(api.saveProgress).toHaveBeenCalledTimes(1);
+    const saved = api.saveProgress.mock.calls[0]?.[1] as {
+      position: {
+        segment_version_id: string;
+        sentence_id: string;
+        word: number;
+      };
+    };
+    session.close();
+    sound = new SilentSound();
+    session = new Session(
+      api,
+      sound,
+      server.playlist,
+      "device",
+      saved.position,
+      clock,
+    );
+    const { heard, playing } = session.read();
+    expect(playing).toBe(false);
+    expect(session.read().timeline.lines[heard.index]?.sentence).toBe(
+      saved.position.sentence_id,
+    );
+  });
+
   test("it is saved every 10 seconds, and on pause", async () => {
     session.play();
     await clock.pass(21_000);
