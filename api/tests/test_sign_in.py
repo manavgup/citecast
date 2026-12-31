@@ -13,7 +13,7 @@ from sqlalchemy import Engine, text
 from starlette.applications import Starlette
 from starlette.routing import Mount, WebSocketRoute
 from starlette.staticfiles import StaticFiles
-from starlette.types import Message
+from starlette.types import Message, Scope
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from api.access import sign_in, test_users
@@ -123,13 +123,7 @@ def test_a_doubled_slash_is_not_the_public_page(people: Engine) -> None:
     async def send(message: Message) -> None:
         sent.append(message)
 
-    scope = {
-        "type": "http",
-        "method": "GET",
-        "path": "//health",
-        "headers": [],
-        "query_string": b"",
-    }
+    scope: Scope = {"type": "http", "method": "GET", "path": "//health", "headers": []}
     asyncio.run(SignInRequired(app)(scope, receive, send))
     assert sent[0]["status"] == 401
 
@@ -164,6 +158,7 @@ def test_text_that_cannot_be_stored_is_simply_wrong(people: Engine, bad: str) ->
             "/sessions", content=json.dumps(body), headers={"Content-Type": "application/json"}
         )
         assert response.status_code in (401, 422)
+        assert PASSWORD not in response.text
 
 
 def test_an_unknown_name_takes_as_long_as_a_wrong_password(
