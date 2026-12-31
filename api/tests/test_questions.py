@@ -15,9 +15,10 @@ from sqlalchemy import text
 from api.models import settings as models
 from api.models.contract import UnreachableError
 from api.models.fake import REPLIES
+from api.playback import questions
 from api.questions import live
 from api.questions.aloud import aloud, details
-from api.questions.write import Timer
+from api.questions.write import Timer, write
 from api.speech.contract import UnavailableError
 from api.speech.fake import FakeProvider
 from api.tests.api_client import client
@@ -99,6 +100,34 @@ def test_what_fails_the_checks_is_never_spoken(
 
 
 @pytest.mark.proves("M9.13", "T-ASK-01")
+def test_a_warning_counts_as_a_problem_because_nobody_reads_it(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The judge says yes. The quote says "without", and the sentence leaves it out."""
+    quote = "so that the next shift can start its work without a delay."
+    monkeypatch.setitem(REPLIES, "answer", reply("The next shift starts its work.", quote))
+    monkeypatch.setitem(REPLIES, "repair_answer", no_repair)
+    got = player.ask_and_wait("When does the next shift start?", player.place(HEARD))
+    assert (got["state"], got["result"]["reason"]) == ("not_covered", "not_supported")
+
+
+@pytest.mark.proves("M9.13")
+def test_a_late_check_does_not_lose_the_answer(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def late(evidence: Any, timer: Timer, checking: Any) -> Any:
+        written = write(evidence, timer, checking)
+        monkeypatch.setattr(timer, "_end", 0)
+        return written
+
+    monkeypatch.setattr(live, "write", late)
+    got = player.ask_and_wait(LANTERN_QUESTION, player.place(HEARD))
+    assert got["state"] == "inserted"
+    mine = [i for i in player.items if i["question_id"] == got["question_id"]]
+    assert [i["origin"] for i in mine].count("acknowledgement") == 1
+
+
+@pytest.mark.proves("M9.13", "T-ASK-01")
 def test_an_answer_keeps_what_passed_and_only_that(
     player: Player, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -112,7 +141,8 @@ def test_an_answer_keeps_what_passed_and_only_that(
     monkeypatch.setitem(REPLIES, "answer", two)
     monkeypatch.setitem(REPLIES, "repair_answer", no_repair)
     got = player.ask_and_wait(LANTERN_QUESTION, player.place(HEARD))
-    assert (got["state"], answer_of(player, got)) == ("inserted", LANTERNS)
+    assert (got["state"], answer_of(player, got)) == ("inserted", f"{LANTERNS} {live.UNSUPPORTED}")
+    assert got["result"]["partly"], "The listener is told that something is missing."
     checked = "select result from line_check c join playlist_item i using (segment_version_id)"
     where = "where i.question_id = :id"
     assert count(player.engine, f"{checked} {where}", id=got["question_id"]) == "passed"
@@ -540,3 +570,32 @@ def test_questions_can_be_switched_off(player: Player, monkeypatch: pytest.Monke
     models.model.cache_clear()
     assert player.load().playlist["asking"] == "no_model"
     assert player.ask(LANTERN_QUESTION, player.place(HEARD)).json()["detail"]["code"] == "no_model"
+
+
+@pytest.mark.proves("M9.16", "T-ASK-08", "T-ASK-11")
+def test_trying_again_keeps_the_rules_of_asking(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    got = player.ask_and_wait(LANTERN_QUESTION, player.place(HEARD))
+    path = f"/questions/{got['question_id']}/retry"
+
+    def fail() -> None:
+        with player.engine.begin() as connection:
+            query = "update question set state = 'failed' where id = :id"
+            connection.execute(text(query), {"id": got["question_id"]})
+
+    def switch(on: bool) -> None:
+        with player.engine.begin() as connection:
+            connection.execute(text("update episode set live_questions = :on"), {"on": on})
+
+    fail()
+    switch(False)
+    assert player.http.post(path).json()["detail"]["code"] == "questions_off"
+    switch(True)
+    monkeypatch.setattr(questions, "MOST_IN_AN_HOUR", 3)
+    codes: list[int] = []
+    for _ in range(3):
+        codes.append(player.http.post(path).status_code)
+        fail()
+    assert codes[:2] == [202, 202]
+    assert codes[2] >= 400, "One question and two more tries are three."

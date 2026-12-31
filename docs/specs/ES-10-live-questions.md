@@ -109,8 +109,10 @@ Reasons for not covered: `not_in_documents` and `not_supported`. The second mean
 2. Every sentence gets the checks of ES-05 section 5. A claim whose quote overlaps the cited text brings its conditions with it.
 3. If any sentence failed, the whole answer goes back once, with its problems (`repair_answer`). The reply has new quotes, which the task `repair` of ES-05 does not ask for. A quote has at least three words.
 4. Sentences that fail again are dropped. Then the whole answer is checked once more, because a dropped sentence could have held a condition.
+   The listener is then told that something is missing: "We could not support the rest of the answer from the documents."
 5. If no factual sentence is left, the result is not covered, with `not_supported`. No person is asked, because the listener is waiting.
 6. The speech rules run here too. A refused sentence counts as failed.
+7. In a script, a person reads the warnings of ES-05. Nobody reads them here. So "the quote says not, and the sentence does not" and "a condition was left out" count as failed. A number from a table in a PDF is still allowed, and the listener can open its source.
 
 An answer over 90 words loses whole sentences from its end, before step 4's last check.
 

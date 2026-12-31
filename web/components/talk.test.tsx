@@ -172,3 +172,48 @@ test.each([
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button", { name: "Talk" })).toBeNull();
 });
+
+test("the keyboard stays with what is shown [M9.7]", async () => {
+  show();
+  screen.getByRole("button", { name: "Talk" }).focus();
+  await press("Talk");
+  expect(document.activeElement?.textContent).toBe("Done");
+  found = { state: "nothing_heard", text: null };
+  await press("Done");
+  expect(document.activeElement?.textContent).toBe("Try again");
+});
+
+test("“Edit question” on an ended question leaves the next one alone", async () => {
+  const session = { cancel: vi.fn(), dismiss: vi.fn() };
+  const notice = { kind: "not_covered", text: "One?", said: "No." };
+  const now = { problem: null, notice, playlist: playlist() };
+  render(
+    <AskBox
+      session={session as unknown as Session}
+      now={now as unknown as Snapshot}
+    />,
+  );
+  await press("Edit question");
+  expect(session.cancel).not.toHaveBeenCalled();
+  expect(session.dismiss).toHaveBeenCalled();
+  expect(screen.getByDisplayValue("One?")).toBeDefined();
+});
+
+test.each([
+  [true, "Checked against sources by AI. Not expert-reviewed."],
+  [false, "Example answer"],
+])("an answer with only text has its label too [PLY-017]", (made, label) => {
+  const notice = { kind: "text_only", text: "One?", said: "A.", question: "q" };
+  const now = {
+    problem: null,
+    notice,
+    playlist: { ...playlist(), made_from_documents: made },
+  };
+  render(
+    <AskBox
+      session={{} as unknown as Session}
+      now={now as unknown as Snapshot}
+    />,
+  );
+  expect(screen.getByText(label, { exact: false })).toBeDefined();
+});

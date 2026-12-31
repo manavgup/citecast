@@ -36,6 +36,8 @@ MEANING: dict[str, str] = {
     "condition": "The line leaves out this condition of its source, and so hides it.",
     "cannot_say": "The voice cannot read this without guessing. Write it another way.",
     "support": "The cited passage does not support this sentence.",
+    "negative": "The quote says not, never or without, and the sentence does not say so.",
+    "not_needed": "The line leaves out this condition of its source. Say it.",
     "states_fact": "This sentence states a fact but cites no source.",
 }
 STRONG = re.compile(

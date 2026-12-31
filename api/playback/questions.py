@@ -190,8 +190,9 @@ def asking(connection: Connection, version: UUID) -> Literal["on", "off", "no_mo
 
 def _not_too_many(connection: Connection, listener: UUID) -> None:
     query = """
-        select count(*) from question q join branch b on b.id = q.branch_id
-        where b.listener_id = :listener and q.created_at > now() - interval '1 hour'
+        select count(*) filter (where q.created_at > now() - interval '1 hour')
+          + coalesce(sum(q.retries) filter (where q.changed_at > now() - interval '1 hour'), 0)
+        from question q join branch b on b.id = q.branch_id where b.listener_id = :listener
     """
     if connection.execute(text(query), {"listener": listener}).scalar_one() >= MOST_IN_AN_HOUR:
         raise RefusedError("too_many_questions")
@@ -280,10 +281,15 @@ def cancel(connection: Connection, question: UUID, listener: UUID) -> State:
 
 def retry(connection: Connection, question: UUID, listener: UUID) -> None:
     row = own_question(connection, question, listener)
-    own_branch(connection, row.branch_id, listener, lock=True)
+    branch = own_branch(connection, row.branch_id, listener, lock=True)
+    if (now := asking(connection, branch.episode_version_id)) != "on":
+        raise RefusedError("questions_off" if now == "off" else "no_model")
+    _not_too_many(connection, listener)
     state = own_question(connection, question, listener).state
     if state not in ("failed", "text_only") or not move(connection, question, "preparing"):
         raise NotAllowedError(state)
+    query = "update question set retries = retries + 1 where id = :id"
+    connection.execute(text(query), {"id": question})
 
 
 def remove(

@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { AnswerLabel } from "./answer-label";
 import { ProblemView } from "./problem";
 import { Talk } from "./talk";
 
@@ -17,7 +18,9 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
     void session.ask(text);
   };
   const edit = (text: string) => {
-    void session.cancel();
+    // The question of an older notice has ended. Another one may be on its way by now.
+    if (notice?.kind === "checking") void session.cancel();
+    else session.dismiss();
     setDraft(text);
   };
   const asked = new Set(
@@ -35,7 +38,7 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
           <NoticeView
             session={session}
             notice={notice}
-            chapters={playlist.chapters}
+            playlist={playlist}
             onEdit={edit}
           />
         )}
@@ -101,12 +104,12 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
 function NoticeView({
   session,
   notice,
-  chapters,
+  playlist,
   onEdit,
 }: {
   session: Session;
   notice: Notice;
-  chapters: Snapshot["playlist"]["chapters"];
+  playlist: Snapshot["playlist"];
   onEdit: (text: string) => void;
 }) {
   const close = (label = "Close") => (
@@ -209,13 +212,15 @@ function NoticeView({
         <p>
           {notice.missing
             ? `Not in the documents: ${notice.missing}`
-            : "The rest is not in the documents."}
+            : "The rest could not be supported from the documents."}
         </p>,
         close(),
       );
     case "more": {
       const { chapter } = notice.place;
-      const found = chapters.find((one) => one.number === chapter)?.title;
+      const found = playlist.chapters.find(
+        (one) => one.number === chapter,
+      )?.title;
       const title = found === `Chapter ${chapter}` ? null : found;
       return box(
         "More later",
@@ -303,7 +308,12 @@ function NoticeView({
         "Text only",
         "amber",
         "Answer ready, audio failed",
-        said(notice.said),
+        <>
+          {said(notice.said)}
+          <p className="quiet">
+            <AnswerLabel playlist={playlist} test={notice.test} />
+          </p>
+        </>,
         <>
           <button
             type="button"
