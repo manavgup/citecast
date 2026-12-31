@@ -51,7 +51,7 @@ def queue_voices(connection: Connection, branch: UUID, version: int) -> None:
     key = f"voices:{branch}:{version}"
     add_job(connection, "background", "voice_audio", payload, key=key)
     # What the listener hears next does not wait behind whole episodes (ES-03 section 9).
-    add_job(connection, "live", "voice_ahead", payload, key=f"ahead:{key}")
+    _queue_ahead(connection, payload | {"version": version, "line": 0})
 
 
 def use_fallback(connection: Connection, job: Job, error: Exception) -> None:
@@ -197,27 +197,39 @@ LINES_AHEAD = 8  # about 30 seconds
 
 
 def voice_ahead(payload: dict[str, Any]) -> Commit:
-    """The next lines after the listener's place, in the new voices. "voice_audio" does them all."""
-    branch = UUID(payload["branch_id"])
+    """One of the next lines after the listener's place, in the new voices.
+
+    One line for each job, because questions use the same worker and must not wait for more.
+    """
+    branch, number = UUID(payload["branch_id"]), payload["line"]
     with engine().connect() as connection:
         query = "select voices, episode_version_id from branch where id = :id"
         voices, version = connection.execute(text(query), {"id": branch}).one()
         say = respelled(connection, version)
-        lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
+        lines: list[Segment] = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
         query = """
             select segment_version_id from listening_progress
             where branch_id = :id order by saved_at desc limit 1
         """
         place = connection.execute(text(query), {"id": branch}).scalar_one_or_none()
     first = next((n for n, line in enumerate(lines) if line.id == place), 0)
-    for line in lines[first : first + LINES_AHEAD]:
-        try:
-            render(engine(), store(), line, voices[line.speaker_id], say)
-        except SpeechError as error:
-            # The job for the whole copy tries again, and can use the fallback.
-            log.warning("A line ahead has no new voice yet: %s", type(error).__name__)
-            break
-    return lambda _: None
+    ahead: list[Segment] = lines[first : first + LINES_AHEAD]
+    if number >= len(ahead):
+        return lambda _: None
+    try:
+        line = ahead[number]
+        render(engine(), store(), line, voices[line.speaker_id], say)
+    except SpeechError as error:
+        # The job for the whole copy tries again, and can use the fallback.
+        log.warning("A line ahead has no new voice yet: %s", type(error).__name__)
+        return lambda _: None
+    after = payload | {"line": number + 1}
+    return lambda c: _queue_ahead(c, after)
+
+
+def _queue_ahead(connection: Connection, payload: dict[str, Any]) -> None:
+    key = f"ahead:{payload['branch_id']}:{payload['version']}:{payload['line']}"
+    add_job(connection, "live", "voice_ahead", payload, key=key)
 
 
 def voice_audio(payload: dict[str, Any]) -> Commit:
