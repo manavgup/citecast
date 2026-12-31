@@ -46,6 +46,7 @@ def test_no_code_outside_the_adapters_and_settings_names_an_engine() -> None:
         "api/speech/openai_compatible.py",
         "api/speech/settings.py",
         "api/speech/settings.toml",
+        "api/speech/hear.py",  # adapters for listening, with their setting
     }
     # "fake" is also an ordinary word, so only its use as a name counts.
     names = re.compile(r"kokoro|open_?ai|eleven_?labs|misaki|[\"']fake[\"']|FakeProvider", re.I)
