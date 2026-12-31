@@ -50,7 +50,13 @@ class Job:
 
 
 def add_job(
-    connection: Connection, pool: Pool, kind: str, payload: dict[str, Any], *, key: str
+    connection: Connection,
+    pool: Pool,
+    kind: str,
+    payload: dict[str, Any],
+    *,
+    key: str,
+    delay: float = 0,
 ) -> bool:
     """Queues work in the caller's transaction. False if the same key was queued before.
 
@@ -59,8 +65,9 @@ def add_job(
     """
     added = connection.execute(
         text(
-            "insert into job (id, pool, kind, payload, key, max_attempts)"
-            " values (:id, :pool, :kind, :payload, :key, :tries) on conflict (key) do nothing"
+            "insert into job (id, pool, kind, payload, key, max_attempts, run_after)"
+            " values (:id, :pool, :kind, :payload, :key, :tries,"
+            " now() + make_interval(secs => :delay)) on conflict (key) do nothing"
         ),
         {
             "id": uuid4(),
@@ -69,9 +76,17 @@ def add_job(
             "payload": json.dumps(payload),
             "key": key,
             "tries": TRIES[pool],
+            "delay": delay,
         },
     )
     return added.rowcount == 1
+
+
+def key_after_failures(connection: Connection, key: str) -> str:
+    """The same key while its job waits, runs or is done, and a new one once it has failed."""
+    query = "select count(*) from job where state = 'failed' and (key = :key or key like :again)"
+    failed = connection.execute(text(query), {"key": key, "again": f"{key}#%"}).scalar_one()
+    return f"{key}#{failed}" if failed else key
 
 
 def take_job(engine: Engine, pool: Pool, kinds: list[str], hold: float) -> Job | None:

@@ -378,6 +378,7 @@ Changes to a question's state are sent on the same stream as `question` messages
 | `stale_branch` | 409 | Reload, then resend with the same request ID |
 | `request_id_reused` | 422 | Bug: report it, keep the text, use a new ID |
 | `anchor_not_found` | 409 | Reload; if it fails again, use the nearest sentence still present |
+| `too_many_waiting` | 429 | Three questions on this copy are still being prepared. Send it later |
 | `has_followups` | 409 | Ask the listener, then resend with `include_followups=true` |
 | `not_found` | 404 | Also returned when the listener lacks access |
 
@@ -390,7 +391,7 @@ Changes to a question's state are sent on the same stream as `question` messages
 | Process stops after commit, before sending the event | The event is already stored; players receive it on reconnect |
 | Database unavailable | Asking fails with a clear message; playback of loaded audio continues |
 | Order keys grow too long | Keys are rewritten in the same transaction; item IDs stay the same |
-| Question stuck in `preparing` for 2 minutes | Set to `failed`; the listener may retry |
+| Question stuck in `captured` or `preparing` for 2 minutes | Set to `failed` when the copy is next read; the listener may retry |
 
 ## 10. Tests
 

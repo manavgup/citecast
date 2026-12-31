@@ -4,6 +4,8 @@ import random
 import subprocess
 import sys
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -11,7 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import Connection, Engine, text
 
-from api.playback import branches, questions
+from api.playback import answers, branches, questions
 from api.playback.answers import save_segments
 from api.playback.model import Playlist, Position, Question
 from api.playback.operations import Answer
@@ -132,6 +134,77 @@ def test_two_answers_that_finish_together_both_go_in(player: Player, studio: Eng
     with studio.connect() as connection:
         assert len(check_section_5(connection, UUID(player.branch)).questions) == 2
     assert player.load().playlist["version"] == 3
+
+
+def waits(work: Callable[[], Any], first: Connection) -> Any:
+    """Runs the work beside an open transaction. It must wait until that one is saved."""
+    with ThreadPoolExecutor(1) as pool:
+        running = pool.submit(work)
+        with pytest.raises(TimeoutError):
+            running.result(timeout=0.5)
+        first.commit()
+        return running.result(timeout=10)
+
+
+@pytest.mark.proves("M3.8")
+def test_two_answers_in_one_sentence_wait_for_each_other(player: Player, studio: Engine) -> None:
+    asked = [UUID(player.ask(STANDARD, player.place(1)).json()["question_id"]) for _ in range(2)]
+    one, two = (answers.answer({"question_id": str(question)}) for question in asked)
+
+    def second() -> None:
+        with studio.begin() as connection:
+            two(connection)
+
+    with studio.connect() as first:
+        one(first)
+        waits(second, first)
+    with studio.connect() as connection:
+        playlist = check_section_5(connection, UUID(player.branch))
+    order = [item.question_id for item in playlist.items if item.question_id]
+    assert order == [asked[0]] * 4 + [asked[1]] * 4
+
+
+@pytest.mark.proves("M3.8")
+def test_a_removal_waits_for_the_one_before_and_is_then_refused(
+    player: Player, studio: Engine
+) -> None:
+    ids = [player.ask_and_wait(STANDARD, player.place(1))["question_id"] for _ in range(2)]
+    with studio.connect() as first:
+        query = "select id from listener where name = 'ana'"
+        owner = first.execute(text(query)).scalar_one()
+        questions.remove(first, UUID(ids[0]), owner, 3, include_followups=False)
+        refused = waits(lambda: player.remove(ids[1]), first)
+    assert refused.json()["detail"] == {"code": "stale_branch", "version": 4}
+    with studio.connect() as connection:
+        assert len(check_section_5(connection, UUID(player.branch)).questions) == 1
+
+
+@pytest.mark.proves("M3.12")
+def test_saving_a_place_waits_for_a_removal(player: Player, studio: Engine) -> None:
+    question = player.ask_and_wait(STANDARD, player.place(1))["question_id"]
+    inside = next(n for n, i in enumerate(player.items) if i["origin"] == "answer")
+    body = {"position": player.place(inside), "percent": 1, "device_id": str(uuid4())}
+    address = f"/branches/{player.branch}/progress"
+    with studio.connect() as first:
+        query = "select id from listener where name = 'ana'"
+        owner = first.execute(text(query)).scalar_one()
+        questions.remove(first, UUID(question), owner, 2, include_followups=False)
+        refused = waits(lambda: player.http.put(address, json=body), first)
+    assert refused.json()["detail"]["code"] == "anchor_not_found"
+
+
+@pytest.mark.proves("M3.8", "M3.9")
+def test_removing_a_question_cancels_a_follow_up_that_is_waiting(
+    player: Player, studio: Engine
+) -> None:
+    first = player.ask_and_wait(STANDARD, player.place(1))["question_id"]
+    inside = next(n for n, i in enumerate(player.items) if i["origin"] == "answer")
+    waiting = player.ask(STANDARD, player.place(inside)).json()["question_id"]
+    assert player.remove(first).status_code == 200
+    drain(studio, "live")
+    assert player.question(waiting)["state"] == "cancelled"
+    with studio.connect() as connection:
+        assert check_section_5(connection, UUID(player.branch)).questions == ()
 
 
 def spoken_answer(connection: Connection, followup: bool) -> Answer:

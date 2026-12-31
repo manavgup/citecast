@@ -15,22 +15,22 @@ from api.speech.contract import SAMPLE_RATE
 from api.speech.renders import render, without_audio
 from api.speech.settings import settings
 from api.storage import store
-from workers.queue import Commit, add_job
+from workers.queue import Commit, add_job, key_after_failures
 
 # A new speaker answers after a short breath. Each line already ends with 150 ms of silence.
 BREATH_MS = 120
 
 
 def queue_episode(connection: Connection, version: UUID) -> None:
-    """The last of these jobs to finish publishes the episode."""
+    """The last of these jobs to finish publishes the episode. Safe to call again."""
     engine_name = settings().provider
     query = "select number from chapter where episode_version_id = :id order by number"
     for number in connection.execute(text(query), {"id": version}).scalars().all():
         payload = {"episode_version_id": str(version), "chapter": number}
-        key = f"chapter:{engine_name}:{version}:{number}"
+        key = key_after_failures(connection, f"chapter:{engine_name}:{version}:{number}")
         add_job(connection, "background", "chapter_audio", payload, key=key)
     payload = {"episode_version_id": str(version)}
-    key = f"answers:{engine_name}:{version}"
+    key = key_after_failures(connection, f"answers:{engine_name}:{version}")
     add_job(connection, "background", "answer_audio", payload, key=key)
 
 

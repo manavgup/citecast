@@ -6,7 +6,6 @@ ES-10 replaces finding an answer here. Making its audio and inserting it stay th
 import json
 import logging
 import re
-import time
 from typing import Any
 from uuid import UUID, uuid5
 
@@ -17,12 +16,14 @@ from api.playback.model import Segment, Sentence
 from api.playback.operations import AnchorNotFoundError, Answer, ParentNotFoundError
 from api.playback.playlist import read_segments
 from api.playback.questions import insert_answer, move
+from api.speech.audio_jobs import queue_voices
 from api.speech.contract import SpeechError, UnavailableError
 from api.speech.renders import render
 from api.storage import store
 from workers.queue import Commit, add_job
 
-# Longer than a player waits before it carries on without the answer (ES-01 section 4).
+# Longer than a player waits before it carries on without the answer (ES-01 section 4). The job is
+# put off, so that it does not keep a worker from other listeners.
 SLOW_SECONDS = 10.0
 NO_ANSWER = "no_prepared_answer"
 
@@ -43,8 +44,9 @@ def find_answer(sample: dict[str, Any], question: str) -> dict[str, Any] | None:
     return None
 
 
-def queue_answer(connection: Connection, question: UUID, key: str) -> None:
-    add_job(connection, "live", "answer", {"question_id": str(question)}, key=key)
+def queue_answer(connection: Connection, question: UUID, key: str, delay: float = 0) -> None:
+    payload = {"question_id": str(question), "waited": delay > 0}
+    add_job(connection, "live", "answer", payload, key=key, delay=delay)
 
 
 def _own_copy(question: UUID, templates: list[Segment]) -> list[Segment]:
@@ -101,7 +103,7 @@ def answer(payload: dict[str, Any]) -> Commit:
         move(connection, question, "preparing", only_from="captured")
         row = connection.execute(
             text("""
-                select q.state, q.text, q.parent_question_id, b.voices, v.sample
+                select q.state, q.text, q.parent_question_id, q.branch_id, b.voices, v.sample
                 from question q join branch b on b.id = q.branch_id
                 join episode_version v on v.id = b.episode_version_id where q.id = :id
             """),
@@ -128,8 +130,9 @@ def answer(payload: dict[str, Any]) -> Commit:
         case "not_covered":
             result = {"reason": "not_in_documents", "text": said, "lines": found["lines"]}
             return lambda c: _finish(c, question, "not_covered", result)
-        case "slow":
-            time.sleep(SLOW_SECONDS)
+        case "slow" if not payload.get("waited"):
+            key = f"answer:{question}:slow"
+            return lambda c: queue_answer(c, question, key, delay=SLOW_SECONDS)
         case _:
             pass
     try:
@@ -150,6 +153,14 @@ def answer(payload: dict[str, Any]) -> Commit:
         except (AnchorNotFoundError, ParentNotFoundError):
             # The answer it was asked in has been removed, so there is nowhere to put this.
             _finish(connection, question, "failed", {})
+            return
+        # The listener may have chosen other voices while this answer was being made.
+        branch = {"id": row.branch_id}
+        now = connection.execute(
+            text("select voices, version from branch where id = :id"), branch
+        ).one()
+        if now.voices != row.voices:
+            queue_voices(connection, row.branch_id, now.version)
 
     return commit
 

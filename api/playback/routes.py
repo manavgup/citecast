@@ -20,6 +20,8 @@ from api.speech.settings import settings
 from api.storage import store
 
 router = APIRouter()
+# Browsers that forget who they are would otherwise add a row on every visit.
+MOST_DEVICES = 20
 
 
 class Strict(BaseModel):
@@ -75,6 +77,8 @@ def refuse(error: Exception) -> NoReturn:
         case operations.HasFollowupsError():
             detail = {"code": "has_followups", "count": error.count}
             raise HTTPException(409, detail) from None
+        case questions.TooManyWaitingError():
+            raise HTTPException(429, {"code": "too_many_waiting"}) from None
         case questions.NotAllowedError():
             raise HTTPException(409, {"code": "not_allowed", "state": error.state}) from None
         case branches.NotFoundError():
@@ -88,6 +92,7 @@ REFUSALS = (
     branches.NotFoundError,
     questions.RequestIdReusedError,
     questions.NotAllowedError,
+    questions.TooManyWaitingError,
     operations.AnchorNotFoundError,
     operations.ParentNotFoundError,
     operations.HasFollowupsError,
@@ -171,6 +176,9 @@ def open_branch(version: UUID, listener: Listener) -> dict[str, UUID]:
 @router.get("/branches/{branch}/playlist")
 def playlist(branch: UUID, listener: Listener) -> dict[str, Any]:
     try:
+        with engine().begin() as connection:
+            branches.own_branch(connection, branch, listener)
+            questions.give_up_stuck(connection, branch)
         # One picture of the database, so the version always matches the items.
         with engine().connect().execution_options(isolation_level="REPEATABLE READ") as connection:
             return _playlist(connection, branch, listener)
@@ -414,7 +422,8 @@ def change_voices(branch: UUID, body: Voices, listener: Listener) -> dict[str, i
 def save_progress(branch: UUID, body: Progress, listener: Listener) -> None:
     try:
         with engine().begin() as connection:
-            branches.own_branch(connection, branch, listener)
+            # Locked, so the place cannot be in an answer that is being removed.
+            branches.own_branch(connection, branch, listener, lock=True)
             content = branches.read_playlist(connection, branch)
             if find(content, body.position.position()) is None:
                 raise operations.AnchorNotFoundError
@@ -436,6 +445,14 @@ def save_progress(branch: UUID, body: Progress, listener: Listener) -> None:
                     "word": body.position.word,
                     "percent": body.percent,
                 },
+            )
+            connection.execute(
+                text("""
+                    delete from listening_progress where branch_id = :branch and device_id not in (
+                      select device_id from listening_progress where branch_id = :branch
+                      order by saved_at desc limit :most)
+                """),
+                {"branch": branch, "most": MOST_DEVICES},
             )
     except REFUSALS as error:
         refuse(error)
