@@ -96,7 +96,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
 - [x] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
-- [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
+- [x] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
 - [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
@@ -110,8 +110,8 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing. Waiting is added with M5.6, and Capturing with the talk button. Loading and Error belong to the page.
 - [x] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
 - [ ] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
-- [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
-- [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.
+- [x] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
+- [x] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.
 
 ## M6. Player screens, one at a time
 
@@ -128,13 +128,14 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [ ] **M6.10** My questions tab, remove, and the follow-up warning.
 - [ ] **M6.11** Chapters tab.
-- [ ] **M6.12** Voices panel with previews.
-- [ ] **M6.13** "Hear the original" and "Back to my copy".
-- [ ] **M6.14** Problems: waiting, part failed, access removed, sound blocked, microphone refused, services down. *Check:* T-PLY-05.
+- [x] **M6.12** Voices panel with previews.
+- [x] **M6.13** "Hear the original" and "Back to my copy".
+- [ ] **M6.14** Microphone refused. It needs the talk button (M6.7). The other problems are M6.19.
 - [ ] **M6.15** Refresh, crash and other device. *Check:* T-PLY-06.
-- [ ] **M6.16** Phone layouts for M6.3 to M6.15, M6.17 and M6.18. *Check:* on a real iPhone and a real Android phone.
+- [ ] **M6.16** Phone layouts for M6.3 to M6.15 and M6.17 to M6.19. *Check:* on a real iPhone and a real Android phone.
 - [ ] **M6.17** Labels: the episode is AI-generated; canned answers say "Example answer". *Check:* T-PLY-18.
 - [ ] **M6.18** Offer a new version once, and keep the listener's copy. *Check:* T-PLY-19.
+- [x] **M6.19** Problems that need no microphone, split from M6.14: waiting, part failed, access removed, sound blocked, services down. *Check:* T-PLY-05.
 
 ## M7. Phase 1 gate
 

@@ -9,6 +9,7 @@ from sqlalchemy import Engine, text
 
 from api.episodes import sample
 from api.speech.audio_jobs import queue_episode
+from api.speech.catalogue import queue_catalogue
 from workers.main import HANDLERS
 from workers.queue import Pool, work_once
 
@@ -28,6 +29,7 @@ def drain(engine: Engine, pool: Pool) -> int:
 def publish(engine: Engine, episode: sample.Sample | None = None) -> UUID:
     with engine.begin() as connection:
         version = sample.load(connection, episode or sample.read(), publish=False)
+        queue_catalogue(connection)
         queue_episode(connection, version)
     drain(engine, "background")
     return version

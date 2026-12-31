@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { ProblemView } from "./problem";
 
 export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   const [draft, setDraft] = useState("");
-  const { notice, playlist } = now;
+  const { notice, playlist, problem } = now;
   const ask = (text: string) => {
     if (!text.trim()) return;
     setDraft("");
@@ -25,12 +26,13 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
 
   return (
     <section className="ask" aria-label="Ask a question">
-      <div aria-live="polite">
+      <div aria-live="polite" className="notices">
+        {problem && <ProblemView session={session} problem={problem} />}
         {notice && (
           <NoticeView session={session} notice={notice} onEdit={edit} />
         )}
       </div>
-      {!notice && ideas.length > 0 && (
+      {!notice && !problem && ideas.length > 0 && (
         <>
           <p className="quiet">
             This demonstration has prepared answers to a few questions. Try one:
@@ -50,6 +52,7 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
         </>
       )}
       <form
+        hidden={problem === "removed"}
         onSubmit={(event) => {
           event.preventDefault();
           ask(draft);
@@ -215,6 +218,28 @@ function NoticeView({
         </>,
       );
     case "failed":
+      if (notice.unsent)
+        return box(
+          "Not sent",
+          "amber",
+          "Your question was not sent",
+          <>
+            {said(notice.text)}
+            <p className="quiet">
+              Your text is kept, and the podcast still plays.
+            </p>
+          </>,
+          <>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void session.retry(null, notice.text)}
+            >
+              Send again
+            </button>
+            {close()}
+          </>,
+        );
       return box(
         "Failed",
         "red",
@@ -252,20 +277,15 @@ function NoticeView({
         </>,
       );
     }
-    case "blocked":
-      return box(
-        "Paused",
-        "",
-        "Your browser stopped the sound",
-        <p>Press Play to start it.</p>,
-        close(),
-      );
     case "trouble":
       return box(
         "Problem",
         "red",
-        "This part could not load",
-        <p>Check your connection, then press Play.</p>,
+        "That did not work",
+        <p>
+          Citecast could not be reached. The podcast still plays. Try again in a
+          moment.
+        </p>,
         close(),
       );
   }
