@@ -17,6 +17,8 @@ export type StudioDocument = {
   usable_words: number | null;
   confirmed: boolean;
   usable: boolean;
+  /** A later file that cannot be used, or not yet. The document goes on with this version. */
+  newer: Omit<StudioDocument, "newer"> | null;
 };
 export type ModelSet = {
   provider: string | null;
@@ -61,6 +63,7 @@ export type Need = {
   kind: string;
   count?: number;
   chapter?: number;
+  line?: string;
   words?: string[];
   why?: string;
   minutes?: number;
@@ -177,6 +180,8 @@ export type LineProblem = { sentence: string; code: string; detail: string };
 export type LineState = "checked" | "look_at_this" | "needs_you" | "approved";
 export type ScriptLine = {
   id: string;
+  /** Stays the same when the words change. The ID does not. */
+  segment: string;
   speaker_id: string;
   sentences: Sentence[];
   factual: boolean;
@@ -361,10 +366,12 @@ export const studio = {
   script: (id: string) => call<Script>("GET", `${version(id)}/script`),
   approveLine: (id: string, line: string) =>
     call<void>("POST", `${version(id)}/lines/${line}/approve`),
-  approveChapter: (id: string, chapter: number) =>
+  /** `seen` holds the lines on the screen. The API refuses if others wait now. */
+  approveChapter: (id: string, chapter: number, seen: string[]) =>
     call<{ approved: number }>(
       "POST",
       `${version(id)}/chapters/${chapter}/approve`,
+      { lines: seen },
     ),
   cut: (id: string, line: string) =>
     call<void>("POST", `${version(id)}/lines/${line}/cut`),

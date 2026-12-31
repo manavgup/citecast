@@ -86,6 +86,8 @@ function Steps({
   const field = useRef<HTMLTextAreaElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const { busy, problem, act } = useAct();
+  // The next page takes a moment to open. Another press would make another podcast.
+  const [planned, setPlanned] = useState(false);
   const { heard, toggle } = useSound();
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
@@ -138,6 +140,7 @@ function Steps({
           voices,
           minutes: length ?? 1,
         });
+        setPlanned(true);
         router.push(`/studio/${made}`);
       } catch (error) {
         // The claims were read meanwhile, so the real maximum is known now.
@@ -388,7 +391,7 @@ function Steps({
             <button
               type="button"
               className="primary"
-              disabled={busy || shared}
+              disabled={busy || shared || planned}
               onClick={() => void plan()}
             >
               Plan the podcast

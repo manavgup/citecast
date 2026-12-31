@@ -116,6 +116,7 @@ def script(connection: Connection, episode: Open) -> dict[str, Any]:
         edit = edits.get(segments[key])
         return {
             "id": key,
+            "segment": segments[key],  # stays the same when the words change
             "speaker_id": line.segment.speaker_id,
             "sentences": _sentences(line.segment),
             "factual": any(s.citations for s in line.segment.sentences),
@@ -247,19 +248,36 @@ def approve(connection: Connection, episode: Open, line: UUID) -> None:
     _review(connection, episode, [line])
 
 
-def approve_rest(connection: Connection, episode: Open, chapter: int) -> int:
-    """Leaves out the lines that somebody has to look at one by one."""
+def approve_rest(connection: Connection, episode: Open, chapter: int, seen: Sequence[UUID]) -> int:
+    """`seen` holds the lines that were on the screen. If others wait now, nothing is approved.
+
+    Leaves out the lines that somebody has to look at one by one, and those with a newer wording.
+    """
     making.lock(connection, episode.version)
     lines = [
         line for number, line in _places(connection, episode.version).values() if number == chapter
     ]
-    checks = _checks(connection, [line.segment.id for line in lines])
-    wanted = [
-        line.segment.id
-        for line in lines
-        if state(line, checks.get(line.segment.id), approved=False) == "checked"
-        and any(s.citations for s in line.segment.sentences)
-    ]
+    ids = [line.segment.id for line in lines]
+    checks, segments = _checks(connection, ids), _segments(connection, ids)
+    edits = _edits(connection, episode.version)
+    query = """
+        select segment_version_id from line_review
+        where episode_version_id = :id and reviewer_id = :person
+    """
+    who = {"id": episode.version, "person": episode.person}
+    approved = set(connection.execute(text(query), who).scalars())
+    wanted: list[UUID] = []
+    for line in lines:
+        key = line.segment.id
+        edit = edits.get(segments[key])
+        if (
+            state(line, checks.get(key), key in approved) == "checked"
+            and any(s.citations for s in line.segment.sentences)
+            and (edit is None or edit.id == key)
+        ):
+            wanted.append(key)
+    if set(seen) != set(wanted):
+        raise NotAllowedError("changed")
     _review(connection, episode, wanted)
     return len(wanted)
 

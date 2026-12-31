@@ -28,13 +28,16 @@ const STATES: Record<StudioDocument["state"], [string, string]> = {
   part_read: ["Part read", "amber"],
   not_added: ["Not added", "red"],
 };
-const unit = (one: StudioDocument) => (one.kind === "pptx" ? "slide" : "page");
+const unit = (one: Pick<StudioDocument, "kind">) =>
+  one.kind === "pptx" ? "slide" : "page";
 
 type Sending = {
   key: string;
   name: string;
   share: number;
   problem: string;
+  /** The document that this file was to replace. */
+  replaces: string | null;
   stop: () => void;
 };
 
@@ -43,8 +46,9 @@ export function Documents() {
     () =>
       Promise.all([studio.collection(), studio.choices(), studio.podcasts()]),
     ([collection, , podcasts]) =>
-      collection.documents.some((one) => one.state === "reading") ||
-      podcasts.some((one) => one.status === "being_made"),
+      collection.documents.some(
+        (one) => one.state === "reading" || one.newer?.state === "reading",
+      ) || podcasts.some((one) => one.status === "being_made"),
   );
   const [sending, setSending] = useState<Sending[]>([]);
   const [over, setOver] = useState(false);
@@ -83,6 +87,7 @@ export function Documents() {
           name: file.name,
           share: 0,
           problem: "",
+          replaces,
           stop: () => {
             control.abort();
             gone();
@@ -228,7 +233,7 @@ export function Documents() {
                       className="button"
                       onClick={() => {
                         one.stop();
-                        choose(null);
+                        choose(one.replaces);
                       }}
                     >
                       Try another file
@@ -267,7 +272,9 @@ function DocumentRow({
   /** The podcasts that would go with it, once they are known. */
   const [deleting, setDeleting] = useState<{ title: string }[] | null>(null);
   const [label, colour] = STATES[one.state];
-  const gaps = one.missing ?? [];
+  // The version whose missing pages are shown: a newer one that waits for a yes comes first.
+  const part = [one.newer, one].find((each) => each?.state === "part_read");
+  const gaps = part?.missing ?? [];
   const failed = one.state === "not_added";
   return (
     <li className="card">
@@ -291,22 +298,32 @@ function DocumentRow({
             .join(" · ")}
         </p>
       )}
-      {one.state === "part_read" && (
+      {one.newer && (
+        <p role="status">
+          {one.newer.state === "reading"
+            ? "The newer file is being read."
+            : one.newer.state === "not_added"
+              ? `The newer file was not added. ${FILE_PROBLEMS[one.newer.problem ?? ""] ?? "It could not be read."}`
+              : "The newer file is only partly read."}{" "}
+          Podcasts still use version {one.number}.
+        </p>
+      )}
+      {part && (
         <p>
-          {gaps.length} of {plural(one.pages ?? 0, unit(one))} could not be
+          {gaps.length} of {plural(part.pages ?? 0, unit(part))} could not be
           read.{" "}
-          {one.confirmed
+          {part.confirmed
             ? "You chose to use the document without them."
             : "Look at what is missing before you use it."}
         </p>
       )}
-      {missing && (
+      {part && missing && (
         <ul className="missing">
           {gaps.map((gap) => (
             <li key={gap.page}>
               {gap.why === "picture_only"
-                ? `${unit(one) === "slide" ? "Slide" : "Page"} ${gap.page} is a picture. We cannot read text in pictures yet.`
-                : `${unit(one) === "slide" ? "Slide" : "Page"} ${gap.page} could not be read.`}
+                ? `${unit(part) === "slide" ? "Slide" : "Page"} ${gap.page} is a picture. We cannot read text in pictures yet.`
+                : `${unit(part) === "slide" ? "Slide" : "Page"} ${gap.page} could not be read.`}
             </li>
           ))}
         </ul>
@@ -318,7 +335,7 @@ function DocumentRow({
       )}
       <Alert>{problem}</Alert>
       <div className="row">
-        {one.state === "part_read" && !missing && (
+        {part && !missing && (
           <button
             type="button"
             className="button"
@@ -327,12 +344,12 @@ function DocumentRow({
             See what is missing
           </button>
         )}
-        {one.state === "part_read" && missing && !one.confirmed && (
+        {part && missing && !part.confirmed && (
           <button
             type="button"
             className="primary"
             disabled={busy}
-            onClick={() => void act(() => studio.confirm(one.version_id))}
+            onClick={() => void act(() => studio.confirm(part.version_id))}
           >
             Use it without them
           </button>
@@ -479,7 +496,7 @@ function Podcasts({
                   <Link
                     className="button"
                     href={`/studio/${one.episode_version_id}${page}`}
-                    aria-label={`Open ${one.title}`}
+                    aria-label={`Open ${one.title}${one.number > 1 ? `, version ${one.number}` : ""}`}
                   >
                     Open
                   </Link>
