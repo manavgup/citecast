@@ -126,7 +126,7 @@ def _save(
 ) -> dict[str, Any]:
     result: dict[str, Any] = {}
     lines: list[Line]
-    if model().about().provider == "fake":
+    if model().about().test:
         result["test_model"] = True
 
     def fixed(speaker: str, origin: Origin, words: str) -> Line:

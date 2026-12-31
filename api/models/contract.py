@@ -49,6 +49,7 @@ class About:
     provider: str
     model: str
     host: str  # where text is sent: the host name only. Empty if it stays on this machine
+    test: bool = False  # canned replies, so what it writes is only an example
 
 
 @dataclass(frozen=True)

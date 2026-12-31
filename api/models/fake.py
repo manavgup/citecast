@@ -21,7 +21,7 @@ REPLIES: dict[str, Callable[[dict[str, Any]], Any]] = {
 
 class FakeModel:
     def about(self) -> About:
-        return About("fake", "canned replies", "")
+        return About("fake", "canned replies", "", test=True)
 
     def complete(self, request: ModelRequest) -> str:
         if request.task not in REPLIES:
