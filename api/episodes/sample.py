@@ -72,7 +72,9 @@ class PreparedAnswer(Strict):
     """Wordings of one question, and what the hosts say (M3.14)."""
 
     asks: list[Filled] = Field(min_length=1)
-    kind: Literal["answered", "not_covered", "slow", "text_only", "failed"] = "answered"
+    kind: Literal["answered", "part_covered", "not_covered", "slow", "text_only", "failed"] = (
+        "answered"
+    )
     suggest: bool = False
     lines: list[Line] = []
 
@@ -113,7 +115,7 @@ def read(file: Path = FILE) -> Sample:
         raise ValueError("Two answers have the same question.")
     for answer in sample.answers:
         origins = [line.origin for line in answer.lines]
-        insertable = answer.kind in ("answered", "slow")
+        insertable = answer.kind in ("answered", "slow", "part_covered")
         if insertable and re.fullmatch("a{1,2}b+c", "".join(ORIGINS[o] for o in origins)) is None:
             raise ValueError("An answer needs an opening, what the hosts say, and a way back.")
     return sample

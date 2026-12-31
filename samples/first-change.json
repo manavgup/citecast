@@ -65,6 +65,17 @@
       ]
     },
     {
+      "asks": ["Who writes the spec, and who approves it?"],
+      "kind": "part_covered",
+      "suggest": true,
+      "lines": [
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["We have a question."]] },
+        { "speaker": "host_b", "origin": "acknowledgement", "sentences": [["Who writes the spec, and who approves it?"]] },
+        { "speaker": "host_a", "origin": "answer", "sentences": [["A person approves the spec before any code is written.", "p2"], ["An AI agent may draft a spec, but it may never approve one.", "p2"], ["The policy does not say who must write it."]] },
+        { "speaker": "host_b", "origin": "bridge", "sentences": [["That is as far as the policy goes. Back to the episode."]] }
+      ]
+    },
+    {
       "asks": ["Who keeps the pre-approved list?"],
       "kind": "not_covered",
       "suggest": true,

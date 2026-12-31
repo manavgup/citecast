@@ -258,11 +258,23 @@ def test_a_place_in_a_removed_answer_moves_to_the_script(player: Player, last: b
     assert saved["position"] == expected
 
 
-@pytest.mark.proves("M3.14")
+@pytest.mark.proves("M3.14", "M6.9")
 @pytest.mark.parametrize(
     ("words", "state", "result"),
     [
         (STANDARD, "inserted", {}),
+        (
+            "Who writes the spec, and who approves it?",
+            "inserted",
+            {
+                "coverage": "part",
+                "text": (
+                    "A person approves the spec before any code is written. "
+                    "An AI agent may draft a spec, but it may never approve one. "
+                    "The policy does not say who must write it."
+                ),
+            },
+        ),
         (
             "Who keeps the pre-approved list?",
             "not_covered",

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
-import { Button, Field } from "./ui";
+import { Button, Field, Tag, type TagTone } from "./ui";
 
 export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   const [draft, setDraft] = useState("");
@@ -140,19 +140,18 @@ function NoticeView({
   onEdit: (text: string) => void;
 }) {
   const close = (label = "Close") => (
-    <button type="button" className="button" onClick={() => session.dismiss()}>
-      {label}
-    </button>
+    <Button onClick={() => session.dismiss()}>{label}</Button>
   );
   const cancel = (label: string) => (
-    <button
-      type="button"
-      className="button"
-      onClick={() => void session.cancel()}
-    >
-      {label}
-    </button>
+    <Button onClick={() => void session.cancel()}>{label}</Button>
   );
+  const tone = (colour: string): TagTone =>
+    colour === "green" ||
+    colour === "blue" ||
+    colour === "amber" ||
+    colour === "red"
+      ? colour
+      : "neutral";
   const box = (
     label: string,
     colour: string,
@@ -162,7 +161,7 @@ function NoticeView({
   ) => (
     <div className="notice">
       <div className="row">
-        <span className={`tag ${colour}`}>{label}</span>
+        <Tag tone={tone(colour)}>{label}</Tag>
         <b>{title}</b>
       </div>
       {body}
@@ -170,6 +169,7 @@ function NoticeView({
     </div>
   );
   const said = (text: string) => <p className="said">{text}</p>;
+  const example = <Tag tone="green">Example answer</Tag>;
 
   switch (notice.kind) {
     case "next":
@@ -188,13 +188,7 @@ function NoticeView({
         said(notice.text),
         <>
           {cancel("Cancel and resume")}
-          <button
-            type="button"
-            className="button"
-            onClick={() => onEdit(notice.text)}
-          >
-            Edit question
-          </button>
+          <Button onClick={() => onEdit(notice.text)}>Edit question</Button>
         </>,
       );
     case "later":
@@ -210,15 +204,17 @@ function NoticeView({
         "Late answer",
         "green",
         "Your answer is ready",
-        said(notice.text),
         <>
-          <button
-            type="button"
-            className="primary"
+          {said(notice.text)}
+          {example}
+        </>,
+        <>
+          <Button
+            variant="primary"
             onClick={() => session.playLate(notice.question)}
           >
             Play it
-          </button>
+          </Button>
           {close("Later")}
         </>,
       );
@@ -228,6 +224,21 @@ function NoticeView({
         "",
         "One question at a time",
         said(`Next: ${notice.text}`),
+        close(),
+      );
+    case "part_covered":
+      return box(
+        "Part covered",
+        "amber",
+        "The documents cover some of this",
+        <>
+          {said(notice.said)}
+          {example}
+          <p className="quiet">
+            What the documents do say is added to your copy. Nothing was
+            invented for the rest.
+          </p>
+        </>,
         close(),
       );
     case "not_covered":
@@ -262,15 +273,16 @@ function NoticeView({
         "Text only",
         "amber",
         "Answer ready, audio failed",
-        said(notice.said),
         <>
-          <button
-            type="button"
-            className="button"
+          {said(notice.said)}
+          {example}
+        </>,
+        <>
+          <Button
             onClick={() => void session.retry(notice.question, notice.text)}
           >
             Try audio again
-          </button>
+          </Button>
           {close()}
         </>,
       );
@@ -281,13 +293,12 @@ function NoticeView({
         "Your question could not be answered",
         said(notice.text),
         <>
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => void session.retry(notice.question, notice.text)}
           >
             Try again
-          </button>
+          </Button>
           {close()}
         </>,
       );
@@ -301,13 +312,12 @@ function NoticeView({
           `Its ${notice.followups} ${many} will be removed too. The podcast goes back to how it was.`,
         ),
         <>
-          <button
-            type="button"
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => void session.remove(notice.question, true)}
           >
             Remove all
-          </button>
+          </Button>
           {close("Keep")}
         </>,
       );

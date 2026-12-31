@@ -28,6 +28,7 @@ export type Notice =
   | { kind: "ready"; text: string; question: string }
   | { kind: "waiting"; text: string }
   | { kind: "not_covered"; text: string; said: string | null }
+  | { kind: "part_covered"; text: string; said: string }
   | { kind: "text_only"; text: string; said: string; question: string }
   // "unsent" is there if the server never got the question.
   | {
@@ -44,6 +45,7 @@ export type Notice =
 const NEEDS_ACTION: Notice["kind"][] = [
   "ready",
   "not_covered",
+  "part_covered",
   "text_only",
   "failed",
   "remove",
@@ -628,6 +630,12 @@ export class Session {
         else if (pending.held) this.playAnswer(id);
         // Otherwise it follows the sentence that is still playing.
         else this.endAt(id);
+        if (question.result.coverage === "part")
+          this.tell({
+            kind: "part_covered",
+            text,
+            said: question.result.text ?? "",
+          });
         break;
       case "not_covered":
       case "text_only": {

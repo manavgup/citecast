@@ -161,7 +161,12 @@ def _now(connection: Connection) -> Any:
     return connection.execute(text("select now()")).scalar_one()
 
 
-def insert_answer(connection: Connection, question: UUID, answer: operations.Answer) -> bool:
+def insert_answer(
+    connection: Connection,
+    question: UUID,
+    answer: operations.Answer,
+    result: dict[str, Any] | None = None,
+) -> bool:
     """Steps 1 to 7 of section 7.3, in the caller's transaction.
 
     False, and no change, if the question is no longer waiting, for example after a cancel.
@@ -187,7 +192,7 @@ def insert_answer(connection: Connection, question: UUID, answer: operations.Ans
     )
     after = operations.insert(before, asked, answer)
     save_items(connection, owner, before.items, after.items)
-    move(connection, question, "inserted")
+    move(connection, question, "inserted", result)
     old = {item.id for item in before.items}
     payload = {
         "question_id": str(question),

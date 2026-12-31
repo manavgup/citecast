@@ -113,7 +113,7 @@ def answer(payload: dict[str, Any]) -> Commit:
         templates = read_segments(connection, [UUID(key) for key in (found or {}).get("lines", [])])
         lines = [s for s in templates if not (row.parent_question_id and s.origin == "bridge")]
         own = _own_copy(question, lines)
-        if found and found["kind"] in ("answered", "slow"):
+        if found and found["kind"] in ("answered", "slow", "part_covered"):
             save_segments(connection, own)
 
     if row.state != "preparing":
@@ -149,7 +149,12 @@ def answer(payload: dict[str, Any]) -> Commit:
 
     def commit(connection: Connection) -> None:
         try:
-            insert_answer(connection, question, parts)
+            result = (
+                {"coverage": "part", "text": said}
+                if found and found["kind"] == "part_covered"
+                else None
+            )
+            insert_answer(connection, question, parts, result)
         except (AnchorNotFoundError, ParentNotFoundError):
             # The answer it was asked in has been removed, so there is nowhere to put this.
             _finish(connection, question, "failed", {})

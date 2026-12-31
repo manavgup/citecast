@@ -189,6 +189,75 @@ for (const { name, who, ...size } of SIZES) {
     "Removing it puts the script back",
   );
   console.log(`${name}: removed, and the episode is as it was`);
+
+  // M6.9: every canned case on the first sample episode.
+  await page.goto(address);
+  await page.getByRole("heading", { name: "Your episodes" }).waitFor();
+  await page
+    .getByRole("link", { name: "Your first change, from spec to pull request" })
+    .click();
+  await page.locator(".turn").first().waitFor();
+  while (await button("Remove from my copy").count()) {
+    const left = await button("Remove from my copy").count();
+    await button("Remove from my copy").first().click();
+    await page.waitForFunction(
+      (n) => document.querySelectorAll(".answer").length < n,
+      left,
+    );
+  }
+  await button("Play").click();
+
+  const replyDone = async () => {
+    await page.locator(".notice").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Pause" }).waitFor();
+    // The hosts may still be saying a reply that is not in the copy.
+    await page.waitForTimeout(2500);
+  };
+
+  await ask("Who writes the spec, and who approves it?");
+  await page.getByText("Part covered").waitFor();
+  await picture("Part covered");
+  await button("Close").click();
+  await page.locator(".answer").waitFor();
+  await page.locator(".answer .turn.now").waitFor();
+  await page.locator(".answer .turn.now").waitFor({ state: "detached" });
+
+  await ask("Who keeps the pre-approved list?");
+  await page.getByText("Not in the documents").waitFor();
+  await picture("Not covered");
+  await button("Close").click();
+  await replyDone();
+
+  await ask("How long do I watch a release?");
+  await page.getByText("Answer ready, audio failed").waitFor();
+  await picture("Text only");
+  await button("Close").click();
+  await replyDone();
+
+  await ask("What happens when everything breaks?");
+  await page.getByText("Your question could not be answered").waitFor();
+  await picture("Failed");
+  await button("Close").click();
+  await replyDone();
+
+  await ask("Who has to review my change?");
+  await ask("What counts as a standard change?");
+  await page.getByText("One question at a time").waitFor();
+  await picture("Second question waiting");
+  await page.getByText("Your answer is ready").waitFor({ timeout: 30_000 });
+  await picture("Late answer offered");
+  const beforeLate = await page.locator(".turn.now .said").innerText();
+  await button("Play it").click();
+  await page.locator(".answer .turn.now").waitFor();
+  await picture("Late answer playing");
+  await page.locator(".answer .turn.now").waitFor({ state: "detached" });
+  const afterLate = await page.locator(".turn.now .said").innerText();
+  assert.equal(
+    afterLate,
+    beforeLate,
+    "After a late answer, the saved word returns",
+  );
+
   await context.close();
 }
 await browser.close();

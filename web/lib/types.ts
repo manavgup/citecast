@@ -53,7 +53,7 @@ export type Question = {
   text: string;
   parent_question_id: string | null;
   anchor: Position;
-  result: { reason?: string; text?: string };
+  result: { reason?: string; text?: string; coverage?: string };
   say: { speaker_id: string; text: string; render: Render | null }[];
 };
 
