@@ -14,7 +14,6 @@ import { Session, type Snapshot } from "@/lib/session";
 import { TwoElements } from "@/lib/sound";
 import { previewApi } from "@/lib/studio";
 import { clock } from "@/lib/timeline";
-import type { Position } from "@/lib/types";
 import { AskBox } from "./ask-box";
 import { Chapters, MyQuestions } from "./lists";
 import { ProblemView } from "./problem";
@@ -26,7 +25,7 @@ import { TestModel } from "./studio/parts";
 import { SourceViewer } from "./studio/source-viewer";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
-import { Button, Tag } from "./ui";
+import { Alert, Button, Tag } from "./ui";
 import { VoicesPanel, VoicesProgress } from "./voices-panel";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
@@ -58,7 +57,6 @@ export function Listen({
     "",
   );
   const [tries, setTries] = useState(0);
-  const [saved, setSaved] = useState<Position | null>(null);
 
   useEffect(() => {
     let current: Session | null = null;
@@ -74,11 +72,18 @@ export function Listen({
       ]);
       if (gone) return;
       if (!playlist.items.length) return setProblem("empty");
-      current = new Session(calls, new TwoElements(), playlist, device, place);
+      current = new Session(
+        calls,
+        new TwoElements(),
+        playlist,
+        device,
+        place.position,
+        undefined,
+        place.other_device,
+      );
       const { chapters } = current.read().timeline;
       const start = chapters.find((one) => one.number === chapter);
       if (preview && start) current.seek(start.at + 0.01);
-      if (!preview) setSaved(place);
       // A newer version offered on an earlier visit is not offered again.
       const seen = rememberedOffer(playlist.branch_id);
       if (seen && seen === playlist.newer_version_id) current.keepCopy();
@@ -132,12 +137,29 @@ export function Listen({
       </div>
     );
   if (!session) return <p role="status">Opening the episode</p>;
+  return <Player session={session} preview={preview ? version : null} />;
+}
+
+/** After a refresh, a crash or another device, the listener says where to go on (ES-01 section 7). */
+function PlaceOffer({ session, now }: { session: Session; now: Snapshot }) {
+  if (!now.offer) return null;
+  if (now.offer.kind === "resume")
+    return (
+      <ResumeOffer
+        onResume={() => session.resume()}
+        onStartOver={() => session.seek(0)}
+      />
+    );
   return (
-    <Player
-      session={session}
-      preview={preview ? version : null}
-      saved={saved}
-    />
+    <Alert>
+      <p>You listened later on another device.</p>
+      <div className="row" style={{ marginTop: 12 }}>
+        <Button variant="primary" onClick={() => session.continueOther()}>
+          Continue from the other device
+        </Button>
+        <Button onClick={() => session.stayHere()}>Stay here</Button>
+      </div>
+    </Alert>
   );
 }
 
@@ -146,13 +168,10 @@ const TABS = ["Transcript", "Chapters", "My questions"] as const;
 function Player({
   session,
   preview,
-  saved,
 }: {
   session: Session;
   /** The version that is only previewed. */
   preview: string | null;
-  /** Where this browser stopped last time. */
-  saved: Position | null;
 }) {
   const now = useSyncExternalStore(
     session.subscribe,
@@ -165,7 +184,6 @@ function Player({
   const [cited, setCited] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
   const [sourceOpen, setSourceOpen] = useState(true);
-  const [offerResume, setOfferResume] = useState(saved !== null);
   const tabs = useRef<HTMLDivElement>(null);
   const [voices, setVoices] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -279,18 +297,9 @@ function Player({
           />
         </div>
       )}
-      {offerResume && !now.playing && (
+      {now.offer && (
         <div style={{ marginBottom: 18 }}>
-          <ResumeOffer
-            onResume={() => {
-              setOfferResume(false);
-              session.play();
-            }}
-            onStartOver={() => {
-              session.seek(0);
-              setOfferResume(false);
-            }}
-          />
+          <PlaceOffer session={session} now={now} />
         </div>
       )}
       <div className="deck">

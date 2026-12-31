@@ -419,7 +419,7 @@ export const studio = {
 export const previewApi = (id: string): Api => ({
   ...api,
   playlist: () => studio.preview(id),
-  progress: () => Promise.resolve(null),
+  progress: () => Promise.resolve({ position: null, other_device: null }),
   saveProgress: () => Promise.resolve(),
   follow: () => () => {},
 });

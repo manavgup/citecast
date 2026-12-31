@@ -130,10 +130,10 @@ export const api = {
     };
   },
   progress: (branch: string, device: string) =>
-    call<{ position: Position | null }>(
+    call<{ position: Position | null; other_device: Position | null }>(
       "GET",
       `/branches/${branch}/progress?device_id=${device}`,
-    ).then((r) => r.position),
+    ),
   saveProgress: (
     branch: string,
     body: { position: Position; percent: number; device_id: string },

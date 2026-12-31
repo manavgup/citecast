@@ -23,7 +23,10 @@ const api = vi.hoisted(() => ({
     title: "Sample",
     about: "A sample.",
   })),
-  progress: vi.fn(async (): Promise<typeof place | null> => place),
+  progress: vi.fn(async () => ({
+    position: place as typeof place | null,
+    other_device: null,
+  })),
   follow: vi.fn(() => () => {}),
   saveProgress: vi.fn(async () => {}),
   ask: vi.fn(),
@@ -65,7 +68,7 @@ test("after a saved place, the player offers Resume and stays paused [PLY-006] [
 });
 
 test("a first visit has no resume offer, and the list label is on the player [PLY-020] [M6.2]", async () => {
-  api.progress.mockResolvedValueOnce(null);
+  api.progress.mockResolvedValueOnce({ position: null, other_device: null });
   render(<Listen version="one" />);
   await screen.findByRole("heading", { name: "Sample" });
   expect(screen.getByText("AI-generated")).toBeDefined();

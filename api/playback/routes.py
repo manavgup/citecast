@@ -533,7 +533,19 @@ def save_progress(branch: UUID, body: Progress, listener: Listener) -> None:
                     on conflict (branch_id, device_id) do update set
                       segment_version_id = excluded.segment_version_id,
                       sentence_id = excluded.sentence_id, word = excluded.word,
-                      percent = excluded.percent, saved_at = now()
+                      percent = excluded.percent,
+                      -- A refresh saves the same place again. That must not hide a later save
+                      -- from another device (ES-01 section 7).
+                      saved_at = case
+                        when listening_progress.segment_version_id
+                               is distinct from excluded.segment_version_id
+                          or listening_progress.sentence_id
+                               is distinct from excluded.sentence_id
+                          or listening_progress.word is distinct from excluded.word
+                          or listening_progress.percent is distinct from excluded.percent
+                        then now()
+                        else listening_progress.saved_at
+                      end
                 """),
                 {
                     "branch": branch,

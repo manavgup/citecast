@@ -71,6 +71,10 @@ const NEEDS_ACTION: Notice["kind"][] = [
   "remove",
 ];
 
+/** After a refresh, crash or another device (ES-01 section 7, PLY-006). */
+export type Offer =
+  { kind: "resume" } | { kind: "other_device"; position: Position };
+
 export type Snapshot = {
   playlist: Playlist;
   timeline: Timeline;
@@ -84,6 +88,7 @@ export type Snapshot = {
   original: boolean;
   /** The newer published version being offered, or null if there is none or it was kept. */
   newerOffer: string | null;
+  offer: Offer | null;
 };
 
 type Pending = {
@@ -166,6 +171,7 @@ export class Session {
     private device: string,
     start: Position | null = null,
     private clock: Clock = realClock,
+    other: Position | null = null,
   ) {
     const timeline = buildTimeline(playlist);
     this.snapshot = {
@@ -179,6 +185,11 @@ export class Session {
       problem: null,
       original: false,
       newerOffer: null,
+      offer: other
+        ? { kind: "other_device", position: other }
+        : start
+          ? { kind: "resume" }
+          : null,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
@@ -337,6 +348,7 @@ export class Session {
     if (this.over()) return;
     // Pressing Play again is a new try.
     this.broken = null;
+    if (this.snapshot.offer) this.set({ offer: null });
     if (this.speaking) {
       this.speaking.play();
       this.set({ playing: true });
@@ -417,6 +429,7 @@ export class Session {
 
   private goTo(index: number, time: number) {
     if (this.over()) return;
+    if (this.snapshot.offer) this.set({ offer: null });
     const { ended } = this.snapshot;
     this.leaveFor(() => {
       this.returnTo = null;
@@ -544,6 +557,7 @@ export class Session {
     if (!line) return;
     const anchor = talk?.anchor ?? positionOf(line, this.snapshot.heard.word);
     const asked: Asked = { text: words, anchor, request: this.clock.newId() };
+    this.save();
     if (talk) asked.input = "voice";
     if (this.pending) {
       // Rule 8: one question at a time. It keeps the place where it was asked.
@@ -1189,6 +1203,27 @@ export class Session {
   }
 
   // --- Keeping the place -----------------------------------------------------------------------
+
+  /** Starts playback from the word this device last saved. */
+  resume() {
+    this.set({ offer: null });
+    this.play();
+  }
+
+  /** Moves to the place saved on the other device, then plays. */
+  continueOther() {
+    const offer = this.snapshot.offer;
+    if (offer?.kind !== "other_device") return;
+    const place = findPosition(this.snapshot.timeline.lines, offer.position);
+    this.set({ offer: null });
+    if (place) this.goTo(place.index, place.time);
+    this.play();
+  }
+
+  /** Keeps this device's place and hides the other-device offer. */
+  stayHere() {
+    if (this.snapshot.offer?.kind === "other_device") this.set({ offer: null });
+  }
 
   save() {
     const line = this.line();
