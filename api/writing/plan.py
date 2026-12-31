@@ -1,4 +1,4 @@
-"""The job that plans a podcast, and changes that its creator makes to the plan (ES-06 section 5)."""
+"""The job that plans a podcast, and changes that its creator makes to the plan (ES-06 5)."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -52,7 +52,8 @@ def plan_episode(payload: dict[str, Any]) -> Commit:
         # Planned before: the claims are compared once.
         ideas = read_ledger(connection, version) if row.limits else []
         claims = [] if ideas else read_claims(connection, ids)
-        wish = f"{row.goal} {row.request or ''} {(row.outline or {}).get('wish') or ''}"
+        earlier: dict[str, Any] = row.outline or {}
+        wish = f"{row.goal} {row.request or ''} {earlier.get('wish') or ''}"
         fit = {one.id: one.score for one in find(connection, ids, wish, 200)}
     wins = {one.id for one in used if one.wins}
     if ideas:
@@ -69,9 +70,9 @@ def plan_episode(payload: dict[str, Any]) -> Commit:
     if allowed is None or not usable:
         return lambda c: _give_up(c, payload, "too_little_text")
     limit = asdict(allowed)
-    if allowed.shortest > allowed.maximum:
+    if allowed.rules_do_not_fit:
         return lambda c: _do_not_fit(c, payload, limit)
-    minutes = max(min(row.wanted_minutes, allowed.maximum), allowed.shortest)
+    minutes = min(max(row.wanted_minutes, allowed.shortest), allowed.maximum)
     notes: list[dict[str, Any]] = []
     if minutes != row.wanted_minutes:
         code = "lowered" if minutes < row.wanted_minutes else "raised"
@@ -80,7 +81,7 @@ def plan_episode(payload: dict[str, Any]) -> Commit:
     notes += [{"code": "misquoted", "document": name} for name in poor]
     ranked = rank(usable, kinds, fit)
     together = [(one.a, one.b) for one in conflicts if settled[one.a, one.b] in (None, "both")]
-    reply, names = _ask(row, ranked, minutes, together)
+    reply, names = _ask(row, usable, ranked, minutes, together)
     planned = _checked_titles(make_right(reply, names, ranked, minutes, together), texts)
     title = _title(reply.title.strip(), planned, texts) or row.goal
     unsupported = [line.strip()[:300] for line in reply.not_supported if line.strip()][:10]
@@ -90,8 +91,8 @@ def plan_episode(payload: dict[str, Any]) -> Commit:
             return
         for one in [] if found else conflicts:
             _save_conflict(connection, version, one, settled[one.a, one.b])
-        outline = {
-            "wish": (row.outline or {}).get("wish"),
+        outline: dict[str, Any] = {
+            "wish": earlier.get("wish"),
             "not_supported": unsupported,
             "notes": notes,
         }
@@ -133,22 +134,26 @@ def _do_not_fit(connection: Connection, payload: dict[str, Any], limit: dict[str
 
 
 def _ask(
-    row: Any, ranked: Sequence[Idea], minutes: int, together: Sequence[tuple[UUID, UUID]]
+    row: Any,
+    usable: Sequence[Idea],
+    ranked: Sequence[Idea],
+    minutes: int,
+    together: Sequence[tuple[UUID, UUID]],
 ) -> tuple[OutlineReply, dict[str, Idea]]:
     room = room_for(minutes)
     must = sum(idea.must_keep for idea in ranked)
-    offered = ranked[: max(must, int(room * CHOICE))]
+    best = {idea.id for idea in ranked[: max(must, int(room * CHOICE))]}
     # In reading order, so that claims that belong together stand together.
-    offered = sorted(offered, key=lambda i: (str(i.claim.document_version_id), i.claim.position))
+    offered = [idea for idea in usable if idea.id in best]
     names = {f"c{number}": idea for number, idea in enumerate(offered, 1)}
     short = {idea.id: name for name, idea in names.items()}
-    chosen = choices()
-    data = {
+    chosen, earlier = choices(), dict[str, Any](row.outline or {})
+    data: dict[str, Any] = {
         "goal": row.goal,
         "persona": chosen.personas[row.persona].about,
         "format": chosen.formats[row.template].shape,
         "request": row.request,
-        "note": (row.outline or {}).get("wish"),
+        "note": earlier.get("wish"),
         "chapters": chapters_for(minutes),
         "room": room,
         "claims": [
@@ -343,7 +348,13 @@ def coverage(connection: Connection, version: UUID) -> list[dict[str, Any]]:
     rows: dict[tuple[str, str | None], dict[str, Any]] = {}
     for idea in read_ledger(connection, version):
         place = (idea.claim.document, idea.claim.heading)
-        empty = {"document": place[0], "heading": place[1], "found": 0, "used": 0, "left_out": []}
+        empty: dict[str, Any] = {
+            "document": place[0],
+            "heading": place[1],
+            "found": 0,
+            "used": 0,
+            "left_out": [],
+        }
         row = rows.setdefault(place, empty)
         row["found"] += 1
         if idea.chapter is None:

@@ -53,7 +53,7 @@ How they sound
 - A line is one to three sentences, 25 to 65 words in all. The hosts take turns.
 - Write about `words` words. Go on from `before`, and do not repeat it.
 - The hosts have no names, and claim no experience of their own.
-- Do not greet the listener, except in the first chapter, and do not say goodbye, except in the last.
+- Do not greet the listener, except in the first chapter. Say goodbye only in the last.
 
 How it is written
 - A voice reads this aloud. Write "5 to 10 million dollars", not "$5-10M". No symbols, brackets,

@@ -12,9 +12,10 @@ from sqlalchemy import Connection, Engine, create_engine, text
 
 from api import database, storage
 from api.access import test_users
+from api.models import settings as models
 from api.speech import audio
 from api.speech import settings as speech
-from api.tests import listening
+from api.tests import listening, making
 from api.tests.api_client import PASSWORD, client
 
 
@@ -94,3 +95,12 @@ def studio(people: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
 def player(studio: Engine) -> listening.Player:
     """Ana, with her own copy of the first sample episode."""
     return listening.Player(client("ana"), studio, listening.publish(studio)).open()
+
+
+@pytest.fixture
+def maker(studio: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[making.Maker]:
+    """Ana in Studio, with canned replies in place of a model."""
+    monkeypatch.setenv("MODEL_PROVIDER", "fake")
+    models.model.cache_clear()
+    yield making.Maker(client("ana"), studio)
+    models.model.cache_clear()

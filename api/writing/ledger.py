@@ -70,7 +70,7 @@ def read_ledger(connection: Connection, version: UUID) -> list[Idea]:
     query = "select * from planned_claim where episode_version_id = :id"
     rows = {row.claim_id: row for row in connection.execute(text(query), {"id": version})}
     versions = [one.id for one in documents(connection, version)]
-    found = [claim for claim in read_claims(connection, versions) if claim.id in rows]
+    found = read_claims(connection, versions, planned=version)
     same: dict[UUID, list[Claim]] = {}
     for claim in found:
         if key := rows[claim.id].same_as:

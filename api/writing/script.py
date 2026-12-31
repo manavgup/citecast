@@ -15,6 +15,7 @@ from sqlalchemy import Connection, text
 from api.database import engine
 from api.models.ask import ask
 from api.models.contract import RefusedError
+from api.models.fake import REPLIES
 from api.playback.answers import save_segments
 from api.playback.model import Segment
 from api.playback.model import Sentence as Spoken
@@ -100,6 +101,8 @@ class Task:
 def write_chapter(payload: dict[str, Any]) -> Commit:
     version = UUID(payload["episode_version_id"])
     with engine().connect() as connection:
+        if not _may_write(connection, version):
+            return lambda _: None
         task = read_task(connection, version, payload["chapter"])
     try:
         written = write(task)
@@ -110,12 +113,21 @@ def write_chapter(payload: dict[str, Any]) -> Commit:
         return partial(_ask_a_person, payload)
 
     def commit(connection: Connection) -> None:
-        if making.held(connection, payload) is None:
+        if making.held(connection, payload) is None or _is_written(connection, version, task):
             return
         _save(connection, version, task, written)
         making.go_on(connection, version)
 
     return commit
+
+
+def _may_write(connection: Connection, version: UUID) -> bool:
+    """Nothing is written before a person approves the outline, whoever queued the job."""
+    query = """
+        select 1 from making m join approval a on a.episode_version_id = m.episode_version_id
+        where m.episode_version_id = :id and m.step = 'chapters' and a.kind = 'outline' limit 1
+    """
+    return connection.execute(text(query), {"id": version}).first() is not None
 
 
 def _ask_a_person(payload: dict[str, Any], connection: Connection) -> None:
@@ -262,8 +274,8 @@ def _settle_all(
     task: Task, drafts: Sequence[Draft], before: Sequence[Written] = ()
 ) -> list[Written]:
     sources = {name: idea.source for name, idea in task.ideas.items()}
-    others = [set(_stated(task.own, one.settled.line)) for one in _kept(before)]
-    states = [set(_stated(task.own, one.line)) for one in drafts]
+    others = [set(stated(task.own, one.settled.line)) for one in _kept(before)]
+    states = [set(stated(task.own, one.line)) for one in drafts]
 
     def settled(number: int) -> Written:
         elsewhere = set[str]().union(*others, *states[:number], *states[number + 1 :])
@@ -283,7 +295,7 @@ def _cited(line: Iterable[Sentence]) -> list[str]:
     return list(dict.fromkeys(name for sentence in line for name in sentence.cites))
 
 
-def _stated(ideas: Mapping[str, Idea], line: Iterable[Sentence]) -> list[str]:
+def stated(ideas: Mapping[str, Idea], line: Iterable[Sentence]) -> list[str]:
     """The claims that it says something about. Naming the ID alone is not enough."""
     line = list(line)
     return [
@@ -296,8 +308,8 @@ def _stated(ideas: Mapping[str, Idea], line: Iterable[Sentence]) -> list[str]:
 
 
 def _missing(task: Task, written: Sequence[Written]) -> list[str]:
-    stated = {name for one in _kept(written) for name in _stated(task.own, one.settled.line)}
-    return [name for name in task.own if name not in stated]
+    there = {name for one in _kept(written) for name in stated(task.own, one.settled.line)}
+    return [name for name in task.own if name not in there]
 
 
 def _add(written: Sequence[Written], more: Sequence[Written]) -> list[Written]:
@@ -310,6 +322,11 @@ def _add(written: Sequence[Written], more: Sequence[Written]) -> list[Written]:
 
 
 # Saving
+
+
+def _is_written(connection: Connection, version: UUID, task: Task) -> bool:
+    now = making.chapters(connection, version)
+    return any(one.number == task.number and one.lines for one in now)
 
 
 def segment(speaker: str, line: Sequence[Sentence], ideas: Mapping[str, Idea]) -> Segment:
@@ -343,14 +360,14 @@ def problems_json(problems: Iterable[Problem], warnings: Iterable[Problem]) -> s
     return json.dumps([*(row(p, False) for p in problems), *(row(w, True) for w in warnings)])
 
 
-def suggestion_json(line: Sequence[Sentence] | None, ideas: Mapping[str, Idea]) -> str | None:
+def suggestion_json(
+    line: Sequence[Sentence] | None, quotes: Mapping[str, Sequence[str]]
+) -> str | None:
+    """In the form in which an edit is sent, so that it can be taken as it is."""
     if line is None:
         return None
     return json.dumps(
-        [
-            {"text": s.text, "citations": [q for name in s.cites for q in ideas[name].quotes]}
-            for s in line
-        ]
+        [{"text": s.text, "citations": [q for name in s.cites for q in quotes[name]]} for s in line]
     )
 
 
@@ -401,8 +418,8 @@ def _save(connection: Connection, version: UUID, task: Task, written: Sequence[W
             codes = ", ".join(dict.fromkeys(p.code for p in done.checked.problems)) or "repeated"
             cut(connection, version, line.id, task.number, codes)
             continue
-        claims = [ideas[name].id for name in _stated(ideas, done.line)]
-        suggestion = suggestion_json(done.suggestion, ideas)
+        claims = [ideas[name].id for name in stated(ideas, done.line)]
+        suggestion = suggestion_json(done.suggestion, {n: i.quotes for n, i in ideas.items()})
         save_check(connection, line.id, done.result, claims, problems, suggestion)
         rows.append(line)
     _append(connection, version, task.number, rows)
@@ -452,7 +469,7 @@ def _append(connection: Connection, version: UUID, chapter: int, lines: Sequence
 
 
 def update_ledger(connection: Connection, version: UUID) -> None:
-    """The line that explains each claim: the first one in the claim's own chapter that states it."""
+    """The line that explains each claim: the first in the claim's own chapter that states it."""
     connection.execute(
         text("""
             update planned_claim p set used_in = (
@@ -466,3 +483,42 @@ def update_ledger(connection: Connection, version: UUID) -> None:
         """),
         {"id": version},
     )
+
+
+# The fake model
+
+LINKS = (
+    "What do the documents say next?",
+    "Let us go to the next point.",
+    "Can you say that one slowly?",
+    "And what follows from there?",
+    "Good, here is the next one.",
+    "Let us stay with this for a moment.",
+)
+
+
+def _fake(data: dict[str, Any]) -> dict[str, Any]:
+    """Reads the claims out, with links between them until the chapter has its length."""
+    lines: list[dict[str, Any]] = []
+    claims: list[dict[str, Any]] = data["claims"]
+    size = data["words"] / max(1, len(claims))
+    link = data["number"]
+    for claim in claims:
+        said: list[str] = [claim["statement"]]
+        said += [f"This applies too: {c}." for c in claim["conditions"] if c not in said[0]]
+        # Every condition that is not in the statement is said after it.
+        asks: list[str] = []
+        while sum(len(one.split()) for one in [*said, *asks]) < size:
+            asks.append(LINKS[link % len(LINKS)])
+            link += 1
+        half = (len(asks) + 1) // 2
+        if asks[:half]:
+            lines.append({"speaker": "host_b", "sentences": [{"text": one} for one in asks[:half]]})
+        sentences: list[dict[str, Any]] = [{"text": one, "claims": [claim["id"]]} for one in said]
+        # The words after a claim are its host's own, so that lines are not very short.
+        sentences += [{"text": one} for one in asks[half:]]
+        lines.append({"speaker": "host_a", "sentences": sentences})
+    return {"lines": lines}
+
+
+REPLIES["chapter"] = _fake

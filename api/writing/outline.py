@@ -5,15 +5,18 @@ Everything here is plain functions, with no database and no model.
 
 import itertools
 import math
+from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
 
+from api.models.fake import REPLIES
 from api.writing.ledger import Idea, nearest
 
-MINUTES_PER_CLAIM = 0.3
+MINUTES_PER_CLAIM = 0.3  # as in limits.py
 SHORTEST_CHAPTER, LONGEST_CHAPTER, USUAL_CHAPTER = 5, 8, 6.5
 LONGEST_EPISODE = 60
 # The model chooses from more claims than there is room for.
@@ -172,3 +175,23 @@ def share_out(minutes: Sequence[float]) -> list[int]:
         if max(sizes) <= LONGEST_EPISODE + 1e-9 or parts == len(minutes):
             return [b - a for a, b in itertools.pairwise(ends)]
         parts += 1
+
+
+def _fake(data: dict[str, Any]) -> dict[str, Any]:
+    """The rules and the first claims, in reading order, in chapters of the same size."""
+    claims, count = data["claims"], data["chapters"]
+    must = [one for one in claims if one["must_keep"]]
+    others = [one for one in claims if not one["must_keep"]][: max(0, data["room"] - len(must))]
+    chosen = [one for one in claims if one in must or one in others]
+    size = math.ceil(len(chosen) / count)
+    chapters: list[dict[str, Any]] = []
+    for number in range(count):
+        group = chosen[number * size : (number + 1) * size]
+        headings = Counter(one["heading"] for one in group if one["heading"])
+        title = headings.most_common(1)[0][0] if headings else f"Chapter {number + 1}"
+        ids = [one["id"] for one in group]
+        chapters.append({"title": title, "serves_goal": "It covers this part.", "claims": ids})
+    return {"title": data["goal"], "chapters": chapters}
+
+
+REPLIES["outline"] = _fake

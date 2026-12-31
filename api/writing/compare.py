@@ -5,13 +5,14 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import batched, combinations
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
 
 from api.models.ask import ask
 from api.models.contract import BadReplyError
+from api.models.fake import REPLIES
 from api.writing import prompts
 from api.writing.claims import Claim
 from api.writing.ledger import Idea
@@ -113,7 +114,7 @@ def compare(claims: Sequence[Claim]) -> tuple[list[Idea], list[Disagreement]]:
 
     order = {claim.id: number for number, claim in enumerate(claims)}
     conflicts: list[tuple[Claim, Claim, str]] = []
-    for some in batched(pairs, AT_ONCE):
+    for some in batched(pairs, AT_ONCE, strict=False):
         for (a, b), found in zip(some, _judge(some), strict=True):
             if found.relation == "conflict":
                 conflicts.append((a, b, found.about.strip()))
@@ -135,3 +136,22 @@ def compare(claims: Sequence[Claim]) -> tuple[list[Idea], list[Disagreement]]:
             row = Disagreement(one.id, other.id, about, one.must_keep or other.must_keep)
             disagreements.setdefault(frozenset((one.id, other.id)), row)
     return list(ideas.values()), list(disagreements.values())
+
+
+def _fake(data: dict[str, Any]) -> dict[str, Any]:
+    """The same words are the same claim. The same words with another number are a conflict."""
+    pairs: list[dict[str, str]] = []
+    for pair in data["pairs"]:
+        a, b = (set(content_words(pair[side]["statement"])) for side in ("a", "b"))
+        numbers = [{word for word in words if word.isdecimal()} for words in (a, b)]
+        relation = "different"
+        if a == b:
+            relation = "same"
+        elif all(numbers) and numbers[0] != numbers[1] and a - numbers[0] == b - numbers[1]:
+            relation = "conflict"
+        about = "They give different numbers." if relation == "conflict" else ""
+        pairs.append({"id": pair["id"], "relation": relation, "about": about})
+    return {"pairs": pairs}
+
+
+REPLIES["compare"] = _fake

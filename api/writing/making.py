@@ -485,6 +485,41 @@ def fails_at_once(handler: Handler) -> Handler:
     return wrapped
 
 
+def save_pronunciation(
+    connection: Connection, collection: UUID, owner: UUID, word: str, say: str
+) -> None:
+    """Only lines with this word are voiced again, in every podcast that waits for it."""
+    connection.execute(
+        text("""
+            insert into pronunciation (collection_id, word, say, added_by)
+            values (:collection, :word, :say, :owner)
+            on conflict (collection_id, word) do update set say = excluded.say,
+              added_by = excluded.added_by
+        """),
+        {"collection": collection, "word": word, "say": say, "owner": owner},
+    )
+    query = """
+        select m.episode_version_id from making m
+        join episode_version v on v.id = m.episode_version_id and v.published_at is null
+        join episode e on e.id = v.episode_id
+        where e.collection_id = :id and m.step in ('chapters', 'finish', 'done') order by 1
+    """
+
+    def known(needs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        left: list[dict[str, Any]] = []
+        for need in needs:
+            words = [one for one in need.get("words", []) if one != word]
+            if need["kind"] != "words":
+                left.append(need)
+            elif words:
+                left.append(need | {"words": words})
+        return left
+
+    for version in connection.execute(text(query), {"id": collection}).scalars().all():
+        change_needs(connection, version, known)
+        go_on(connection, version)
+
+
 def look(connection: Connection, version: UUID) -> Any:
     """How it stands. Whoever looks also finds a job that used up its tries, and missing audio."""
     row = lock(connection, version)

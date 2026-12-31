@@ -339,8 +339,13 @@ def _save(connection: Connection, extraction: UUID, position: int, claim: Found)
 # --- reading them back
 
 
-def read_claims(connection: Connection, versions: Sequence[UUID]) -> list[Claim]:
-    """The claims that the present model found, in reading order. The caller checks the rights."""
+def read_claims(
+    connection: Connection, versions: Sequence[UUID], planned: UUID | None = None
+) -> list[Claim]:
+    """The claims that the present model found, in reading order. The caller checks the rights.
+
+    With `planned`, those in the plan of this episode version, whichever model found them.
+    """
     rows = connection.execute(
         text("""
             select c.id, e.document_version_id, d.name as document, p.id as passage_id,
@@ -350,10 +355,17 @@ def read_claims(connection: Connection, versions: Sequence[UUID]) -> list[Claim]
             join quote q on q.id = c.quote_id join passage p on p.id = q.passage_id
             join document_version v on v.id = e.document_version_id
             join document d on d.id = v.document_id
-            where e.document_version_id = any(:versions) and e.made_by = :made_by
+            where e.document_version_id = any(:versions) and case
+              when cast(:planned as uuid) is null then e.made_by = :made_by
+              else exists (select 1 from planned_claim l where l.claim_id = c.id
+                             and l.episode_version_id = :planned) end
             order by array_position(:versions, e.document_version_id), c.position
         """),
-        {"versions": list(versions), "made_by": _made_by()},
+        {
+            "versions": list(versions),
+            "made_by": None if planned else _made_by(),
+            "planned": planned,
+        },
     ).mappings()
     claims: list[Claim] = []
     for row in rows:

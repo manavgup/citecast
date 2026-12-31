@@ -15,7 +15,7 @@ from workers.queue import Pool, work_once
 TABLES = (
     "job, chapter_audio, listening_progress, audio_render, branch_event, playlist_item,"
     " question, branch, chapter, episode_version, segment_version, collection, document,"
-    " line_check"
+    " line_check, episode, making"
 )
 
 
