@@ -32,9 +32,7 @@ def test_the_app_is_put_back(tmp_path: Path, studio: str) -> None:
     log = tmp_path / "log"
     path = f"{tmp_path / 'bin'}:{os.environ['PATH']}"
     env = os.environ | {"PATH": path, "LOG": str(log), "STUDIO": studio, "MODEL_PROVIDER": "own"}
-    run = subprocess.Popen(
-        [make, "evidence"], cwd=tmp_path, env=env, start_new_session=True
-    )
+    run = subprocess.Popen([make, "evidence"], cwd=tmp_path, env=env, start_new_session=True)
     if studio == "waits":
         end = time.monotonic() + 15
         while not Path(f"{log}.studio").exists():
