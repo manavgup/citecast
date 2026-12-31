@@ -490,7 +490,8 @@ def check_edited(payload: dict[str, Any]) -> Commit:
     unknown: tuple[str, ...] = ()
     if not problems:
         try:
-            render(engine(), store(), segment, voices[segment.speaker_id], say)
+            voice = voices[segment.speaker_id]
+            render(engine(), store(), segment, voice, say, fallback=payload.get("fallback", False))
         except RejectedError as error:
             if not error.words:
                 raise

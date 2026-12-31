@@ -188,6 +188,7 @@ def main() -> None:
     os.environ |= {
         "SPEECH_PROVIDER": "fake",
         "MODEL_PROVIDER": "fake",
+        "ALLOW_TEST_MODEL": "yes",
         "FILE_SIGNING_KEY": "k" * 32,
         "TEST_USER_PASSWORD": PASSWORD,
         "FILES_DIR": tempfile.mkdtemp(prefix="whole-way-"),

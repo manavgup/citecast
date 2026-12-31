@@ -15,7 +15,7 @@ from api.documents.passages import SENTENCE_END
 from api.models.ask import ask
 from api.models.fake import REPLIES
 from api.speech.say import CannotSayError, say
-from api.writing.facts import known_names, names, numbers, words_of
+from api.writing.facts import known_names, names, numbers, words_of, wrong_numbers
 from api.writing.quotes import locate
 
 Code = Literal[
@@ -48,6 +48,7 @@ ADDRESS = re.compile(
     re.I,
 )
 NEGATIVE = re.compile(r"\b(not|never|no|nor|without|cannot)\b|n['’]t\b", re.I)
+MODAL = re.compile(r"\b(must|may|should|shall|will|can)(?:\s+(not|never))?\b", re.I)
 # Words that say nothing about which condition is meant.
 EMPTY = frozenset(
     "the and for are was were been being this that these those they them their there its with"
@@ -167,8 +168,7 @@ def check_in_code(
 def _facts(
     sentence: Sentence, cited: list[Source], known: frozenset[str]
 ) -> Iterable[tuple[str, str]]:
-    there = {fact.value for source in cited for fact in numbers(source.passage)}
-    said = [fact.shown for fact in numbers(sentence.text) if fact.value not in there]
+    said = wrong_numbers(sentence.text, [source.passage for source in cited])
     allowed: frozenset[str] = frozenset()
     for source in cited:
         allowed |= words_of(source.passage) | words_of(source.document)
@@ -176,11 +176,27 @@ def _facts(
     if sentence.cites:
         yield from (("number", shown) for shown in dict.fromkeys(said))
         yield from (("name", name) for name in dict.fromkeys(called))
+        yield from (("support", word) for word in _turned_round(sentence.text, cited))
         return
     strong = None if sentence.text.rstrip().endswith("?") else STRONG.search(sentence.text)
     words = [*said, *called, *([str(strong[0])] if strong else [])]
     for word in dict.fromkeys(words):
         yield "no_source", word
+
+
+def _turned_round(text: str, cited: list[Source]) -> Iterable[str]:
+    """ "Must share", where the source says "must not share"."""
+    for source in cited:
+        # With a condition, both can be right: "may not, unless approved" and "once approved, may".
+        if source.conditions:
+            continue
+        for verb, forbidden in MODAL.findall(source.quote):
+            if not forbidden:
+                continue
+            allowed = any(not no for word, no in MODAL.findall(source.quote) if word == verb)
+            said = [no for word, no in MODAL.findall(text) if word.lower() == verb.lower()]
+            if said and not any(said) and not allowed and not NEGATIVE.search(text):
+                yield f"{verb} {forbidden}"
 
 
 def _cannot_say(words: str, pronunciations: Mapping[str, str]) -> str:
@@ -248,6 +264,14 @@ def _judge(line: Line, sources: Sources, seconds: float) -> Checked:
     data = {"line": whole, "sentences": asked}
     told = {one.id: one for one in ask("support", SUPPORT_RULES, data, Judged, seconds).sentences}
 
+    def near(name: str) -> str:
+        """The sentences about a source, and those right after them that are about nothing else."""
+        return " ".join(
+            one.text
+            for number, one in enumerate(line)
+            if name in one.cites or (number and name in line[number - 1].cites and not one.cites)
+        )
+
     problems: list[Problem] = []
     for number, sentence in enumerate(line):
         one = told.get(f"s{number}") or SentenceJudged(id="")
@@ -260,7 +284,8 @@ def _judge(line: Line, sources: Sources, seconds: float) -> Checked:
     for key, (number, source, condition) in conditions.items():
         replies = [c for one in told.values() for c in one.conditions if c.id == key]
         excuse = next((c.not_needed_because for c in replies if c.not_needed_because), "")
-        if any(_states(c.words or "", condition, source, whole) for c in replies):
+        said = near(key.rpartition(".")[0])
+        if any(_states(c.words or "", condition, source, said) for c in replies):
             continue
         if excuse and not condition.must_keep:
             warnings.append(Problem(number, "not_needed", f"{condition.text}: {excuse}"[:300]))
@@ -275,10 +300,10 @@ def _states(words: str, condition: Condition, source: Source, line: str) -> bool
     A word that the rest of the claim also has proves nothing: "all changes need approval" shares
     "changes" with "unless the change is pre-approved", and hides it.
     """
+    if not words.strip() or locate(words, line) is None:
+        return False
     if locate(condition.text, line) is not None:
         return True
-    if locate(words, line) is None:
-        return False
     place = locate(condition.text, source.quote)
     rest = source.quote[: place[0]] + source.quote[place[1] :] if place else source.quote
     return bool((_content(condition.text) - _content(rest)) & _content(words))

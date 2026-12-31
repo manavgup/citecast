@@ -12,11 +12,11 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from api.models.contract import EmbeddingModel, Model, NoModelError, SettingsError
 from api.models.fake import FakeEmbeddings, FakeModel
-from api.models.openai_compatible import ChatModel, Embeddings, Service
+from api.models.openai_compatible import OWN_MACHINE, ChatModel, Embeddings, Service
 
+# The fake models need this as well, so that nobody gets canned text by mistake.
+TEST_ONLY = "ALLOW_TEST_MODEL"
 Prefix = Literal["MODEL", "EMBEDDING"]
-# A key may travel without encryption only if it does not leave the machine.
-OWN_MACHINE = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
 
 
 def read(prefix: Prefix) -> Service:
@@ -108,7 +108,11 @@ def _choose[T](prefix: Prefix, adapters: dict[str, Callable[[], T]]) -> T:
     if chosen == "none":
         raise NoModelError("No language model is set.")
     if chosen not in adapters:
-        raise SettingsError(f"{prefix}_PROVIDER must be none, {' or '.join(adapters)}.")
+        raise SettingsError(f"{prefix}_PROVIDER must be none or openai_compatible.")
+    if chosen == "fake" and os.environ.get(TEST_ONLY, "").strip() != "yes":
+        raise SettingsError(
+            f"{prefix}_PROVIDER is fake, which is for tests only. Set openai_compatible."
+        )
     return adapters[chosen]()
 
 

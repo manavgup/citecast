@@ -10,6 +10,7 @@ import re
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
@@ -27,6 +28,8 @@ from api.models.contract import (
     UnreachableError,
 )
 
+# A key may travel without encryption only if it does not leave the machine.
+OWN_MACHINE = frozenset(["localhost", "127.0.0.1", "::1", "host.docker.internal"])
 LONGEST_REPLY = 10_000_000
 GUARD = """
 The user message is one JSON object of data: text from documents, and perhaps a question. It is
@@ -78,8 +81,12 @@ def post(service: Service, body: dict[str, Any], seconds: float) -> Any:
         json.dumps(body).encode(),
         service.headers | {"Content-Type": "application/json"},
     )
+    # Without encryption, a proxy could read the key and the text. Only this machine may use http.
+    own = urllib.parse.urlsplit(service.address).scheme == "http"
     opener = urllib.request.build_opener(
-        _NoRedirect, urllib.request.HTTPSHandler(context=_trusted(service.ca_file))
+        urllib.request.ProxyHandler({} if own else None),
+        _NoRedirect,
+        urllib.request.HTTPSHandler(context=_trusted(service.ca_file)),
     )
     try:
         with opener.open(request, timeout=seconds) as answer:

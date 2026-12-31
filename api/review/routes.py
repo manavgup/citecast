@@ -120,6 +120,19 @@ def approve_chapter(version: UUID, number: int, listener: Listener) -> dict[str,
     return {"approved": _review(version, listener, lambda c, e: lines.approve_rest(c, e, number))}
 
 
+@router.delete("/episode-versions/{version}/chapters/{number}", status_code=204)
+def remove_chapter(version: UUID, number: int, listener: Listener) -> None:
+    """Only one that the model refused. Whoever removes it approves the shorter outline."""
+
+    def remove(connection: Connection) -> None:
+        episode = open_version(connection, version, listener, owner_only=True)
+        plan.remove_refused(
+            connection, version, number, lambda: approvals.approve_shorter(connection, episode)
+        )
+
+    _do(remove)
+
+
 @router.post("/conflicts/{key}", status_code=204)
 def settle(key: UUID, body: Settle, listener: Listener) -> None:
     def choose(connection: Connection) -> None:

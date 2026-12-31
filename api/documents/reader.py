@@ -17,6 +17,7 @@ from api.documents.passages import LeftOut, Passage, usable_words
 VERSION = "1"
 LARGEST = 50_000_000
 SECONDS = 300
+MOST_WORDS = 500_000  # about 1,000 full pages. A small file can hold millions
 FEWEST_WORDS = 20
 TOP = Path(__file__).resolve().parents[2]
 
@@ -99,6 +100,8 @@ def read(kind: Kind, data: bytes, seconds: float = SECONDS) -> Read:
     kept = tuple(Passage(**one.model_dump()) for one in found.passages)
     missing = tuple(one.model_dump() for one in found.missing)
     problem = found.problem
+    if problem is None and sum(len(one.text.split()) for one in kept) > MOST_WORDS:
+        problem = "too_large"
     if problem is None and usable_words(kept) < FEWEST_WORDS:
         problem = "no_text" if missing and not kept else "too_little"
     if problem:

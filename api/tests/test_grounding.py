@@ -16,7 +16,7 @@ from api.models.fake import REPLIES, FakeModel
 from api.speech import settings as speech
 from api.tests import handbook
 from api.tests.rules import RULES, Rule
-from api.writing import checks
+from api.writing import checks, facts
 from api.writing.checks import Condition, Problem, Sentence, Source, check_in_code, settle
 from api.writing.claims import ClaimReply, ConditionReply, confirm
 from api.writing.limits import limits, usable_words, used_by
@@ -524,3 +524,45 @@ def test_repeated_text_counts_once_and_a_persona_never_loses_a_rule() -> None:
     engineering = ["technical_detail", "step"]
     assert used_by(engineering, "step", False) and not used_by(engineering, "outcome", False)
     assert used_by(engineering, "outcome", True)
+
+
+@pytest.mark.proves("T-GRD-03")
+@pytest.mark.parametrize(
+    ("passage", "text"),
+    [
+        ("A change needs two approvers.", "A change needs one approver."),
+        ("Costs rose 3 percent.", "Costs rose 3 percentage points."),
+        ("Costs rose 3 percentage points.", "Costs rose 3 percent."),
+        ("The rate rose 50 basis points.", "The rate rose 50 percent."),
+        ("Growth was -5% in 2025.", "Growth was 5% in 2025."),
+        ("Result: ($4.2 million).", "The result was $4.2 million."),
+        ("Report it within 72 hours.", "Report it within 72 days."),
+        ("Keep it for at least 30 days.", "Keep it for at most 30 days."),
+        ("Keep it for no more than 30 days.", "Keep it for more than 30 days."),
+        ("Profit rose in the second quarter.", "Profit rose in the third quarter."),
+        ("Profit rose in Q2.", "Profit rose in the third quarter."),
+    ],
+)
+def test_a_number_that_means_something_else_is_wrong(passage: str, text: str) -> None:
+    assert facts.wrong_numbers(text, [passage])
+
+
+@pytest.mark.proves("T-GRD-03")
+@pytest.mark.parametrize(
+    ("passage", "text"),
+    [
+        ("A change needs two approvers.", "One of them can be a manager."),
+        ("Two teams share one owner.", "One owner looks after both teams."),
+        ("Growth was -5% in 2025.", "It fell by 5% in 2025."),
+        ("Sales fell 5% in 2025.", "Growth was -5% in 2025."),
+        ("Net loss: ($4.2 million).", "The loss was $4.2 million."),
+        ("There is a 72-hour limit.", "Report it within 72 hours."),
+        ("Wait 5 to 10 days.", "Wait between 5 and 10 days."),
+        ("Keep it for at least 30 days.", "Keep it for 30 days or more, so at least 30 days."),
+        ("Costs rose 3 percentage points.", "Costs rose three percentage points."),
+        ("Profit rose in Q2.", "Profit rose in the second quarter."),
+        ("See lines 5-10.", "See lines 5 to 10."),
+    ],
+)
+def test_the_same_number_said_another_way_is_right(passage: str, text: str) -> None:
+    assert facts.wrong_numbers(text, [passage]) == []

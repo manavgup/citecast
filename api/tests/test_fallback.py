@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from api.episodes import sample
+from api.models import settings as models
 from api.playback.playlist import read_items
 from api.speech import settings
 from api.speech.audio_jobs import queue_episode
@@ -28,6 +29,7 @@ from api.storage import store
 from api.tests import speech_server
 from api.tests.api_client import client
 from api.tests.listening import Player, drain
+from api.tests.making import Maker, manual
 from workers.queue import take_job
 
 SERVER, TONES = "openai_compatible", "fake"
@@ -368,3 +370,28 @@ def test_a_fallback_must_be_another_engine_with_the_same_voices() -> None:
         settings.read(found | {"voices": voices}, TONES, SERVER)
     with pytest.raises(RejectedError):
         OpenAICompatibleProvider(()).synthesize(SpeechRequest("Hello.", "am_michael"))
+
+
+@pytest.mark.proves("M4.10")
+def test_a_podcast_from_documents_uses_the_fallback_for_chapters_and_edits(
+    making: Studio, server: speech_server.SpeechServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MODEL_PROVIDER", "fake")
+    models.model.cache_clear()
+    making.use(SERVER, TONES)
+    server.lines = 0  # The first engine never answers.
+    maker = Maker(client("ana"), making.engine)
+    maker.add(manual(60))
+    maker.start()
+    making.work()
+    maker.approve("outline")
+    making.work()
+    assert maker.making["status"] == "ready", maker.making["needs"]
+    assert {row.provider for row in making.rows("select provider from chapter_audio")} == {TONES}
+    line = next(one for one in maker.lines if not one["factual"] and not one["fixed"])
+    words: dict[str, Any] = {"text": "Here is the next thing to look at.", "citations": []}
+    maker.do(f"lines/{line['id']}", {"sentences": [words]}, method="PUT", status=202)
+    making.work()
+    assert maker.making["status"] == "ready", maker.making["needs"]
+    assert "Here is the next thing to look at." in [maker.text(one) for one in maker.lines]
+    models.model.cache_clear()

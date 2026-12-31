@@ -82,7 +82,7 @@ A line is one speaker's turn. Each sentence is checked, then the line as a whole
 | Code | A sentence fails if |
 | --- | --- |
 | `no_source` | It cites an ID that was not offered, or a connecting sentence has a number, date, proper name, or a word such as "must" or "never" |
-| `number` | A number, amount, percentage or date in it is not in a cited passage. "$1.2M", "1.2 million dollars" and "one point two million dollars" are equal. Rounding is not |
+| `number` | A number, amount, percentage or date in it is not in a cited passage. "$1.2M", "1.2 million dollars" and "one point two million dollars" are equal. Rounding is not. So are a changed sign, a percentage point said as a percent, another unit of time, "at most" for "at least", another quarter, and "one" for "two" of the same thing. Two numbers that changed places, or one end of a range, are left to the judge |
 | `name` | A proper name or an acronym in it is not in a cited passage or a document's name |
 | `address` | It holds a web or mail address. Hosts never read one aloud |
 | `condition` | A cited claim has a condition, and the judge neither showed which words state it nor gave an accepted reason to leave it out |

@@ -21,7 +21,9 @@ from api.playback.routes import playlist_of
 from api.review import studio
 from api.review.access import open_version, own_episode, withdraw
 from api.speech import settings as speech
+from api.speech.catalogue import hear_word
 from api.speech.say import core
+from api.storage import store
 from api.writing import making, plan
 from api.writing.choices import VOICES, choices
 from api.writing.making import NotAllowedError, Wishes
@@ -81,6 +83,10 @@ class Again(Strict):
 class Pronunciation(Strict):
     word: Annotated[Words, Field(min_length=1, max_length=100)]
     say: Annotated[Words, Field(min_length=1, max_length=200)]
+
+
+class HearWord(Pronunciation):
+    voice: str = VOICES["host_a"]
 
 
 class Search(Strict):
@@ -248,12 +254,27 @@ def carry_on(version: UUID, listener: Listener) -> None:
     _change(version, listener, lambda c: making.carry_on(c, version))
 
 
-@router.put("/collections/{collection}/pronunciations", status_code=204)
-def pronounce(collection: UUID, body: Pronunciation, listener: Listener) -> None:
+def _sayable(body: Pronunciation) -> None:
     if len(body.word.split()) != 1 or core(body.word) != body.word:
         raise no("one_word")
     if not RESPELLED.fullmatch(body.say):
         raise no("plain_words")
+
+
+@router.post("/pronunciations/listen")
+def listen_to(body: HearWord, listener: Listener) -> dict[str, Any]:
+    """Asked again until it is no longer `making`. Nothing is saved for the podcast."""
+    _sayable(body)
+    if body.voice not in speech.settings().voices:
+        raise no("voice_not_offered")
+    with engine().begin() as connection:
+        state, file = hear_word(connection, body.word, body.say, body.voice)
+    return {"state": state, "url": file and store().address(file, listener)}
+
+
+@router.put("/collections/{collection}/pronunciations", status_code=204)
+def pronounce(collection: UUID, body: Pronunciation, listener: Listener) -> None:
+    _sayable(body)
     try:
         with engine().begin() as connection:
             own_collection(connection, collection, listener)

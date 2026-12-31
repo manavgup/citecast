@@ -138,6 +138,11 @@ def save(
     )
 
 
+def approve_shorter(connection: Connection, episode: Open) -> None:
+    content = outline_hash(connection, episode.version)
+    save(connection, episode.version, "outline", episode.person, content)
+
+
 def _copy_outline_approval(connection: Connection, version: UUID, first: UUID) -> None:
     """One approval counts for every part of a series, with the same person and time."""
     connection.execute(
@@ -170,6 +175,8 @@ def _outline(connection: Connection, episode: Open, row: Any) -> None:
 def _script(connection: Connection, episode: Open, row: Any) -> None:
     if row.status != "ready":
         raise NotAllowedError("not_ready", needs=row.needs)
+    if making.unchecked(connection, episode.version):
+        raise NotAllowedError("being_checked")
     query = """
         select segment_version_id from line_review
         where episode_version_id = :id and reviewer_id = :person
@@ -213,6 +220,8 @@ def _publish(connection: Connection, episode: Open, audience: Audience) -> None:
     row = making.lock(connection, version)
     if row.status != "ready":
         raise NotAllowedError("not_ready", needs=row.needs)
+    if making.unchecked(connection, version):
+        raise NotAllowedError("being_checked")
     query = "select publication_gap(:id)"
     gap = connection.execute(text(query), {"id": version}).scalar_one()
     if gap not in (None, "approval"):  # this approval is the one that is missing
@@ -227,11 +236,13 @@ def label(connection: Connection, version: UUID) -> str | None:
               select array[l.name, a.created_at::date::text]
               from approval a join listener l on l.id = a.approver_id
               where a.episode_version_id = v.id and a.kind = 'script'
+                and a.content_hash = :script
                 and a.approver_id <> e.owner_id order by a.created_at desc limit 1) as other
             from episode_version v join episode e on e.id = v.episode_id
             where v.id = :id and v.published_at is not null
         """),
-        {"id": version},
+        # Only an approval of these words counts, not one of an earlier wording.
+        {"id": version, "script": script_hash(connection, version)},
     ).one_or_none()
     if row is None:
         return None
