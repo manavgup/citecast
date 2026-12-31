@@ -105,10 +105,10 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 
 ## M5. Player state, without screens
 
-- [ ] **M5.1** Timeline: position to time and back, original and added length. *Check:* T-PLY-04.
-- [ ] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
+- [x] **M5.1** Timeline: position to time and back, original and added length. *Check:* T-PLY-04.
+- [x] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
 - [ ] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing.
-- [ ] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
+- [x] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
 - [ ] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
 - [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.
 - [ ] **M5.7** Voice change and original or personal copy. *Check:* T-PLY-13; the place is kept after 20 changes.

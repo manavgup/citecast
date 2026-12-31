@@ -36,7 +36,8 @@ const problems = [];
 let number = 0;
 
 for (const { name, who, ...size } of SIZES) {
-  const page = await browser.newPage({ ...size, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ ...size, deviceScaleFactor: 2 });
+  const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
   page.on("console", (message) => {
@@ -121,6 +122,12 @@ for (const { name, who, ...size } of SIZES) {
   const script = await sentences();
   const length = await total();
 
+  // The same person, with the episode open somewhere else.
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.locator(".turn").first().waitFor();
+  await page.bringToFront();
+
   await ask(QUESTION);
   await page.getByText("Your question is next").waitFor();
   const asked = await page.locator(".turn.now .said").innerText();
@@ -137,6 +144,10 @@ for (const { name, who, ...size } of SIZES) {
   assert.ok(await button("Pause").isVisible(), "It plays on");
   await picture("The slide behind a line");
   await button("Close").click();
+
+  await other.locator(".answer").waitFor();
+  console.log(`${name}: the answer reached the other window by itself`);
+  await other.close();
 
   // The script goes on with the next sentence, by itself.
   await page.locator(".answer .turn.now").waitFor({ state: "detached" });
@@ -169,7 +180,7 @@ for (const { name, who, ...size } of SIZES) {
     "Removing it puts the script back",
   );
   console.log(`${name}: removed, and the episode is as it was`);
-  await page.close();
+  await context.close();
 }
 await browser.close();
 for (const problem of problems) console.error(problem);

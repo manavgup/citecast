@@ -65,7 +65,9 @@ export function playlist(asked: Asked[] = [], version = 1): Playlist {
   for (const [name, count] of Object.entries(counts)) {
     const chapter = name === "c" ? 2 : 1;
     let from = 0;
-    const cuts = asked.filter((q) => !q.parent && q.after[0] === name);
+    const cuts = asked
+      .filter((q) => !q.parent && q.after[0] === name)
+      .toSorted((a, b) => a.after[1] - b.after[1]);
     for (const one of cuts) {
       if (one.after[1] > from)
         items.push(item(name, [from, one.after[1]], count, { chapter }));
