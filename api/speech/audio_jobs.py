@@ -201,7 +201,8 @@ def voice_ahead(payload: dict[str, Any]) -> Commit:
 
     One line for each job, because questions use the same worker and must not wait for more.
     """
-    branch, number = UUID(payload["branch_id"]), payload["line"]
+    branch = UUID(payload["branch_id"])
+    number: int = payload["line"]
     with engine().connect() as connection:
         query = "select voices, episode_version_id from branch where id = :id"
         voices, version = connection.execute(text(query), {"id": branch}).one()
@@ -213,7 +214,7 @@ def voice_ahead(payload: dict[str, Any]) -> Commit:
         """
         place = connection.execute(text(query), {"id": branch}).scalar_one_or_none()
     first = next((n for n, line in enumerate(lines) if line.id == place), 0)
-    ahead: list[Segment] = lines[first : first + LINES_AHEAD]
+    ahead = lines[first : first + LINES_AHEAD]
     if number >= len(ahead):
         return lambda _: None
     try:
