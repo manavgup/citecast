@@ -26,6 +26,9 @@ from api.storage import FileStore
 log = logging.getLogger(__name__)
 
 
+LINE_MS = 5_000  # for each of two tries (ES-03 section 9)
+
+
 def respelled(connection: Connection, version: UUID) -> dict[str, str]:
     """How the owner of the documents says words that no engine knows (ES-06 section 7)."""
     query = """

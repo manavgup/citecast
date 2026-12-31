@@ -307,6 +307,17 @@ for (const { name, who, ...size } of SIZES) {
   await picture("A spoken question, answered");
   await pause();
 
+  // Every question has a mark that can be reached and chosen (T-PLY-11).
+  const marks = page.locator(".marks .button");
+  assert.ok((await marks.count()) >= 4);
+  for (const mark of await marks.all()) {
+    const [at] = (await mark.innerText()).split(" ");
+    await mark.click();
+    assert.equal(await page.locator(".controls .now").innerText(), at);
+  }
+  await page.locator(".marks").evaluate((row) => (row.scrollLeft = 0));
+  console.log(`${name}: ${await marks.count()} question marks, each chosen`);
+
   // From the press to the call that stops the sound (PLY-009).
   const times = [];
   for (let n = 0; n < 100; n++) {

@@ -184,6 +184,7 @@ function Player({
   const [cited, setCited] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
   const [sourceOpen, setSourceOpen] = useState(true);
+  const [asked, setAsked] = useState(false);
   const tabs = useRef<HTMLDivElement>(null);
   const [voices, setVoices] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -191,6 +192,11 @@ function Player({
   const chapter = timeline.chapters.find((c) => c.number === line?.chapter);
 
   usePlayerKeys(session);
+  useKeepFocus();
+  // Once: also if the listener leaves it, and comes back another day (T-PLY-19).
+  useEffect(() => {
+    if (now.newerOffer) rememberOffer(playlist.branch_id, now.newerOffer);
+  }, [now.newerOffer, playlist.branch_id]);
   useLockScreen(session, playlist.title, now.playing);
   useLookForNewer(session, !preview);
 
@@ -205,11 +211,19 @@ function Player({
   const passage = playlist.passages[cited ?? latest ?? ""];
   const showSource = Boolean(passage) && sourceOpen;
 
+  const closeSource = () => {
+    setSourceOpen(false);
+    setAsked(false);
+    // Opened again, it follows the voice.
+    setCited(null);
+  };
   useEffect(() => {
     // Escape belongs to what is on top.
     if (!showSource || voices || page) return;
     const hide = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSourceOpen(false);
+      const on = event.target;
+      const typing = on instanceof Element && on.closest("input, textarea");
+      if (event.key === "Escape" && !typing) closeSource();
     };
     window.addEventListener("keydown", hide);
     return () => window.removeEventListener("keydown", hide);
@@ -229,6 +243,17 @@ function Player({
       Voices
     </button>
   );
+
+  // With the question box, which is always on the screen. The top of the page is not.
+  const offer = now.newerOffer ? (
+    <NewVersionOffer
+      version={now.newerOffer}
+      onKeep={() => session.keepCopy()}
+      onOpen={() => {}}
+    />
+  ) : now.offer ? (
+    <PlaceOffer session={session} now={now} />
+  ) : null;
 
   return (
     <>
@@ -274,7 +299,10 @@ function Player({
           {!preview && voicesButton("button voices-head")}
           {passage && !sourceOpen && !voices && (
             <Button
-              onClick={() => setSourceOpen(true)}
+              onClick={() => {
+                setSourceOpen(true);
+                setAsked(true);
+              }}
               aria-controls="source-panel"
             >
               Show source
@@ -283,25 +311,6 @@ function Player({
         </div>
       </div>
       {playlist.test_model && <TestModel />}
-      {now.newerOffer && (
-        <div className="newer">
-          <NewVersionOffer
-            version={now.newerOffer}
-            onKeep={() => {
-              rememberOffer(playlist.branch_id, now.newerOffer ?? "");
-              session.keepCopy();
-            }}
-            onOpen={() =>
-              rememberOffer(playlist.branch_id, now.newerOffer ?? "")
-            }
-          />
-        </div>
-      )}
-      {now.offer && (
-        <div style={{ marginBottom: 18 }}>
-          <PlaceOffer session={session} now={now} />
-        </div>
-      )}
       <div className="deck">
         {preview && (
           <p className="preview-note between">
@@ -394,8 +403,9 @@ function Player({
           <SourcePanel
             passage={passage}
             chosen={cited !== null}
+            asked={asked || cited !== null}
             onOpen={() => setPage(passage.id)}
-            onClose={() => setSourceOpen(false)}
+            onClose={closeSource}
           />
         )}
       </div>
@@ -409,6 +419,7 @@ function Player({
           session={session}
           now={now}
           hideRemove={tab === "My questions"}
+          offer={offer}
         />
       )}
       <p className="quiet" style={{ margin: "4px 0 20px" }}>
@@ -445,6 +456,25 @@ function rememberOffer(branch: string, version: string) {
   } catch {
     // Storage is switched off. The offer still appears only once in this visit.
   }
+}
+
+/** A button that removes itself takes the keyboard's place with it. Then the play button gets it. */
+function useKeepFocus() {
+  const last = useRef<Element | null>(null);
+  useEffect(() => {
+    const into = (event: FocusEvent) =>
+      (last.current = event.target as Element);
+    window.addEventListener("focusin", into);
+    return () => window.removeEventListener("focusin", into);
+  }, []);
+  useEffect(() => {
+    if (!last.current || last.current.isConnected) return;
+    last.current = null;
+    if (document.activeElement !== document.body) return;
+    document
+      .querySelector<HTMLElement>(".controls .icon-button")
+      ?.focus({ preventScroll: true });
+  });
 }
 
 /** Publishing a new version does not change this copy, so the player looks for it. */

@@ -25,7 +25,8 @@ export function usePlayerKeys(session: Session) {
 
       if (event.key === " ") {
         // On a button, Space presses the button, as everywhere else.
-        if (on.closest("a, button, summary, [data-keys]")) return;
+        const slider = on.matches("input[type='range']");
+        if (!slider && on.closest("a, button, summary, [data-keys]")) return;
         event.preventDefault();
         session.toggle();
         return;

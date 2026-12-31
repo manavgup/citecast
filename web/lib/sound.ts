@@ -302,8 +302,8 @@ export class TwoElements implements Sound {
   }
 
   private watch = () => {
-    this.timer = 0;
-    this.frame = 0;
+    // Called from several places. Each would otherwise start one more loop.
+    this.cancelWatch();
     if (!this.playing) return;
     const time = this.now.currentTime;
     const last = this.runEnd();

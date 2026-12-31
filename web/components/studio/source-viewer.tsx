@@ -78,7 +78,12 @@ export function SourceViewer({
       className="viewer"
       aria-label="Source page"
       data-keys
-      onKeyDown={(event) => event.key === "Escape" && onClose()}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        // Not also what is under it.
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <div className="between">
         <h2 ref={title} tabIndex={-1}>

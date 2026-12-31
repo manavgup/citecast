@@ -8,12 +8,15 @@ import { Button, ButtonLink } from "./ui";
 export function SourcePanel({
   passage,
   chosen,
+  asked = chosen,
   onOpen,
   onClose,
 }: {
   passage: Passage;
-  /** The listener picked it. Otherwise it follows the voice, and a phone does not show it. */
+  /** The listener picked it. Otherwise it follows the voice. */
   chosen: boolean;
+  /** A phone shows it only if the listener asked for it. */
+  asked?: boolean;
   /** Opens the whole page. A hand-written sample has only the passage. */
   onOpen: () => void;
   onClose: () => void;
@@ -23,7 +26,7 @@ export function SourcePanel({
   return (
     <aside
       id="source-panel"
-      className={chosen ? "card source" : "card source auto"}
+      className={asked ? "card source" : "card source auto"}
       aria-label="Source"
     >
       <div className="between">

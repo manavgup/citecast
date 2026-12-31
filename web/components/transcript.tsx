@@ -124,10 +124,26 @@ export function Transcript({
     const keys = (event: globalThis.KeyboardEvent) => {
       if (["PageUp", "PageDown", "Home", "End"].includes(event.key)) away();
     };
+    // Reading on with Tab, or dragging the scroll bar.
+    let tabbed = false;
+    const key = (event: globalThis.KeyboardEvent) =>
+      (tabbed = event.key === "Tab");
+    const into = (event: FocusEvent) => {
+      if (tabbed && box.current?.contains(event.target as Node)) onScrollAway();
+    };
+    const bar = (event: MouseEvent) => {
+      if (event.target === document.documentElement) onScrollAway();
+    };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("focusin", into);
+    window.addEventListener("mousedown", bar);
     window.addEventListener("wheel", away, { passive: true });
     window.addEventListener("touchmove", away, { passive: true });
     window.addEventListener("keydown", keys);
     return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("focusin", into);
+      window.removeEventListener("mousedown", bar);
       window.removeEventListener("wheel", away);
       window.removeEventListener("touchmove", away);
       window.removeEventListener("keydown", keys);
@@ -300,7 +316,7 @@ const TurnView = memo(
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (on < 0) return;
       if (step) words[on + step]?.focus();
-      else if (event.key === "Enter") words[on]?.click();
+      else if (["Enter", " "].includes(event.key)) words[on]?.click();
       else return;
       event.preventDefault();
     };

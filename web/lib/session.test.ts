@@ -342,7 +342,7 @@ describe("asking while it plays [M5.4]", () => {
     expect(playing).toBe(false);
   });
 
-  test("a question from before the page was closed is still followed", async () => {
+  test("a question from before the page was closed is still followed [T-PLY-06]", async () => {
     const waiting = {
       ...playlist([], 1),
       questions: [question("q", "preparing")],
@@ -730,4 +730,16 @@ describe("answers from the documents", () => {
     await clock.pass(10);
     expect(session.read().playlist.asking).toBe("off");
   });
+});
+
+test("a look that finds nothing new leaves the page as it is [M6.18]", async () => {
+  const before = session.read().timeline;
+  server.playlist = JSON.parse(
+    JSON.stringify(playlist()).replaceAll("signature=1", "signature=2"),
+  ) as Playlist;
+  await session.look();
+  expect(session.read().timeline).toBe(before);
+  server.playlist.newer_version_id = "v2";
+  await session.look();
+  expect(session.read().newerOffer).toBe("v2");
 });

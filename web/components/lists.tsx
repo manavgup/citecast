@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import type { Session, Snapshot } from "@/lib/session";
 import { clock, findPosition, type Line } from "@/lib/timeline";
 import type { Question, QuestionState } from "@/lib/types";
@@ -121,26 +123,34 @@ export function RemoveWarning({
   followups: number;
 }) {
   const many = followups === 1 ? "follow-up" : "follow-ups";
+  const box = useRef<HTMLDivElement>(null);
+  // It can be far above the button that was pressed.
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: "center" });
+    box.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <Alert>
-      <div className="row">
-        <Tag tone="amber">Remove</Tag>
-        <b>Remove this question?</b>
-      </div>
-      <p>
-        Its {followups} {many} will be removed too. The podcast goes back to how
-        it was.
-      </p>
-      <div className="row">
-        <Button
-          variant="primary"
-          onClick={() => void session.remove(question, true)}
-        >
-          Remove all
-        </Button>
-        <Button onClick={() => session.dismiss()}>Keep</Button>
-      </div>
-    </Alert>
+    <div ref={box} tabIndex={-1}>
+      <Alert>
+        <div className="row">
+          <Tag tone="amber">Remove</Tag>
+          <b>Remove this question?</b>
+        </div>
+        <p>
+          Its {followups} {many} will be removed too. The podcast goes back to
+          how it was.
+        </p>
+        <div className="row">
+          <Button
+            variant="primary"
+            onClick={() => void session.remove(question, true)}
+          >
+            Remove all
+          </Button>
+          <Button onClick={() => session.dismiss()}>Keep</Button>
+        </div>
+      </Alert>
+    </div>
   );
 }
 

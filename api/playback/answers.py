@@ -18,14 +18,13 @@ from api.playback.playlist import read_segments
 from api.playback.questions import insert_answer, move
 from api.speech.audio_jobs import queue_voices
 from api.speech.contract import SpeechError, UnavailableError
-from api.speech.renders import render, respelled
+from api.speech.renders import LINE_MS, render, respelled
 from api.storage import store
 from workers.queue import Commit, add_job
 
 # Longer than a player waits before it carries on without the answer (ES-01 section 4). The job is
 # put off, so that it does not keep a worker from other listeners.
 SLOW_SECONDS = 10.0
-LINE_MS = 5_000  # for each of two tries (ES-03 section 9)
 NO_ANSWER = "no_prepared_answer"
 
 log = logging.getLogger(__name__)

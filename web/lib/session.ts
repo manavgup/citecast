@@ -136,6 +136,10 @@ export const realClock: Clock = {
   newId: () => crypto.randomUUID(),
 };
 
+/** Addresses have a new signature in each load. */
+const unsigned = (playlist: Playlist) =>
+  JSON.stringify(playlist).replace(/\?[^"]*signature=[^"]*/g, "");
+
 const samePlace = (a: Position, b: Position) =>
   a.segment_version_id === b.segment_version_id &&
   a.sentence_id === b.sentence_id &&
@@ -276,7 +280,7 @@ export class Session {
    */
   async look() {
     if (this.closed) return;
-    await this.reload().catch(() => {});
+    await this.reload(true).catch(() => {});
   }
 
   /** Stay on this copy. The offer is not shown again for this newer version. */
@@ -1113,7 +1117,7 @@ export class Session {
     if (!this.over()) await this.reload();
   }
 
-  private async reload() {
+  private async reload(onlyIfNew = false) {
     const load = ++this.loads;
     let playlist: Playlist;
     try {
@@ -1127,6 +1131,9 @@ export class Session {
     if (this.over() || load < this.loaded) return;
     if (playlist.version < this.snapshot.playlist.version) return;
     this.loaded = load;
+    // Laying the same lines again would move the page under somebody who reads.
+    if (onlyIfNew && unsigned(playlist) === unsigned(this.snapshot.playlist))
+      return;
     this.lay(playlist, this.snapshot.original);
     // An answer that was removed can no longer be played.
     this.drop(

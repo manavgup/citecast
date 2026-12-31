@@ -23,7 +23,7 @@ from api.speech.contract import (
     SpeechError,
     UnavailableError,
 )
-from api.speech.renders import render, respelled, without_audio
+from api.speech.renders import LINE_MS, render, respelled, without_audio
 from api.speech.settings import settings
 from api.storage import store
 from workers.queue import Commit, Job, add_job, key_after_failures
@@ -207,7 +207,9 @@ def voice_ahead(payload: dict[str, Any]) -> Commit:
         query = "select voices, episode_version_id from branch where id = :id"
         voices, version = connection.execute(text(query), {"id": branch}).one()
         say = respelled(connection, version)
-        lines: list[Segment] = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
+        lines: list[Segment] = list(
+            dict.fromkeys(i.segment for i in read_items(connection, branch))
+        )
         query = """
             select segment_version_id from listening_progress
             where branch_id = :id order by saved_at desc limit 1
@@ -219,7 +221,7 @@ def voice_ahead(payload: dict[str, Any]) -> Commit:
         return lambda _: None
     try:
         line = ahead[number]
-        render(engine(), store(), line, voices[line.speaker_id], say)
+        render(engine(), store(), line, voices[line.speaker_id], say, deadline_ms=LINE_MS)
     except SpeechError as error:
         # The job for the whole copy tries again, and can use the fallback.
         log.warning("A line ahead has no new voice yet: %s", type(error).__name__)

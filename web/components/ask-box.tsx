@@ -12,11 +12,14 @@ export function AskBox({
   session,
   now,
   hideRemove = false,
+  offer,
 }: {
   session: Session;
   now: Snapshot;
   /** My questions shows the warning about follow-ups itself. */
   hideRemove?: boolean;
+  /** To resume, or to open a new version. */
+  offer?: ReactNode;
 }) {
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLInputElement>(null);
@@ -44,6 +47,7 @@ export function AskBox({
     <section className="ask" aria-label="Ask a question">
       <div aria-live="polite" className="notices">
         {problem && <ProblemView session={session} problem={problem} />}
+        {!problem && offer}
         {notice && !(hideRemove && notice.kind === "remove") && (
           <NoticeView
             session={session}
@@ -53,7 +57,7 @@ export function AskBox({
           />
         )}
       </div>
-      {!notice && !problem && !talking && ideas.length > 0 && (
+      {!notice && !problem && !offer && !talking && ideas.length > 0 && (
         <>
           <p className="quiet">
             This demonstration has prepared answers to a few questions. Try one:

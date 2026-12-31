@@ -350,7 +350,8 @@ for (const { name, who, ...size } of SIZES) {
   );
   await picture("The source hidden, still playing");
   await button("Show source").click();
-  await page.getByText("Source you chose").waitFor();
+  // It follows the voice again.
+  await page.getByText("Source for this line").waitFor();
   await closeSource();
   await button("Show source").waitFor();
 
