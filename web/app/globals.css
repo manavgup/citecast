@@ -515,11 +515,17 @@ main {
   display: grid;
   gap: 12px;
 }
+.source-heading {
+  font-weight: 600;
+}
 .source blockquote {
   margin: 0;
   padding: 12px 14px;
   border-radius: 8px;
   background: var(--cite);
+}
+.columns:not(:has(.source)) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Shared-control gallery, used to check M6.1 */

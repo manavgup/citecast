@@ -23,6 +23,8 @@ function snapshot(questions: Parameters<typeof playlist>[0] = []): Snapshot {
     ended: false,
     rate: 1,
     notice: null,
+    problem: null,
+    original: false,
   };
 }
 

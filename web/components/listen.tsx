@@ -22,7 +22,7 @@ import { TestModel } from "./studio/parts";
 import { SourceViewer } from "./studio/source-viewer";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
-import { Tag } from "./ui";
+import { Button, Tag } from "./ui";
 import { VoicesPanel, VoicesProgress } from "./voices-panel";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
@@ -146,6 +146,7 @@ function Player({
   const [following, setFollowing] = useState(true);
   const [cited, setCited] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(true);
   const tabs = useRef<HTMLDivElement>(null);
   const [voices, setVoices] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -164,6 +165,17 @@ function Player({
     return null;
   }, [timeline, heard.index]);
   const passage = playlist.passages[cited ?? latest ?? ""];
+  const showSource = Boolean(passage) && sourceOpen;
+
+  useEffect(() => {
+    // Escape belongs to what is on top.
+    if (!showSource || voices || page) return;
+    const hide = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSourceOpen(false);
+    };
+    window.addEventListener("keydown", hide);
+    return () => window.removeEventListener("keydown", hide);
+  }, [showSource, voices, page]);
 
   /** With the title on a desktop. A phone has it by the play controls, which do not scroll away. */
   const voicesButton = (look: string) => (
@@ -222,6 +234,14 @@ function Player({
             </>
           )}
           {!preview && voicesButton("button voices-head")}
+          {passage && !sourceOpen && !voices && (
+            <Button
+              onClick={() => setSourceOpen(true)}
+              aria-controls="source-panel"
+            >
+              Show source
+            </Button>
+          )}
         </div>
       </div>
       {playlist.test_model && <TestModel />}
@@ -290,6 +310,7 @@ function Player({
               onCite={(id) => {
                 setCited(id);
                 setVoices(false);
+                setSourceOpen(true);
               }}
             />
           )}
@@ -316,12 +337,12 @@ function Player({
             }}
           />
         )}
-        {passage && !voices && (
+        {showSource && passage && !voices && (
           <SourcePanel
             passage={passage}
             chosen={cited !== null}
             onOpen={() => setPage(passage.id)}
-            onClose={() => setCited(null)}
+            onClose={() => setSourceOpen(false)}
           />
         )}
       </div>

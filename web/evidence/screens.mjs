@@ -187,6 +187,16 @@ for (const { name, who, ...size } of SIZES) {
   });
   const button = (label, exact = true) =>
     page.getByRole("button", { name: label, exact });
+  const closeSource = () =>
+    page
+      .getByRole("complementary", { name: "Source" })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+  const closeNotice = () =>
+    page
+      .getByRole("region", { name: "Ask a question" })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
   const tab = (label) => page.getByRole("tab", { name: label }).click();
   /** The spoken word can be seen, and nothing is wider than the screen. */
   const inView = async (label, on = page) => {
@@ -307,7 +317,17 @@ for (const { name, who, ...size } of SIZES) {
   await page.getByText("Source you chose").waitFor();
   assert.ok(await button("Pause").isVisible(), "It plays on");
   await picture("The slide behind a line");
-  await button("Close").click();
+  await closeSource();
+  await button("Show source").waitFor();
+  assert.ok(
+    await button("Pause").isVisible(),
+    "Hiding the source keeps playing",
+  );
+  await picture("The source hidden, still playing");
+  await button("Show source").click();
+  await page.getByText("Source you chose").waitFor();
+  await closeSource();
+  await button("Show source").waitFor();
 
   await other.locator(".answer").waitFor();
   console.log(`${name}: the answer reached the other window by itself`);
@@ -330,7 +350,7 @@ for (const { name, who, ...size } of SIZES) {
   await ask(OUTSIDE);
   await page.getByText("Not in the documents").waitFor();
   await picture("A question the slides do not cover");
-  await button("Close").click();
+  await closeNotice();
   await tab("My questions");
   await picture("My questions");
   await tab("Transcript");
