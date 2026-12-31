@@ -127,7 +127,7 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 - [ ] **M6.8** Checking, cancelled and answered, with the question said aloud. *Check:* T-PLY-14 and T-PLY-20.
 - [ ] **M6.9** Not covered, part covered, text only, failed, late and second question waiting. *Check:* every canned case in M3.14 shows the right screen, and T-PLY-10.
 - [ ] **M6.10** My questions tab, remove, and the follow-up warning.
-- [ ] **M6.11** Chapters tab.
+- [x] **M6.11** Chapters tab. *Check:* `chapters tab by keyboard and screen reader [PLY-001] [M6.11]` and `chapter times and question ranges [PLY-013] [M6.11]`.
 - [ ] **M6.12** Voices panel with previews.
 - [ ] **M6.13** "Hear the original" and "Back to my copy".
 - [ ] **M6.14** Problems: waiting, part failed, access removed, sound blocked, microphone refused, services down. *Check:* T-PLY-05.

@@ -117,7 +117,7 @@ for (const { name, who, ...size } of SIZES) {
   }
   await tab("Chapters");
   await picture("Chapters");
-  await button("Play chapter 1").click();
+  await page.getByRole("button", { name: /^Play chapter 1,/ }).click();
   await tab("Transcript");
   await page.locator(".turn.now .w.on").waitFor();
   await page.locator(".turn.now .cite").first().waitFor();

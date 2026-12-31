@@ -1,8 +1,26 @@
 "use client";
 
 import type { Session, Snapshot } from "@/lib/session";
-import { clock, findPosition } from "@/lib/timeline";
+import { clock, findPosition, type Line } from "@/lib/timeline";
 import type { QuestionState } from "@/lib/types";
+
+import { askedRanges } from "./transport";
+import { Button, Tag } from "./ui";
+
+/** Original script time and time added by questions, for one chapter (ES-01 3.5). */
+function chapterLengths(lines: Line[], chapter: number) {
+  const mine = lines.filter((line) => line.chapter === chapter);
+  const length = mine.reduce((sum, line) => sum + line.end - line.start, 0);
+  const original = mine
+    .filter((line) => line.origin === "script")
+    .reduce((sum, line) => sum + line.end - line.start, 0);
+  return { original, added: length - original, length };
+}
+
+function lengthLabel(original: number, added: number, length: number) {
+  const base = `${clock(length)} long`;
+  return added >= 0.5 ? `${base} (${clock(original)} + ${clock(added)})` : base;
+}
 
 export function Chapters({
   now,
@@ -13,38 +31,70 @@ export function Chapters({
 }) {
   const { timeline, heard } = now;
   const current = timeline.lines[heard.index]?.chapter;
+  const questions = askedRanges(now);
+  const total =
+    timeline.added >= 0.5
+      ? `${clock(timeline.total)} (${clock(timeline.original)} + ${clock(timeline.added)})`
+      : clock(timeline.total);
   return (
-    <>
+    <div className="chapters">
       <h2>Chapters</h2>
-      <div className="list">
-        {timeline.chapters.map((chapter) => (
-          <div className="chapter" key={chapter.number}>
-            <div>
-              <b>
-                {chapter.number}. {chapter.title}
-              </b>
-              <p className="quiet">
-                {clock(chapter.at)} · {clock(chapter.length)} long
-              </p>
-            </div>
-            <div className="row">
-              {chapter.number === current && (
-                <span className="tag blue">You are here</span>
+      <p className="quiet">Whole episode {total}</p>
+      <ol className="list">
+        {timeline.chapters.map((chapter) => {
+          const times = chapterLengths(timeline.lines, chapter.number);
+          const here = chapter.number === current;
+          const asked = questions.filter(
+            (range) => range.chapter === chapter.number,
+          );
+          return (
+            <li
+              className="chapter"
+              key={chapter.number}
+              aria-current={here ? "true" : undefined}
+              aria-label={`${chapter.number}. ${chapter.title}`}
+            >
+              <div className="chapter-head">
+                <div>
+                  <b>
+                    {chapter.number}. {chapter.title}
+                  </b>
+                  <p className="quiet">
+                    {clock(chapter.at)} ·{" "}
+                    {lengthLabel(times.original, times.added, times.length)}
+                  </p>
+                </div>
+                <div className="row">
+                  {here && <Tag tone="blue">You are here</Tag>}
+                  <Button
+                    aria-label={`Play chapter ${chapter.number}, ${chapter.title}`}
+                    onClick={() => onPlay(chapter.at)}
+                  >
+                    Play
+                  </Button>
+                </div>
+              </div>
+              {asked.length > 0 && (
+                <div className="chapter-questions">
+                  {asked.map((range) => (
+                    <Button
+                      key={range.question.question_id}
+                      aria-label={`Your question at ${clock(range.at)}, ${range.question.text}`}
+                      onClick={() => onPlay(range.at + 0.01)}
+                    >
+                      {clock(range.at)} {range.question.text}
+                    </Button>
+                  ))}
+                </div>
               )}
-              <button
-                type="button"
-                className="button"
-                aria-label={`Play chapter ${chapter.number}`}
-                onClick={() => onPlay(chapter.at)}
-              >
-                Play
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="quiet">Times include your own questions.</p>
-    </>
+            </li>
+          );
+        })}
+      </ol>
+      {timeline.added >= 0.5 && (
+        <p className="quiet">Times include your own questions.</p>
+      )}
+    </div>
   );
 }
 
