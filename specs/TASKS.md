@@ -97,7 +97,7 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
 - [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
-- [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
+- [x] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
 - [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
 - [x] **M4.12** Run with no outside network. *Check:* T-SPK-01.

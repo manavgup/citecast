@@ -36,8 +36,9 @@ def queue_episode(connection: Connection, version: UUID) -> None:
 
 def queue_voices(connection: Connection, branch: UUID, version: int) -> None:
     payload = {"branch_id": str(branch)}
-    key = f"voices:{branch}:{version}"
-    add_job(connection, "background", "voice_audio", payload, key=key)
+    # Lines just ahead of the listener are live; the rest of the copy is bulk (ES-03 section 9).
+    add_job(connection, "live", "voice_ahead", payload, key=f"voices-ahead:{branch}:{version}")
+    add_job(connection, "background", "voice_audio", payload, key=f"voices:{branch}:{version}")
 
 
 def _master(connection: Connection, version: UUID) -> Any:
@@ -74,7 +75,7 @@ def chapter_audio(payload: dict[str, Any]) -> Commit:
         lines = [i.segment for i in read_items(connection, master.id) if i.chapter == chapter]
     parts: list[tuple[Segment, bytes]] = []
     for line in lines:
-        row = render(engine(), store(), line, master.voices[line.speaker_id])
+        row = render(engine(), store(), line, master.voices[line.speaker_id], pool="background")
         times = json.loads(store().read(row["timings_ref"]))
         parts.append((line, audio.from_wav(store().read(times["master_ref"]))))
     sound, starts = join(parts)
@@ -111,13 +112,63 @@ def answer_audio(payload: dict[str, Any]) -> Commit:
         voices = _master(connection, version).voices
         lines = _prepared(connection, version)
     for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+        render(engine(), store(), line, voices[line.speaker_id], pool="background")
 
     def commit(connection: Connection) -> None:
         _lock(connection, version)
         publish_if_ready(connection, version)
 
     return commit
+
+
+# How far ahead a voice change is treated as live. Thirty seconds covers the wait for the next
+# lines; eight lines is the cap when those lines have no stored length yet.
+AHEAD_MS = 30_000
+AHEAD_LINES = 8
+
+
+def _ahead(connection: Connection, branch: UUID) -> list[Segment]:
+    """The lines the listener is about to hear, starting at the latest saved place."""
+    items = read_items(connection, branch)
+    lines = list(dict.fromkeys(item.segment for item in items))
+    place = connection.execute(
+        text("""
+            select segment_version_id from listening_progress
+            where branch_id = :id order by saved_at desc limit 1
+        """),
+        {"id": branch},
+    ).scalar_one_or_none()
+    start = 0
+    if place:
+        start = next((n for n, line in enumerate(lines) if line.id == place), 0)
+    chosen: list[Segment] = []
+    heard = 0
+    for line in lines[start:]:
+        chosen.append(line)
+        length = connection.execute(
+            text("""
+                select duration_ms from audio_render
+                where segment_version_id = :id and state = 'finished'
+                order by created_at desc limit 1
+            """),
+            {"id": line.id},
+        ).scalar_one_or_none()
+        heard += length or 0
+        if heard >= AHEAD_MS or len(chosen) >= AHEAD_LINES:
+            break
+    return chosen
+
+
+def voice_ahead(payload: dict[str, Any]) -> Commit:
+    """The live part of a voice change: lines just ahead of the listener."""
+    branch = UUID(payload["branch_id"])
+    with engine().connect() as connection:
+        query = "select voices from branch where id = :id"
+        voices = connection.execute(text(query), {"id": branch}).scalar_one()
+        lines = _ahead(connection, branch)
+    for line in lines:
+        render(engine(), store(), line, voices[line.speaker_id], pool="live")
+    return lambda _: None
 
 
 def voice_audio(payload: dict[str, Any]) -> Commit:
@@ -127,7 +178,7 @@ def voice_audio(payload: dict[str, Any]) -> Commit:
         voices = connection.execute(text(query), {"id": branch}).scalar_one()
         lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
     for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+        render(engine(), store(), line, voices[line.speaker_id], pool="background")
     return lambda _: None
 
 

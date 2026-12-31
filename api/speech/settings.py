@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from api.speech.contract import RejectedError, SpeechProvider
 from api.speech.fake import FakeProvider
@@ -17,6 +17,9 @@ ADAPTERS: dict[str, Callable[[], SpeechProvider]] = {
     "fake": FakeProvider,
     "kokoro": KokoroProvider,
 }
+# Live and bulk each get their own engine, so a live line never waits on a bulk call
+# (ES-03 section 9). Two worker processes already do this; two instances keep tests honest too.
+Pool = Literal["live", "background"]
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,7 @@ def settings() -> Settings:
 
 
 @cache
-def provider() -> SpeechProvider:
+def provider(pool: Pool = "background") -> SpeechProvider:
     chosen = ADAPTERS[settings().provider]()
     if chosen.capabilities().commercial:
         raise ValueError("A commercial provider is not allowed.")

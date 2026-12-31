@@ -88,7 +88,7 @@ def _make_audio(segments: list[Segment], voices: dict[str, str]) -> None:
     for segment in segments:
         for last_try in (False, True):
             try:
-                render(engine(), store(), segment, voices[segment.speaker_id])
+                render(engine(), store(), segment, voices[segment.speaker_id], pool="live")
                 break
             except UnavailableError:
                 if last_try:

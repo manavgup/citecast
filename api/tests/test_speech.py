@@ -207,6 +207,9 @@ def calls(studio: Engine, monkeypatch: pytest.MonkeyPatch) -> list[SpeechRequest
     real = settings.provider()
 
     class Counting:
+        def __init__(self, pool: str = "background") -> None:
+            self.pool = pool
+
         def capabilities(self) -> Any:
             return real.capabilities()
 

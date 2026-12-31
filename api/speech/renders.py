@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 from collections.abc import Iterable
 from typing import Any
 from uuid import UUID, uuid4
@@ -11,9 +12,12 @@ from sqlalchemy import Connection, Engine, text
 from api.playback.model import Segment
 from api.speech import audio
 from api.speech import say as rules
-from api.speech.contract import RejectedError, SpeechRequest, check
-from api.speech.settings import provider, settings
+from api.speech.contract import RejectedError, SpeechRequest, SpeechResult, UnavailableError, check
+from api.speech.settings import Pool, provider, settings
 from api.storage import FileStore
+
+# ES-03 section 9: a live line has 5 seconds, a bulk line has 60.
+DEADLINE_S: dict[Pool, float] = {"live": 5.0, "background": 60.0}
 
 
 def _spoken(segment: Segment) -> rules.Spoken:
@@ -24,8 +28,8 @@ def _spoken(segment: Segment) -> rules.Spoken:
         raise RejectedError(str(error)) from None
 
 
-def _key(segment: Segment, voice: str, spoken: str) -> str:
-    can = provider().capabilities()
+def _key(segment: Segment, voice: str, spoken: str, pool: Pool) -> str:
+    can = provider(pool).capabilities()
     parts = [
         # The script is part of the key, because the times are for its words.
         [[sentence.id, *sentence.words] for sentence in segment.sentences],
@@ -70,10 +74,25 @@ def _save(connection: Connection, segment: Segment, row: dict[str, Any]) -> None
     )
 
 
-def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> dict[str, Any]:
+def _speak(pool: Pool, request: SpeechRequest) -> SpeechResult:
+    """Asks this pool's own engine, and refuses a line that missed its deadline."""
+    started = time.monotonic()
+    made = provider(pool).synthesize(request)
+    if time.monotonic() - started > DEADLINE_S[pool]:
+        raise UnavailableError("The line missed its deadline.")
+    return made
+
+
+def render(
+    engine: Engine,
+    store: FileStore,
+    segment: Segment,
+    voice: str,
+    pool: Pool = "background",
+) -> dict[str, Any]:
     """Makes sure this line has finished audio in this voice, and says what was stored."""
     spoken = _spoken(segment)
-    key = _key(segment, voice, spoken.text)
+    key = _key(segment, voice, spoken.text, pool)
     columns = "voice, provider, model_version, cache_key, script_text, spoken_text, file_ref,"
     query = text(f"""
         select {columns} timings_ref, duration_ms, checksum from audio_render
@@ -86,7 +105,7 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
         row = dict(found) | {"voice": voice}
     else:
         request = SpeechRequest(spoken.text, settings().voice(voice))
-        made = provider().synthesize(request)
+        made = _speak(pool, request)
         check(request, made)
         done = audio.finish(made.samples, made.words)
         file = store.put(audio.for_player(done.samples), "m4a")
@@ -100,7 +119,7 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
         checksum = hashlib.sha256(store.read(file)).hexdigest()
         if not file.startswith(checksum):
             raise OSError("The stored audio is not what was written.")
-        can = provider().capabilities()
+        can = provider(pool).capabilities()
         row = {
             "voice": voice,
             "provider": can.provider,
