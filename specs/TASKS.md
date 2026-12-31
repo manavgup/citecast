@@ -14,8 +14,8 @@ Order matters: finish a milestone's check before starting the next, unless it sa
 | M5 Player state, without screens | 1 | M3 |
 | M6 Player screens, one at a time | 1 | M4, M5 |
 | M7 Phase 1 gate | 1 | M6 |
-| M8 Grounded episodes | 2 | M7 |
-| M9 Live questions | 3 | M8 |
+| M8 Grounded episodes | 2 | M7. Building starts earlier (D32) |
+| M9 Live questions | 3 | M8. Building starts earlier (D32) |
 | M10 AIDLC pilot | 4 | M9 |
 
 ## M0. Settle the specs and screens
@@ -151,7 +151,7 @@ Building needs neither D2 nor D3: it uses the `fake` model, and D38 gives a defa
 
 An indented task is one step of the task above it. The task above is ticked when its own check passes and all its steps are done. New steps have new numbers, so the old numbers keep their meaning. Tables and jobs are in the [data model](../docs/specs/data-model.md). Build in this order: M8.23, M8.17 to M8.21, M8.24 to M8.30, M8.32 to M8.38, M8.40 to M8.46, with each screen after its calls.
 
-- [ ] **M8.1** Write and approve ES-04 Documents, ES-05 Grounding, ES-06 Episodes and ES-07 Review. Draw B1 to B4, B12 (empty states), B14 and B18. Cover C8 in ES-06.
+- [ ] **M8.1** Write and approve ES-04 Documents, ES-05 Grounding, ES-06 Episodes and ES-07 Review. Draw B1 to B4, B12 (empty states), B14 and B18. Cover C8 in ES-06. The specs describe these screens in words (D37).
 - [ ] **M8.2** Upload and parse, with ready, part read and failed states. *Check:* a scanned PDF, a table, speaker notes and a damaged file.
   - [ ] **M8.17** Tables, and adding files with kinds, limits and collections. *Check:* T-DOC-01.
   - [ ] **M8.18** Readers for the five kinds, and passages. *Check:* T-DOC-02 and T-DOC-04.
@@ -176,7 +176,7 @@ An indented task is one step of the task above it. The task above is ticked when
   - [ ] **M8.32** The calls behind the create flow, with every refusal. *Check:* T-EPI-01.
 - [ ] **M8.10** Outline, with its review view and approval.
   - [ ] **M8.33** Plan the chapters, and make the model's outline right in code. *Check:* T-EPI-03 and T-EPI-04.
-- [ ] **M8.11** Chapter scripts with a claim ledger. *Check:* at most 5% of claims repeated.
+- [ ] **M8.11** Chapter scripts with a claim ledger. *Check:* at most 5% of claims repeated. Ticked with M8.39.
   - [ ] **M8.34** Write one chapter: lines, checks, ledger, one commit. *Check:* T-EPI-05.
   - [ ] **M8.35** Lines and words that the voices cannot say. *Check:* T-EPI-06.
   - [ ] **M8.36** Preview of a finished chapter, and the last check of length and coverage. *Check:* T-EPI-09 and T-EPI-11.
@@ -200,7 +200,7 @@ An indented task is one step of the task above it. The task above is ticked when
 
 ## M9. Live questions (phase 3)
 
-- [ ] **M9.1** Write and approve ES-10, and extend ES-03 for speech-to-text. Draw B10 and B11.
+- [ ] **M9.1** Write and approve ES-10, and extend ES-03 for speech-to-text. Draw B10 and B11. ES-10 describes them in words (D37).
 - [ ] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage, T-ASK-05.
 - [ ] **M9.3** Decide: answerable, partly covered, covered later or not covered. *Check:* 20 outside questions, no invented answer.
   - [ ] **M9.11** The four results in code, with planted replies. *Check:* T-ASK-06.

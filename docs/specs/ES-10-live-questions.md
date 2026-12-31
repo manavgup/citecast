@@ -64,13 +64,14 @@ A hand-written sample has no documents in the database. It keeps its prepared an
 
 ## 4. Finding evidence
 
-This is done in code, with no model call except for the search vector.
+This is done in code. A model is used only for the search vector, and in step 5.
 
 1. **What to search for.** The question. If fewer than two of its content words are in the episode's documents, or it starts with a word such as "that", "this" or "it", add the transcript of the last two minutes. For a follow-up, add the parent's question and answer.
 2. **Near the listener first.** Take the passages cited by the line being heard, and by the lines of the last two minutes.
 3. **Then everywhere.** Search all pinned documents (ES-04 section 7).
 4. **Choose.** At most 8 passages: up to 3 from step 2, then the best of step 3. Add the claims that rest on them, with their conditions.
-5. If step 2 is not needed and step 3 finds nothing, the question is not covered. No model is asked.
+5. If nothing is found and no search model is set, the listener may just have used other words. Ask the model once for up to 8 other search words (task `search_words`), and search again.
+6. If nothing is found now, the question is not covered.
 
 The two minutes are counted backwards from the anchor, in the listener's own copy.
 
@@ -200,7 +201,8 @@ The switch for ASK-015 is on the publication screen (ES-07): "Listeners can ask 
 | `GET /clips/{id}`, `DELETE /clips/{id}` | New. `{state, text}`. Only for the person who made it |
 | `POST /branches/{id}/questions` | New refusals: `409 questions_off`, `409 no_model`, `429 too_many_questions` |
 | `GET /questions/{id}`, and questions in the playlist | `step`, and in `result`: `partly`, `missing`, `later`, `reason`, `test_model` |
-| `GET /branches/{id}/playlist` | `questions: "on"`, `"off"` or `"no_model"`, and `voice: true` or `false` |
+| The event `question` | `step`, and `heard: true` when the spoken question is ready to play |
+| `GET /branches/{id}/playlist` | `asking: "on"`, `"off"` or `"no_model"`, and `voice: true` or `false` |
 | `PUT /episodes/{id}/questions` | New. `{on: false}`. Only for the owner |
 
 ## 14. Tests
@@ -212,7 +214,7 @@ The switch for ASK-015 is on the publication screen (ES-07): "Listeners can ask 
 | T-ASK-03 | 003 | Automatic, in a browser. Ask, jump to chapter 3, then let the answer finish. It is at the original place and is offered |
 | T-ASK-04 | 004 | Automatic, in a browser. The label is on every real answer, on screen and for a screen reader. "Example answer" is only on hand-written samples |
 | T-ASK-05 | 005, 006, 011 | Automatic. "What does that mean?" at 10 places, and 5 follow-ups. The right passage is in the evidence. A newer version of a document, and another document, are never used |
-| T-ASK-06 | 007, 008 | Automatic. Planted replies of each kind, and 20 questions that share no words with the documents. Each ends as in section 5, and nothing is inserted for not covered |
+| T-ASK-06 | 007, 008 | Automatic. Planted replies of each kind, and 20 questions that the documents do not cover. A question in other words is found through `search_words`. Each ends as in section 5, and nothing is inserted for not covered |
 | T-ASK-07 | 009 | Automatic. A topic only later, only earlier, and in both. The jump goes to the first later line, and "Back to where I was" returns to the word |
 | T-ASK-08 | 012 | Automatic. 20 hostile questions, and a fake model that obeys them. No rule text is spoken, and no outside call is made. The 61st question in an hour is refused |
 | T-ASK-09 | 013 | Automatic. 20 questions with a mail address, a number or a name. None of these is in any text sent to the speech engine, and the screen shows the question as written |

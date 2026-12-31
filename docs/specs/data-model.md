@@ -110,7 +110,8 @@ create table episode (
   owner_id  uuid not null references listener(id),
   series_id uuid, part int not null default 1,   -- series_id is the ID of part 1
   live_questions boolean not null default true,
-  withdrawn_at timestamptz);
+  withdrawn_at timestamptz,
+  withdrawn_why text check (withdrawn_why in ('owner','document_deleted')));
 
 create table making (
   episode_version_id uuid primary key references episode_version(id),
