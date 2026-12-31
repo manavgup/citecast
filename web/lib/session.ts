@@ -12,6 +12,7 @@ import {
   type Timeline,
 } from "./timeline";
 import type { Playlist, Position, Question } from "./types";
+import { partToFinish } from "./voices";
 
 /** How long a listener waits for an answer before the podcast goes on. */
 export const PATIENCE_MS = 8000;
@@ -57,6 +58,8 @@ export type Snapshot = {
   ended: boolean;
   rate: number;
   notice: Notice | null;
+  /** Only the script is played and shown. The saved copy stays as it is (ES-01 section 6). */
+  original: boolean;
 };
 
 type Pending = {
@@ -110,6 +113,8 @@ export class Session {
   private later: Notice[] = [];
   private stops: Record<string, () => void> = {};
   private speaking: Speech | null = null;
+  /** The lines that finish in their old voice. */
+  private finishing: Line[] = [];
   private closed = false;
   private unfollow: () => void;
 
@@ -130,11 +135,19 @@ export class Session {
       ended: false,
       rate: 1,
       notice: null,
+      original: false,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
       const ended = this.snapshot.ended && !sound.playing;
       this.set({ heard, playing: sound.playing, ended });
+      const key = this.line()?.key;
+      const inside = this.finishing.some((line) => line.key === key);
+      // The current segment has finished in the old voice. Later, because the sound may be moving.
+      if (this.finishing.length && !(sound.playing && inside))
+        this.after("newVoice", 0, () =>
+          this.lay(this.snapshot.playlist, this.snapshot.original, true),
+        );
     };
     sound.onHeld = () => this.held();
     sound.onEnd = () => {
@@ -266,6 +279,9 @@ export class Session {
       }
     } else this.sound.pause();
     this.set({ playing: false });
+    // Paused: the new voice starts at the same word if it is ready (ES-01 section 5).
+    if (this.finishing.length)
+      this.lay(this.snapshot.playlist, this.snapshot.original, false);
     this.save();
   }
 
@@ -350,10 +366,20 @@ export class Session {
     this.set({ rate });
   }
 
+  /** "Hear the original" and "Back to my copy", at the same word (ES-01 section 6). */
+  hearOriginal(original: boolean) {
+    if (original === this.snapshot.original) return;
+    const playing = this.snapshot.playing;
+    this.lay(this.snapshot.playlist, original, false);
+    if (playing && !this.sound.playing) this.start();
+    this.save();
+  }
+
   // --- Asking ----------------------------------------------------------------------------------
 
   async ask(text: string) {
     const words = text.trim();
+    this.hearOriginal(false);
     const line = this.line();
     if (!words || !line) return;
     const anchor = positionOf(line, this.snapshot.heard.word);
@@ -657,6 +683,7 @@ export class Session {
   /** Rule 6: play a late answer without its bridge, then return to where the listener was. */
   playLate(question: string) {
     this.acts++;
+    this.hearOriginal(false);
     const { lines } = this.snapshot.timeline;
     const line = this.line();
     const first = lines.findIndex((l) => l.question === question);
@@ -816,26 +843,47 @@ export class Session {
     const now = this.snapshot;
     // Two loads can overlap, and the older one can come last.
     if (this.closed || playlist.version < now.playlist.version) return;
-    const { lines } = now.timeline;
-    const { heard, ended } = now;
-    const timeline = buildTimeline(playlist, lines[heard.index]);
-    const { index, same } = carryOver(lines, heard.index, timeline.lines);
-    const line = timeline.lines[index];
-    const moved = same && line?.file !== lines[heard.index]?.file;
-    this.set({ playlist, timeline });
-    this.sound.setLines(timeline.lines, index, same && !moved);
-    if (moved && line) {
-      // The same word, in a file with other times. For example in another voice.
-      const place = findPosition(timeline.lines, positionOf(line, heard.word));
-      if (place) this.sound.go(place.index, place.time);
-    }
-    if (ended && same) this.set({ ended });
+    this.lay(playlist, now.original, true);
     // An answer that was removed can no longer be played.
     this.drop(
       (n) =>
         n.kind === "ready" &&
-        !timeline.lines.some((line) => line.question === n.question),
+        !this.snapshot.timeline.lines.some(
+          (line) => line.question === n.question,
+        ),
     );
+  }
+
+  /** New lines, with the listener at the same word, or at the first line after it that is there. */
+  private lay(playlist: Playlist, original: boolean, allowFinish: boolean) {
+    const now = this.snapshot;
+    const { lines } = now.timeline;
+    const { heard, ended } = now;
+    const hold = lines[heard.index];
+    let timeline = buildTimeline(playlist, hold, { scriptOnly: original });
+    const { index, same } = carryOver(lines, heard.index, timeline.lines);
+    // The part that is playing finishes in its old voice. When paused, the new one starts here.
+    this.finishing =
+      allowFinish && same && this.sound.playing
+        ? partToFinish(lines, heard.index, timeline.lines, index)
+        : [];
+    if (this.finishing.length)
+      timeline = buildTimeline(playlist, hold, {
+        scriptOnly: original,
+        kept: this.finishing,
+      });
+    const line = timeline.lines[index];
+    const moved = same && line?.file !== lines[heard.index]?.file;
+    this.set({ playlist, timeline, original });
+    this.sound.setLines(timeline.lines, index, same && !moved);
+    if ((moved || !same) && line) {
+      // The same word, in a file with other times. For example in another voice.
+      // Inside an answer, the original goes on at the next script sentence.
+      const word = same ? heard.word : 0;
+      const place = findPosition(timeline.lines, positionOf(line, word));
+      if (place) this.sound.go(place.index, place.time);
+    }
+    if (ended && same) this.set({ ended });
     this.applyHold();
   }
 

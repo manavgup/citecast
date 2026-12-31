@@ -123,12 +123,65 @@ def answer_audio(payload: dict[str, Any]) -> Commit:
 def voice_audio(payload: dict[str, Any]) -> Commit:
     branch = UUID(payload["branch_id"])
     with engine().connect() as connection:
-        query = "select voices from branch where id = :id"
-        voices = connection.execute(text(query), {"id": branch}).scalar_one()
+        query = "select episode_version_id, voices from branch where id = :id"
+        row = connection.execute(text(query), {"id": branch}).one()
+        voices = row.voices
         lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
+        chapters = (
+            connection.execute(
+                text("select number from chapter where episode_version_id = :id order by number"),
+                {"id": row.episode_version_id},
+            )
+            .scalars()
+            .all()
+        )
+        master = _master(connection, row.episode_version_id)
+        script = {
+            chapter: [i.segment for i in read_items(connection, master.id) if i.chapter == chapter]
+            for chapter in chapters
+        }
     for line in lines:
         render(engine(), store(), line, voices[line.speaker_id])
-    return lambda _: None
+    joined = [
+        _joined_chapter(row.episode_version_id, chapter, voices, script[chapter])
+        for chapter in chapters
+    ]
+
+    def commit(connection: Connection) -> None:
+        _lock(connection, row.episode_version_id)
+        for chapter in joined:
+            connection.execute(
+                text("""
+                    insert into chapter_audio (episode_version_id, chapter, voices, provider,
+                      file_ref, duration_ms, starts)
+                    values (:version, :chapter, :voices, :provider, :file, :duration, :starts)
+                    on conflict do nothing
+                """),
+                chapter,
+            )
+
+    return commit
+
+
+def _joined_chapter(
+    version: UUID, chapter: int, voices: dict[str, str], lines: list[Segment]
+) -> dict[str, Any]:
+    """One chapter file in this set of voices, from the script lines already rendered."""
+    parts: list[tuple[Segment, bytes]] = []
+    for line in lines:
+        stored = render(engine(), store(), line, voices[line.speaker_id])
+        times = json.loads(store().read(stored["timings_ref"]))
+        parts.append((line, audio.from_wav(store().read(times["master_ref"]))))
+    sound, starts = join(parts)
+    return {
+        "version": version,
+        "chapter": chapter,
+        "voices": json.dumps(voices),
+        "provider": settings().provider,
+        "file": store().put(audio.for_player(sound), "m4a"),
+        "duration": len(sound) // 2 * 1000 // SAMPLE_RATE,
+        "starts": json.dumps(starts),
+    }
 
 
 def _lock(connection: Connection, version: UUID) -> None:

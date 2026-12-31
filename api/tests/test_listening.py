@@ -419,3 +419,57 @@ def test_a_place_outside_this_copy_is_refused(player: Player) -> None:
     ):
         refused = player.ask(STANDARD, anchor)
         assert (refused.status_code, refused.json()["detail"]["code"]) == (409, "anchor_not_found")
+
+
+@pytest.mark.proves("T-SPK-03", "M5.7")
+def test_changing_one_speaker_renders_only_that_speaker(player: Player, studio: Engine) -> None:
+    before = {
+        item["segment_version_id"]: (
+            item["speaker_id"],
+            item["render"]["id"],
+            item["render"]["voice"],
+        )
+        for item in player.items
+        if item["origin"] == "script"
+    }
+    body = {"branch_version": 1, "voices": {"host_a": "calm", "host_b": "bright"}}
+    assert player.http.put(f"/branches/{player.branch}/voices", json=body).status_code == 200
+    drain(studio, "background")
+    player.load()
+    changed = 0
+    kept = 0
+    for item in player.items:
+        if item["origin"] != "script":
+            continue
+        speaker, render_id, voice = before[item["segment_version_id"]]
+        if speaker == "host_a":
+            assert item["render"]["voice"] == "calm"
+            assert item["render"]["id"] != render_id
+            changed += 1
+        else:
+            assert (item["render"]["id"], item["render"]["voice"]) == (render_id, voice)
+            kept += 1
+    assert changed and kept
+    # The other speaker's stored files are the ones already made for the published episode.
+    assert {voice for speaker, _, voice in before.values() if speaker == "host_b"} == {"bright"}
+
+
+@pytest.mark.proves("M5.7", "M5.5")
+def test_a_voice_change_makes_a_chapter_file_in_the_new_voices(
+    player: Player, studio: Engine
+) -> None:
+    body = {"branch_version": 1, "voices": {"host_a": "calm", "host_b": "bright"}}
+    assert player.http.put(f"/branches/{player.branch}/voices", json=body).status_code == 200
+    # Until the new files are ready, the copy has no chapter file in the old voices.
+    player.load()
+    assert all(chapter["audio"] is None for chapter in player.playlist["chapters"])
+    drain(studio, "background")
+    player.load()
+    assert player.playlist["voices"] == {"host_a": "calm", "host_b": "bright"}
+    for chapter in player.playlist["chapters"]:
+        assert chapter["audio"]
+        assert player.http.get(chapter["audio"]["url"]).status_code == 200
+        starts = chapter["audio"]["starts"]
+        for item in player.items:
+            if item["chapter"] == chapter["number"] and item["origin"] == "script":
+                assert item["segment_version_id"] in starts

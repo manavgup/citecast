@@ -32,14 +32,27 @@ export type Timeline = {
 /** The same file gets a new address each time the playlist is loaded. */
 export const fileOf = (url: string) => url.split("?")[0] ?? url;
 
-export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
+export type TimelineOptions = {
+  /** Only the script, joined as in the master (ES-01 section 6). */
+  scriptOnly?: boolean;
+  /** Lines that stay in the file they are in, until a voice has finished. */
+  kept?: Line[];
+};
+
+export function buildTimeline(
+  playlist: Playlist,
+  hold?: Line,
+  options: TimelineOptions = {},
+): Timeline {
   const lines: Line[] = [];
   let at = 0;
   let original = 0;
+  const kept = new Map((options.kept ?? []).map((line) => [line.key, line]));
   for (const item of playlist.items) {
     const render = item.render;
     const sentences = playlist.segments[item.segment_version_id];
     if (!render || !sentences) continue;
+    if (options.scriptOnly && item.origin !== "script") continue;
     const chapter = playlist.chapters.find((c) => c.number === item.chapter);
     const chapterFile = chapter?.audio ? fileOf(chapter.audio.url) : null;
     // A chapter file that arrives while this segment is playing waits until the next segment
@@ -67,10 +80,12 @@ export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
       const times = render.sentences[n];
       if (!text || !times) continue;
       const next = render.sentences[n + 1];
-      const start = base + times.start_ms / 1000;
-      const end = next ? base + next.start_ms / 1000 : finish;
+      const key = `${item.segment_version_id}:${text.id}`;
+      const held = kept.get(key);
+      const start = held?.start ?? base + times.start_ms / 1000;
+      const end = held?.end ?? (next ? base + next.start_ms / 1000 : finish);
       lines.push({
-        key: `${item.segment_version_id}:${text.id}`,
+        key,
         segment: item.segment_version_id,
         sentence: text.id,
         speaker: item.speaker_id,
@@ -79,11 +94,12 @@ export function buildTimeline(playlist: Playlist, hold?: Line): Timeline {
         question: item.question_id,
         words: text.words,
         citations: text.citations,
-        url,
-        file: fileOf(url),
+        url: held?.url ?? url,
+        file: held?.file ?? fileOf(url),
         start,
         end,
-        wordStarts: times.words.map(([from]) => base + from / 1000),
+        wordStarts:
+          held?.wordStarts ?? times.words.map(([from]) => base + from / 1000),
         at,
       });
       at += end - start;

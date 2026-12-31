@@ -272,6 +272,11 @@ describe("changes from elsewhere [M3.10] [M5.2]", () => {
     server.playlist = other;
     hear(2);
     await settle();
+    // The current segment finishes in the old voice (ES-01 section 5).
+    expect(sound.heard.time).toBeCloseTo(0.5);
+    expect(session.read().heard.word).toBe(1);
+    session.pause();
+    await clock.pass(1);
     expect(sound.heard.time).toBeCloseTo(0.7);
     expect(session.read().heard.word).toBe(1);
   });
