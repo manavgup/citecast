@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.5, 2026-12-31. Rule 1 finishes the interrupted sentence before the answer, so nothing is skipped. Rule 8 says how a waiting question keeps its place |
+| Version | 0.6, 2026-12-31. Section 9: a file that fails gets new addresses before the second try, and "Try again" is offered next to "Skip this part". 0.5: rule 1 finishes the interrupted sentence before the answer, so nothing is skipped. Rule 8 says how a waiting question keeps its place |
 | Requirement prefix | PLY |
 | Phase | 1 |
 | Depends on | ES-02 Playlists and branches; the timings contract in ES-03 |
@@ -218,7 +218,7 @@ Target: WCAG 2.2 level AA. This is a goal until tested.
 | What goes wrong | Player response |
 | --- | --- |
 | Event stream drops | Keep playing; reconnect with growing delays; reload if a version was missed |
-| Audio file fails to load | Try twice, reload the playlist, then pause with "This part could not load" and "Skip" |
+| Audio file fails to load | Reload the playlist and try once more. If it fails again at the same place, pause with "This part could not load", "Try again" and "Skip this part" |
 | Timings are missing | Play audio, highlight the whole line, report it |
 | Question service is down | Keep playing; keep the typed text; say it could not be sent |
 | Access removed | Finish the loaded segment, stop, and explain |

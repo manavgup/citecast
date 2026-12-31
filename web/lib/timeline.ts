@@ -32,7 +32,11 @@ export type Timeline = {
 /** The same file gets a new address each time the playlist is loaded. */
 export const fileOf = (url: string) => url.split("?")[0] ?? url;
 
-export function buildTimeline(playlist: Playlist): Timeline {
+/** The original episode has only the script. Its split lines join up again, because a line is a sentence. */
+export function buildTimeline(
+  playlist: Playlist,
+  scriptOnly = false,
+): Timeline {
   const lines: Line[] = [];
   let at = 0;
   let original = 0;
@@ -40,6 +44,7 @@ export function buildTimeline(playlist: Playlist): Timeline {
     const render = item.render;
     const sentences = playlist.segments[item.segment_version_id];
     if (!render || !sentences) continue;
+    if (scriptOnly && item.origin !== "script") continue;
     const chapter = playlist.chapters.find((c) => c.number === item.chapter);
     const starts = item.origin === "script" ? chapter?.audio?.starts : null;
     const begin = starts?.[item.segment_version_id];

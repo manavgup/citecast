@@ -604,6 +604,13 @@ main {
   background: none;
   font-size: 16px;
 }
+.notices {
+  display: grid;
+  gap: 10px;
+}
+.ask form[hidden] {
+  display: none;
+}
 .notice {
   display: grid;
   gap: 10px;
