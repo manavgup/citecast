@@ -41,6 +41,14 @@ const ready = (id: string, ...asked: (typeof Q)[]) => {
   server.playlist = playlist(asked, server.playlist.version + 1);
   server.question = question(id, "inserted");
 };
+/** The hosts say a reply that is not in the copy, until the test ends it. */
+const reply = () => {
+  const speech = { play: vi.fn(), pause: vi.fn(), stop: vi.fn() };
+  session.say = () => speech;
+  server.question = question("n", "not_covered", { text: "No." });
+  server.question.say = [{ ...server.playlist.items[0]!, text: "No." }];
+  return speech;
+};
 const start = (asked: (typeof Q)[], place: Position | null) => {
   server = {
     playlist: playlist(asked, 1),
@@ -266,5 +274,153 @@ describe("changes from elsewhere [M3.10] [M5.2]", () => {
     await settle();
     expect(sound.heard.time).toBeCloseTo(0.7);
     expect(session.read().heard.word).toBe(1);
+  });
+});
+
+describe("what a second review found [M5.4]", () => {
+  test("each question that was not sent can be sent again by itself", async () => {
+    api.ask.mockRejectedValue(offline());
+    session.play();
+    void session.ask("A?");
+    void session.ask("B?");
+    await settle();
+    expect(session.read().notice).toMatchObject({ kind: "failed", text: "A?" });
+    api.ask.mockReset();
+    api.ask.mockResolvedValue("new");
+    void session.retry(null, "A?");
+    void session.retry(null, "B?");
+    await settle();
+    ready("new", Q, { id: "new", after: ["a", 2] });
+    await clock.pass(1000);
+    expect(api.ask.mock.calls.map((call) => call[1].text)).toEqual([
+      "A?",
+      "B?",
+    ]);
+  });
+
+  test("after trying again, the notice goes away and the answer is offered", async () => {
+    api.ask.mockRejectedValueOnce(offline());
+    api.ask.mockRejectedValueOnce(offline());
+    api.ask.mockRejectedValueOnce(offline());
+    session.play();
+    void session.ask("A?");
+    await settle();
+    expect(kind()).toBe("failed");
+    void session.retry(null, "A?");
+    await settle();
+    expect(kind()).toBe("later");
+    ready("new", Q, { id: "new", after: ["a", 2] });
+    await clock.pass(1000);
+    expect(kind()).toBe("ready");
+  });
+
+  test("a reply shows its reason, and playing an offer ends the reply first", async () => {
+    session.play();
+    server.question = question("q", "inserted");
+    void session.retry("q", "Q?");
+    await clock.pass(1000);
+    expect(kind()).toBe("ready");
+    const speech = reply();
+    void session.ask("N?");
+    sound.finishLine();
+    await clock.pass(400);
+    expect(kind()).toBe("not_covered");
+    session.playLate("q");
+    expect(speech.stop).toHaveBeenCalledOnce();
+    sound.played = [];
+    finish(3);
+    expect(sound.played).toEqual(["q-ack:s1", "q-answer:s1", "c:s2"]);
+  });
+
+  test("cancelling a reply to a question asked while paused stays silent", async () => {
+    const speech = reply();
+    void session.ask("N?");
+    await clock.pass(400);
+    expect(session.read().playing).toBe(true);
+    await session.cancel();
+    expect(speech.stop).toHaveBeenCalledOnce();
+    expect([sound.playing, session.read().playing]).toEqual([false, false]);
+  });
+
+  test("a question that fails after the page has closed starts nothing", async () => {
+    let refuse = () => {};
+    api.ask.mockImplementation(
+      () => new Promise((_, reject) => (refuse = () => reject(new Error()))),
+    );
+    session.play();
+    void session.ask("A?");
+    sound.finishLine();
+    session.close();
+    refuse();
+    await clock.pass(60_000);
+    expect(sound.playing).toBe(false);
+  });
+
+  test("a file that loads after the page has closed starts nothing", async () => {
+    session.play();
+    sound.playing = false;
+    sound.onTrouble("load", true);
+    session.close();
+    await settle();
+    expect(sound.playing).toBe(false);
+  });
+
+  test("no more requests after the page has closed", async () => {
+    let refuse = () => {};
+    api.question.mockImplementation(
+      () => new Promise((_, reject) => (refuse = () => reject(offline()))),
+    );
+    void session.ask("A?");
+    await clock.pass(400);
+    session.close();
+    refuse();
+    await clock.pass(60_000);
+    expect(api.question).toHaveBeenCalledOnce();
+  });
+
+  test("pausing while it looks for an answer keeps it paused", async () => {
+    session.play();
+    void session.ask("A?");
+    sound.finishLine();
+    session.pause();
+    ready("new", Q, { id: "new", after: ["c", 1] });
+    await clock.pass(9000);
+    expect(sound.playing).toBe(false);
+  });
+
+  test("during a late answer, the place that is saved is where the listener was", () => {
+    session.play();
+    session.playLate("q");
+    api.saveProgress.mockClear();
+    session.close();
+    const saved = (api.saveProgress.mock.calls as unknown[][])[0]?.[1];
+    expect(saved).toMatchObject({ position: CHAPTER_2 });
+    expect((saved as { percent: number }).percent).toBeGreaterThan(70);
+  });
+
+  test("removing one answer keeps the offers of the others", async () => {
+    const Z = { id: "z", after: ["a", 2] as [string, number] };
+    server.playlist = playlist([Q, R, Z], 2);
+    hear(2);
+    await settle();
+    session.play();
+    for (const id of ["q", "r"]) {
+      server.question = question(id, "inserted");
+      void session.retry(id, "Again?");
+      await clock.pass(1000);
+    }
+    Object.assign(api, { remove: vi.fn(async () => {}) });
+    server.playlist = playlist([Q, R], 3);
+    await session.remove("z");
+    expect(session.read().notice).toMatchObject({
+      kind: "ready",
+      question: "q",
+    });
+    server.playlist = playlist([R], 4);
+    await session.remove("q");
+    expect(session.read().notice).toMatchObject({
+      kind: "ready",
+      question: "r",
+    });
   });
 });

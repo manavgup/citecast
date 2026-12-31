@@ -42,7 +42,9 @@ WORDS = {"CET1": "C E T one", "CI/CD": "C I C D", "U.S.": "U S", "ROE": "R O E"}
         ("December 3, 2026", "December third, twenty twenty-six"),
         ("On May 21, we", "On May twenty-first, we"),
         ("by March 5", "by March fifth"),
-        ("In March 5 million", "In March five million"),
+        ("In March 5 Million", "In March five Million"),
+        ("$5 million and $10 million", "five million dollars and ten million dollars"),
+        ("In part, I agree", "In part, I agree"),
         ("in March. 12 banks", "in March. twelve banks"),
         ("In May, 12 banks", "In May, twelve banks"),
         ("In March 12% left", "In March twelve percent left"),
@@ -86,6 +88,14 @@ def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
         "Tier I capital",
         "agent 007",
         "since FY08",
+        "a loss of ($4 million) this year",
+        "Basel III-compliant banks",
+        "Phase V starts",
+        "World War I began",
+        "Sept. 5, 2026",
+        "on Dec 3",
+        "$5 bn more",
+        "between $5 and $10 million",
         "$5 hundred million",
         "$20 million-a-year",
     ],
@@ -93,6 +103,11 @@ def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
 def test_what_can_be_read_two_ways_is_refused(words: str) -> None:
     with pytest.raises(CannotSayError):
         say(tuple(words.split()), {})
+
+
+def test_a_person_can_settle_what_is_unclear() -> None:
+    words = tuple("Basel III rules".split())
+    assert say(words, {"III": "three"}).text == "Basel three rules"
 
 
 def test_the_local_voices_know_every_word_of_the_samples() -> None:
@@ -152,8 +167,9 @@ def test_every_line_gets_the_same_loudness_and_silence() -> None:
 
 def test_the_file_for_the_player_is_as_long_as_the_sound() -> None:
     made = FakeProvider().synthesize(SpeechRequest("one two three four five six", "low"))
-    file = audio.for_player(made.samples)
-    assert file == audio.for_player(made.samples), "The same sound is the same file"
+    sound = audio.finish(made.samples, made.words).samples
+    file = audio.for_player(sound)
+    assert file == audio.for_player(sound), "The same sound is the same file"
     assert file[4:8] == b"ftyp"
 
 

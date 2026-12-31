@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from api.database import engine
 from api.playback.branches import NotFoundError, own_branch
 
+SIGN_IN_SECONDS = 10.0  # how long updates can go on after signing out
 LOOK_SECONDS = 0.5
 # A quiet connection still sends something, so that a dead one is noticed.
 QUIET_SECONDS = 15.0
@@ -64,12 +65,15 @@ async def stream(
 ) -> AsyncIterator[str]:
     started = spoke = time.monotonic()
     states: Seen | None = None
+    check_at = started
     # The page starts to receive at once, instead of after the first change.
     yield ": connected\n\n"
     while time.monotonic() - started < LONGEST_SECONDS:
         # Signing out ends it too, and so does a sign-in that runs out.
-        if not await run_in_threadpool(signed_in):
-            return
+        if time.monotonic() >= check_at:
+            if not await run_in_threadpool(signed_in):
+                return
+            check_at = time.monotonic() + SIGN_IN_SECONDS
         try:
             found, version, states = await run_in_threadpool(
                 look, branch, listener, version, states

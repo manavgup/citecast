@@ -359,7 +359,7 @@ A question has its `state`, `text`, `anchor` and `result`. For `not_covered`, th
 
 ### Events
 
-The stream ends when the listener's sign-in does. An event is a notice that the copy has a new version. The player then loads the playlist, unless it already has that version (decision D31).
+The stream ends within 10 seconds of the listener signing out. An event is a notice that the copy has a new version. The player then loads the playlist, unless it already has that version (decision D31).
 
 ```text
 id: 7

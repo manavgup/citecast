@@ -94,20 +94,20 @@ Build M3.1 to M3.4 as plain functions first, then connect them to the database.
 - [x] **M4.3** Pronunciation list. *Check:* T-SPK-07.
 - [x] **M4.4** Kokoro adapter. *Check:* T-SPK-02.
 - [ ] **M4.5** Aligner, only if M1.4 showed a need. *Check:* the 150 ms rule.
-- [ ] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
+- [x] **M4.6** Loudness, silence and format. *Check:* T-SPK-11.
 - [x] **M4.7** Store and reuse renders. *Check:* T-SPK-03.
 - [ ] **M4.8** Voice catalogue with previews, and ready-made opening and bridge lines. *Check:* T-SPK-10.
 - [ ] **M4.9** Live and bulk queues. *Check:* T-SPK-08.
 - [ ] **M4.10** Failure, retry and fallback. *Check:* T-SPK-09 and T-SPK-04.
 - [ ] **M4.11** Second adapter by configuration. *Check:* T-SPK-05.
-- [ ] **M4.12** Run with no outside network. *Check:* T-SPK-01.
+- [x] **M4.12** Run with no outside network. *Check:* T-SPK-01.
 - [ ] **M4.13** Compare the transcript with the script, and sample the audio by transcribing it back. *Check:* T-SPK-06 and T-SPK-12.
 
 ## M5. Player state, without screens
 
 - [x] **M5.1** Timeline: position to time and back, original and added length. *Check:* T-PLY-04.
 - [x] **M5.2** Playlist store: apply events, notice a gap, reload. *Check:* T-BRN-10 against the client code.
-- [ ] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing.
+- [x] **M5.3** Session states from ES-01 section 4. *Check:* a table of every state and event, including those that must do nothing. Waiting is added with M5.6, and Capturing with the talk button. Loading and Error belong to the page.
 - [x] **M5.4** Ask rules: finish the sentence, 8-second limit, late answer, second question waiting, follow-up. *Check:* simulated clock tests.
 - [ ] **M5.5** Scheduler using one file for each chapter (ES-01 3.2). *Check:* T-PLY-07, and T-PLY-15 on a locked iPhone before M6 starts.
 - [ ] **M5.6** Loading ahead, waiting and expired addresses. *Check:* slow and failing network tests.

@@ -29,7 +29,13 @@ export type Notice =
   | { kind: "waiting"; text: string }
   | { kind: "not_covered"; text: string; said: string | null }
   | { kind: "text_only"; text: string; said: string; question: string }
-  | { kind: "failed"; text: string; question: string | null }
+  // "unsent" is there if the server never got the question.
+  | {
+      kind: "failed";
+      text: string;
+      question: string | null;
+      unsent?: Asked;
+    }
   | { kind: "remove"; question: string; followups: number }
   | { kind: "blocked" }
   | { kind: "trouble" };
@@ -86,8 +92,8 @@ export class Session {
   snapshot: Snapshot;
   private listeners = new Set<() => void>();
   private pending: Pending | null = null;
-  private queue: Asked[] = [];
-  private unsent: Asked | null = null;
+  /** What to ask when the question before it is done. */
+  private queue: (() => void)[] = [];
   /** The key of the line to stop after. It outlives a new playlist, unlike a number. */
   private hold: string | null = null;
   /** Where to go back to after a late answer, and whether it was playing there. */
@@ -136,8 +142,10 @@ export class Session {
       this.save();
     };
     sound.onTrouble = (kind, wasPlaying) => {
-      if (kind === "blocked") this.set({ playing: false, notice: { kind } });
-      else void this.recover(wasPlaying);
+      if (kind === "blocked") {
+        this.set({ playing: false });
+        this.show({ kind });
+      } else void this.recover(wasPlaying);
     };
     const place = start ? findPosition(timeline.lines, start) : null;
     sound.setLines(timeline.lines, place?.index ?? 0, false);
@@ -200,6 +208,20 @@ export class Session {
     else this.set({ notice });
   }
 
+  /** Shows this now. What it covers comes back after it. */
+  private show(notice: Notice) {
+    const now = this.snapshot.notice;
+    if (now && NEEDS_ACTION.includes(now.kind)) this.later.unshift(now);
+    this.set({ notice });
+  }
+
+  /** Takes away what no longer applies, whether it is on screen or waits. */
+  private drop(which: (notice: Notice) => boolean) {
+    this.later = this.later.filter((notice) => !which(notice));
+    const now = this.snapshot.notice;
+    if (now && which(now)) this.dismiss();
+  }
+
   private line(): Line | undefined {
     return this.snapshot.timeline.lines[this.snapshot.heard.index];
   }
@@ -224,6 +246,8 @@ export class Session {
   }
 
   private start() {
+    // Something that was being loaded or sent can end after the page has closed.
+    if (this.closed) return;
     this.sound.play();
     this.set({ playing: true, ended: false });
     this.saveSoon();
@@ -231,8 +255,16 @@ export class Session {
 
   pause() {
     this.acts++;
+    const { pending } = this;
     if (this.speaking) this.speaking.pause();
-    else this.sound.pause();
+    else if (pending?.held && !pending.late) {
+      // Silent until the answer comes. Pausing here means that it must not start by itself.
+      this.goOn();
+      if (this.returnTo) {
+        this.returnTo.playing = false;
+        this.carryOn();
+      }
+    } else this.sound.pause();
     this.set({ playing: false });
     this.save();
   }
@@ -266,7 +298,7 @@ export class Session {
 
   private goTo(index: number, time: number) {
     this.acts++;
-    const { playing } = this.snapshot;
+    const { playing, ended } = this.snapshot;
     // Silent only because an answer was being looked for. Seeking ends that wait (rule 2).
     const { pending } = this;
     const waited = pending?.held && !pending.late && !pending.pauseAfter;
@@ -276,7 +308,7 @@ export class Session {
     this.setHold(null);
     this.sound.go(index, time);
     this.set({ ended: false });
-    if (waited || (interrupted && playing)) this.start();
+    if (waited || ended || (interrupted && playing)) this.start();
     this.save();
     if (interrupted) this.askNext();
   }
@@ -328,7 +360,7 @@ export class Session {
     const asked = { text: words, anchor, request: this.clock.newId() };
     if (this.pending) {
       // Rule 8: one question at a time. It keeps the place where it was asked.
-      this.queue.push(asked);
+      this.queue.push(() => void this.sendLate(asked));
       this.status({ kind: "waiting", text: words });
       return;
     }
@@ -357,8 +389,8 @@ export class Session {
       else this.poll();
     } catch {
       if (this.pending !== pending) return;
-      this.unsent = asked;
-      this.finish({ kind: "failed", text: asked.text, question: null });
+      const { text } = asked;
+      this.finish({ kind: "failed", text, question: null, unsent: asked });
       this.askNext();
     }
   }
@@ -419,7 +451,7 @@ export class Session {
         if (this.pending === pending && question.state === "inserted")
           await this.reload();
       } catch {
-        this.poll(again);
+        if (!this.closed) this.poll(again);
         return;
       }
       if (this.closed || this.pending !== pending) return;
@@ -452,6 +484,7 @@ export class Session {
 
   /** On with the podcast: where a late answer was asked for, or right here. */
   private carryOn() {
+    if (this.closed) return;
     const back = this.returnTo;
     this.returnTo = null;
     const { lines } = this.snapshot.timeline;
@@ -524,17 +557,22 @@ export class Session {
   private speak(pending: Pending, files: string[], notice: Notice) {
     this.stops.patience?.();
     this.dismissStatus();
-    this.tell(notice);
+    // The reason or the text belongs with what the hosts say now, so it comes before any offer.
+    this.show(notice);
     const done = () => {
       this.speaking = null;
       this.pending = null;
-      if (pending.pauseAfter) this.set({ playing: false });
-      else this.carryOn();
+      this.afterReply(pending);
       this.askNext();
     };
     if (!files.length) return done();
     this.set({ playing: true });
     this.speaking = this.say(files, this.snapshot.rate, done);
+  }
+
+  private afterReply(pending: Pending) {
+    if (pending.pauseAfter) this.set({ playing: false });
+    else this.carryOn();
   }
 
   /** Ends what the hosts are saying outside the copy. False if they were not. */
@@ -623,8 +661,13 @@ export class Session {
     const line = this.line();
     const first = lines.findIndex((l) => l.question === question);
     const start = lines[first];
-    this.dismiss();
+    this.drop((n) => n.kind === "ready" && n.question === question);
     if (!line || !start) return;
+    const { pending } = this;
+    const interrupted = this.interrupt();
+    // Silent only because an answer was being looked for. That one is offered later.
+    const waited = !!pending?.held && !pending.late && !pending.pauseAfter;
+    this.goOn();
     const last = lines.findLast(
       (l) => l.question === question && l.origin !== "bridge",
     );
@@ -632,12 +675,15 @@ export class Session {
     this.returnTo = {
       position:
         this.returnTo?.position ?? positionOf(line, this.snapshot.heard.word),
-      playing: this.returnTo?.playing ?? this.snapshot.playing,
+      playing:
+        this.returnTo?.playing ??
+        (interrupted ? !pending?.pauseAfter : waited || this.snapshot.playing),
       end: last?.key ?? null,
     };
     this.sound.go(first, start.start);
     this.setHold(this.returnTo.end);
     this.start();
+    if (interrupted) this.askNext();
   }
 
   dismiss() {
@@ -652,7 +698,7 @@ export class Session {
   async cancel() {
     const pending = this.pending;
     if (!pending) return this.dismiss();
-    if (this.interrupt()) this.carryOn();
+    if (this.interrupt()) this.afterReply(pending);
     this.finish(null);
     if (pending.id) {
       const { state } = await this.api
@@ -665,14 +711,27 @@ export class Session {
   }
 
   async retry(question: string | null, text: string) {
-    if (this.pending) return;
-    if (!question) {
-      const asked = this.unsent;
-      this.unsent = null;
-      if (!asked) return this.ask(text);
-      // The same request, in case the first one did arrive.
-      return this.sendLate(asked);
-    }
+    const now = this.snapshot.notice;
+    const failed = now?.kind === "failed" && now.question === question;
+    // The same request, in case the first one did arrive.
+    const unsent = failed && now.text === text ? now.unsent : undefined;
+    if (failed) this.dismiss();
+    if (question)
+      this.drop(
+        (n) =>
+          (n.kind === "failed" || n.kind === "text_only") &&
+          n.question === question,
+      );
+    const again = () => {
+      if (question) return this.retryLate(question, text);
+      return unsent ? this.sendLate(unsent) : this.ask(text);
+    };
+    if (!this.pending) return again();
+    this.queue.push(() => void again());
+    this.status({ kind: "waiting", text });
+  }
+
+  private async retryLate(question: string, text: string) {
     const pending = {
       id: question,
       text,
@@ -681,7 +740,7 @@ export class Session {
       late: true,
     };
     this.pending = pending;
-    this.set({ notice: { kind: "later", text } });
+    this.status({ kind: "later", text });
     try {
       await this.api.retry(question);
       this.poll();
@@ -723,7 +782,7 @@ export class Session {
   private askNext() {
     if (this.pending) return;
     const next = this.queue.shift();
-    if (next) void this.sendLate(next);
+    next?.();
   }
 
   // --- The listener's copy ---------------------------------------------------------------------
@@ -732,12 +791,12 @@ export class Session {
     const { version } = this.snapshot.playlist;
     try {
       await this.api.remove(question, version, followups);
-      this.set({ notice: null });
+      this.drop((n) => n.kind === "remove");
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.code === "has_followups") {
         const count = Number(error.detail.count);
-        this.set({ notice: { kind: "remove", question, followups: count } });
+        this.show({ kind: "remove", question, followups: count });
         return;
       }
       if (error.code === "stale_branch") {
@@ -745,7 +804,7 @@ export class Session {
         return this.remove(question, followups);
       }
       if (error.code !== "not_allowed") {
-        this.set({ notice: { kind: "trouble" } });
+        this.show({ kind: "trouble" });
         return;
       }
     }
@@ -771,13 +830,20 @@ export class Session {
       if (place) this.sound.go(place.index, place.time);
     }
     if (ended && same) this.set({ ended });
+    // An answer that was removed can no longer be played.
+    this.drop(
+      (n) =>
+        n.kind === "ready" &&
+        !timeline.lines.some((line) => line.question === n.question),
+    );
     this.applyHold();
   }
 
   /** An audio address ran out, or a file did not load. Try once with new addresses. */
   private async recover(wasPlaying: boolean) {
     if (this.stops.recovering) {
-      this.set({ playing: false, notice: { kind: "trouble" } });
+      this.set({ playing: false });
+      this.show({ kind: "trouble" });
       return;
     }
     this.after("recovering", 5000, () => {
@@ -787,9 +853,11 @@ export class Session {
     try {
       await this.reload();
     } catch {
-      this.set({ playing: false, notice: { kind: "trouble" } });
+      this.set({ playing: false });
+      this.show({ kind: "trouble" });
       return;
     }
+    if (this.closed) return;
     const { heard, playing } = this.snapshot;
     this.sound.go(heard.index, heard.time);
     this.applyHold();
@@ -803,10 +871,15 @@ export class Session {
     const line = this.line();
     if (!line || this.closed) return;
     const { playlist, timeline, heard } = this.snapshot;
-    const share = timeline.total ? this.time() / timeline.total : 0;
+    // During a late answer, the place to keep is where the listener goes back to.
+    const back = this.returnTo?.position;
+    const at = back && findPosition(timeline.lines, back);
+    const from = at && timeline.lines[at.index];
+    const time = from ? from.at + at.time - from.start : this.time();
+    const share = timeline.total ? time / timeline.total : 0;
     void this.api
       .saveProgress(playlist.branch_id, {
-        position: positionOf(line, heard.word),
+        position: back ?? positionOf(line, heard.word),
         percent: this.snapshot.ended ? 100 : Math.round(share * 100),
         device_id: this.device,
       })

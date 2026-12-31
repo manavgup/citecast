@@ -256,7 +256,7 @@ ES-03 will be extended before phase 3 with a second contract: audio clip in; tex
 
 | Test | Covers | Method |
 | --- | --- | --- |
-| T-SPK-01 | 001 | Start from stored model files with outside network blocked at the container level and no keys; render a full episode |
+| T-SPK-01 | 001 | Start from stored model files, with no network at all and no keys; make the sound of a full episode |
 | T-SPK-02 | 002, 006 | One shared contract suite run against every adapter, 200 lines including numbers, acronyms and quotes |
 | T-SPK-03 | 003, 009 | Render, change one voice; count provider calls and compare checksums of untouched files |
 | T-SPK-04 | 004 | Put a commercial key in the environment and stop the local service; no outside request is made |
@@ -266,7 +266,7 @@ ES-03 will be extended before phase 3 with a second contract: audio clip in; tex
 | T-SPK-08 | 010 | Queue a 45-minute episode, then send 20 live lines; all meet the deadline |
 | T-SPK-09 | 011 | Stop the provider mid-chapter, with a fallback set and without |
 | T-SPK-10 | 012, 013 | Missing fixed lines, a missing licence or a shared voice each stop the voice being offered |
-| T-SPK-11 | 014 | Measure every file in a 45-minute episode |
+| T-SPK-11 | 014 | Every file is measured when it is made, and refused if it is out of range. 200 lines in the real voices pass on every PR. 45 minutes of lines, in every voice, are measured once for each engine |
 | T-SPK-12 | 015 | Plant 20 faulty renders with missing words, wrong numbers and a dropped "not"; all are caught when checked |
 
 ## 13. What proof A must answer
