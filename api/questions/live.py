@@ -32,6 +32,7 @@ ASKS, ANSWERS = "host_b", "host_a"
 OPENING = "We have a question."
 BRIDGE = "Thanks. Back to the episode."  # like a sample's, so that its audio is there already
 REST = "The documents do not cover the rest of your question."
+UNSUPPORTED = "We could not support the rest of the answer from the documents."
 NOT_COVERED = "The documents do not cover that, so we will not guess."
 # A longer line could take the voice too long (ES-03 section 9).
 LINE_WORDS = 45
@@ -99,7 +100,11 @@ def _prepare(row: Any) -> dict[str, Any]:
     if isinstance(written, str):
         said = None
     else:
-        said = aloud(row.text, evidence.words, evidence.pronunciations, timer.left())
+        try:
+            said = aloud(row.text, evidence.words, evidence.pronunciations, timer.left())
+        except ModelError:
+            # Out of time. The answer is there, and matters more than its question said aloud.
+            said = None
     done("checking", "checking")
     with engine().begin() as connection:
         query = "select state, work from question where id = :id for update"
@@ -171,7 +176,7 @@ def _lines(connection: Connection, written: Answer, evidence: Evidence) -> list[
         quote = one.passage and save_quote(connection, one.passage, (one.first, one.past))
         texts.append((one.text, (str(quote),) if quote else ()))
     if written.partly:
-        texts.append((REST, ()))
+        texts.append((UNSUPPORTED if written.dropped else REST, ()))
     if later := written.later:
         number = NUMBERS[later.chapter] if later.chapter < len(NUMBERS) else str(later.chapter)
         where = (

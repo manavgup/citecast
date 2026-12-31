@@ -4,6 +4,7 @@ import type { Session, Snapshot } from "@/lib/session";
 import { clock, findPosition, type Line } from "@/lib/timeline";
 import type { Question, QuestionState } from "@/lib/types";
 
+import { AnswerLabel } from "./answer-label";
 import { askedRanges } from "./transport";
 import { Alert, Button, Tag, type TagTone } from "./ui";
 
@@ -226,6 +227,14 @@ export function MyQuestions({
               </div>
               <p className="question">{question.text}</p>
               {question.result.text && <p>{question.result.text}</p>}
+              {question.state === "text_only" && (
+                <p className="quiet">
+                  <AnswerLabel
+                    playlist={now.playlist}
+                    test={question.result.test_model}
+                  />
+                </p>
+              )}
               <div className="row">
                 {at !== null && at !== undefined && (
                   <Button

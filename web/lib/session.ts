@@ -34,7 +34,13 @@ export type Notice =
   | { kind: "more"; question: string; place: Later }
   // After a jump to that place.
   | { kind: "back"; place: Position }
-  | { kind: "text_only"; text: string; said: string; question: string }
+  | {
+      kind: "text_only";
+      text: string;
+      said: string;
+      question: string;
+      test?: boolean;
+    }
   // "unsent" is there if the server never got the question.
   | {
       kind: "failed";
@@ -129,6 +135,11 @@ export const realClock: Clock = {
   },
   newId: () => crypto.randomUUID(),
 };
+
+const samePlace = (a: Position, b: Position) =>
+  a.segment_version_id === b.segment_version_id &&
+  a.sentence_id === b.sentence_id &&
+  a.word === b.word;
 
 export class Session {
   snapshot: Snapshot;
@@ -539,9 +550,12 @@ export class Session {
   talk(): Talk | null {
     const line = this.line();
     if (this.over() || !line) return null;
+    const { pending } = this;
+    // Silent only because an answer was being looked for.
+    const waited = !!pending?.held && !pending.late && !pending.pauseAfter;
     const { playing, heard } = this.snapshot;
     this.pause();
-    return { anchor: positionOf(line, heard.word), playing };
+    return { anchor: positionOf(line, heard.word), playing: playing || waited };
   }
 
   /** Nothing was asked after all. */
@@ -566,6 +580,10 @@ export class Session {
       if (talk) this.talked(talk);
       return;
     }
+    // The listener went on, or moved, while it was being written down. So the answer is offered.
+    const here = positionOf(line, this.snapshot.heard.word);
+    if (talk && (this.snapshot.playing || !samePlace(here, talk.anchor)))
+      return this.sendLate(asked);
     const wasPlaying = talk?.playing ?? this.snapshot.playing;
     // Typed while it plays: the sentence ends first.
     const goesOn = this.snapshot.playing;
@@ -746,8 +764,10 @@ export class Session {
         else if (pending.held) this.playAnswer(id);
         // Otherwise it follows the sentence that is still playing.
         else this.endAt(id);
-        if (pending.pauseAfter && pending.spoken && !pending.late)
+        if (pending.pauseAfter && pending.spoken && !pending.late) {
           this.setHold(this.lastOf(id));
+          if (this.returnTo) this.returnTo.playing = false;
+        }
         if (question.result.partly)
           this.tell({
             kind: "part",
@@ -766,7 +786,13 @@ export class Session {
         const said = question.result.text ?? null;
         const notice: Notice =
           question.state === "text_only"
-            ? { kind: "text_only", text, said: said ?? "", question: id }
+            ? {
+                kind: "text_only",
+                text,
+                said: said ?? "",
+                question: id,
+                test: question.result.test_model,
+              }
             : {
                 kind: "not_covered",
                 text,

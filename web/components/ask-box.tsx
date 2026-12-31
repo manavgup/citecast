@@ -28,7 +28,9 @@ export function AskBox({
     void session.ask(text);
   };
   const edit = (text: string) => {
-    void session.cancel();
+    // The question of an older notice has ended. Another one may be on its way by now.
+    if (notice?.kind === "checking") void session.cancel();
+    else session.dismiss();
     setDraft(text);
   };
   const asked = new Set(
@@ -220,7 +222,7 @@ function NoticeView({
         <p>
           {notice.missing
             ? `Not in the documents: ${notice.missing}`
-            : "The rest is not in the documents."}
+            : "The rest could not be supported from the documents."}
         </p>,
         close(),
       );
@@ -319,7 +321,7 @@ function NoticeView({
         <>
           {said(notice.said)}
           <p className="quiet">
-            <AnswerLabel playlist={playlist} />
+            <AnswerLabel playlist={playlist} test={notice.test} />
           </p>
         </>,
         <>

@@ -391,6 +391,7 @@ main {
   gap: 8px;
 }
 .marks .button {
+  display: block;
   max-width: 100%;
   min-height: var(--touch);
   padding: 0 12px;
@@ -1063,6 +1064,7 @@ mark {
   }
   .controls .right > span {
     white-space: nowrap;
+    text-align: right;
   }
   .controls .speed {
     padding: 0 8px;

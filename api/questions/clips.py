@@ -32,8 +32,13 @@ def add(connection: Connection, branch: UUID, listener: UUID, clip: bytes) -> UU
         raise RefusedError("questions_off" if state == "off" else "no_model")
     if not can_hear():
         raise RefusedError("voice_off")
-    waiting = "select count(*) from voice_clip where branch_id = :id and state = 'listening'"
-    if connection.execute(text(waiting), {"id": branch}).scalar_one() >= MOST_WAITING:
+    # In all of this listener's copies, because everybody's questions share one worker.
+    connection.execute(text("select 1 from listener where id = :id for update"), {"id": listener})
+    waiting = """
+        select count(*) from voice_clip c join branch b on b.id = c.branch_id
+        where b.listener_id = :id and c.state = 'listening'
+    """
+    if connection.execute(text(waiting), {"id": listener}).scalar_one() >= MOST_WAITING:
         raise TooManyWaitingError
     key = uuid4()
     connection.execute(

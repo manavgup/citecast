@@ -617,6 +617,52 @@ describe("answers from the documents", () => {
     expect(played()).toBe("a:s1 q-ack:s1 q-answer:s1 q-bridge:s1");
   });
 
+  test("talk while an earlier question is looked for: it is not a pause [M9.7]", async () => {
+    session.play();
+    void session.ask("One?");
+    sound.finishLine();
+    expect([kind(), sound.playing]).toEqual(["checking", false]);
+    const from = session.talk();
+    expect(from?.playing).toBe(true);
+    if (from) session.talked(from);
+    expect(sound.playing).toBe(true);
+  });
+
+  test("played on while it was written down: the answer is offered, and the place is kept [M9.7]", async () => {
+    session.play();
+    const from = session.talk();
+    if (!from) throw new Error("There is nothing to talk about.");
+    session.play();
+    for (let n = 0; n < 4; n++) sound.finishLine();
+    const here = session.read().heard.index;
+    void session.ask("What?", from);
+    expect(api.ask.mock.calls[0]?.[1]).toMatchObject({ anchor: from.anchor });
+    expect([sound.playing, session.read().heard.index]).toEqual([true, here]);
+    const key = session.read().timeline.lines[here]?.key;
+    answer({ id: "q", after: ["a", 0] });
+    await clock.pass(400);
+    const { heard, timeline } = session.read();
+    expect(timeline.lines[heard.index]?.key).toBe(key);
+    expect(kind()).toBe("ready");
+  });
+
+  test("a spoken follow-up inside a paused late answer: it stays paused after it [M9.7]", async () => {
+    session.play();
+    void session.ask("One?");
+    sound.finishLine();
+    await clock.pass(PATIENCE_MS + 100);
+    answer(mine);
+    await clock.pass(400);
+    session.playLate("q");
+    session.pause();
+    server.question = question("r", "preparing");
+    await talk();
+    answer(mine, { id: "r", after: ["a", 1], parent: "q" });
+    await clock.pass(400);
+    for (let n = 0; n < 6; n++) sound.finishLine();
+    expect(sound.playing).toBe(false);
+  });
+
   test("a spoken question that takes too long lets the podcast go on [M9.7]", async () => {
     session.play();
     await talk();

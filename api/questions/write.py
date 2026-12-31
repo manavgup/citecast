@@ -84,6 +84,7 @@ class Answer:
     partly: bool
     missing: str
     later: Later | None
+    dropped: bool = False  # something was written, but the documents did not support it
 
 
 def write(evidence: Evidence, timer: Timer, checking: Any = lambda: None) -> Answer | Reason:
@@ -96,10 +97,11 @@ def write(evidence: Evidence, timer: Timer, checking: Any = lambda: None) -> Ans
     if reply.covered == "no" or not sentences:
         return "not_in_documents"
     checking()
-    kept = _settle(evidence, sentences, short, timer)
+    kept, dropped = _settle(evidence, sentences, short, timer)
     if not any(one.passage for one in kept):
         return "not_supported"
-    partly = reply.covered == "partly"
+    # The listener is told, also if the model said that everything was covered (ASK-007).
+    partly = reply.covered == "partly" or dropped
     missing = " ".join((reply.missing or "").split())
     later = evidence.later
     return Answer(
@@ -108,6 +110,7 @@ def write(evidence: Evidence, timer: Timer, checking: Any = lambda: None) -> Ans
         # On screen only. The model may repeat the listener's words here, and nothing else.
         missing if partly and only_uses(missing, evidence.question) else "",
         later if later and later.passage in {one.passage for one in kept} else None,
+        dropped and reply.covered != "partly",
     )
 
 
@@ -150,20 +153,24 @@ def _trim(sentences: Sequence[SentenceReply], short: bool) -> list[SentenceReply
 
 def _settle(
     evidence: Evidence, sentences: list[SentenceReply], short: bool, timer: Timer
-) -> tuple[Written, ...]:
-    """Checks, repairs once, drops what fails again, and checks what is left. Empty: nothing is."""
+) -> tuple[tuple[Written, ...], bool]:
+    """Checks, repairs once, drops what fails again, and checks what is left. Empty: nothing is.
+
+    Also whether a sentence with a source was dropped.
+    """
     problems, written = _check(evidence, sentences, timer)
     if not problems:
-        return written
+        return written, False
     sentences = _trim(_repair(evidence, sentences, problems, timer), short)
     problems, written = _check(evidence, sentences, timer)
     if not problems:
-        return written
+        return written, False
     failed = {problem.sentence for problem in problems}
     rest = [one for number, one in enumerate(sentences) if number not in failed]
     # Again, because a sentence that is gone could have held a condition of another.
     problems, written = _check(evidence, rest, timer)
-    return () if problems else written
+    dropped = any(sentences[number].passage for number in failed)
+    return (() if problems else written), dropped
 
 
 def _check(
@@ -204,7 +211,10 @@ def _check(
         ids = tuple(claim.id for claim in claims)
         written.append(Written(one.text, passage.id, first, past, ids))
     known, say = evidence.names, evidence.pronunciations
-    return check_line(line, sources, known, say, timer.left()).problems, tuple(written)
+    checked = check_line(line, sources, known, say, timer.left())
+    # In a script a person reads these warnings. Nobody does here, so they count as problems.
+    refused = [one for one in checked.warnings if one.code in ("negative", "not_needed")]
+    return [*checked.problems, *refused], tuple(written)
 
 
 def _repair(

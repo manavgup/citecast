@@ -243,8 +243,10 @@ function AnswerView({
         </p>
       )}
       <p className="quiet">
-        <AnswerLabel playlist={now.playlist} />{" "}
-        {question?.result.test_model && <Tag>Test model</Tag>}
+        <AnswerLabel
+          playlist={now.playlist}
+          test={question?.result.test_model}
+        />
       </p>
       {question?.result.partly && (
         <p className="quiet">

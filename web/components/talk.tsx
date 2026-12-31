@@ -140,8 +140,29 @@ export function Talk({
   // The page closes: the microphone is let go, and the recording is thrown away.
   useEffect(() => () => forget(), []);
 
-  const button = (label: string, run: () => void, look = "button") => (
-    <button type="button" className={look} onClick={run}>
+  // The part with the focus has gone from the page, so the next one gets it.
+  const box = useRef<HTMLDivElement>(null);
+  const before = useRef(state.kind);
+  useEffect(() => {
+    if (before.current === state.kind) return;
+    before.current = state.kind;
+    const lost = document.activeElement === document.body;
+    if (lost || state.kind === "recording")
+      box.current?.querySelector<HTMLElement>("[data-first]")?.focus();
+  }, [state.kind]);
+
+  const button = (
+    label: string,
+    run: () => void,
+    look = "button",
+    first = false,
+  ) => (
+    <button
+      type="button"
+      className={look}
+      onClick={run}
+      data-first={first || undefined}
+    >
       {label}
     </button>
   );
@@ -154,139 +175,154 @@ export function Talk({
     onType();
   };
 
-  switch (state.kind) {
-    case "idle":
-    case "refused":
-      return (
-        <>
-          {state.kind === "refused" && (
-            <div className="notice" role="status">
-              <div className="row">
-                <span className="tag amber">No microphone</span>
-                <b>The browser did not allow the microphone</b>
+  const view = () => {
+    switch (state.kind) {
+      case "idle":
+      case "refused":
+        return (
+          <>
+            {state.kind === "refused" && (
+              <div className="notice" role="status">
+                <div className="row">
+                  <span className="tag amber">No microphone</span>
+                  <b>The browser did not allow the microphone</b>
+                </div>
+                <p>
+                  Type your question instead, or allow the microphone in the
+                  browser&apos;s settings for this site.
+                </p>
+                <div className="row">
+                  {button("Close", () => go({ kind: "idle" }))}
+                </div>
               </div>
-              <p>
-                Type your question instead, or allow the microphone in the
-                browser&apos;s settings for this site.
-              </p>
-              <div className="row">
-                {button("Close", () => go({ kind: "idle" }))}
-              </div>
+            )}
+            <div className="talk">
+              <button
+                type="button"
+                className="button"
+                data-first
+                onPointerDown={(event) => {
+                  if (event.button) return;
+                  // When it happened, not when a busy page got to it.
+                  pressed.current = event.timeStamp;
+                  released.current = false;
+                  const over = new AbortController();
+                  const up = (end: Event) => {
+                    over.abort();
+                    // The phone took the touch away. "Done" is on the screen.
+                    if (end.type === "pointercancel") return;
+                    if (end.timeStamp - pressed.current < TAP_MS) return;
+                    released.current = true;
+                    void finish();
+                  };
+                  for (const end of ["pointerup", "pointercancel"])
+                    window.addEventListener(end, up, { signal: over.signal });
+                  void start();
+                }}
+                onClick={(event) => {
+                  // From the keyboard. A pointer has started it already.
+                  if (event.detail === 0) again();
+                }}
+              >
+                Talk
+              </button>
+              <span className="quiet">
+                Your recording is deleted as soon as it is turned into text.
+              </span>
             </div>
-          )}
-          <div className="talk">
-            <button
-              type="button"
-              className="button"
-              onPointerDown={(event) => {
-                if (event.button) return;
-                // When it happened, not when a busy page got to it.
-                pressed.current = event.timeStamp;
-                released.current = false;
-                const over = new AbortController();
-                const up = (end: Event) => {
-                  over.abort();
-                  // The phone took the touch away. "Done" is on the screen.
-                  if (end.type === "pointercancel") return;
-                  if (end.timeStamp - pressed.current < TAP_MS) return;
-                  released.current = true;
-                  void finish();
-                };
-                for (const end of ["pointerup", "pointercancel"])
-                  window.addEventListener(end, up, { signal: over.signal });
-                void start();
-              }}
-              onClick={(event) => {
-                // From the keyboard. A pointer has started it already.
-                if (event.detail === 0) again();
-              }}
-            >
-              Talk
-            </button>
-            <span className="quiet">
+          </>
+        );
+      case "opening":
+      case "recording":
+        return (
+          <div className="notice recording" role="status">
+            <div className="row">
+              <span className="dot" aria-hidden="true" />
+              <b>Listening. The podcast is paused.</b>
+              <span className="quiet" aria-hidden="true">
+                {clock(seconds)}
+              </span>
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="primary"
+                data-first={state.kind === "recording" || undefined}
+                disabled={state.kind === "opening"}
+                onClick={() => void finish()}
+              >
+                Done
+              </button>
+              {button(
+                "Cancel",
+                () => leave(),
+                "button",
+                state.kind === "opening",
+              )}
+            </div>
+            <p className="quiet">
               Your recording is deleted as soon as it is turned into text.
-            </span>
+            </p>
           </div>
-        </>
-      );
-    case "opening":
-    case "recording":
-      return (
-        <div className="notice recording" role="status">
-          <div className="row">
-            <span className="dot" aria-hidden="true" />
-            <b>Listening. The podcast is paused.</b>
-            <span className="quiet" aria-hidden="true">
-              {clock(seconds)}
-            </span>
+        );
+      case "writing":
+        return (
+          <div className="notice" role="status">
+            <b>Writing down your question</b>
+            <div className="row">
+              {button("Cancel", () => leave(), "button", true)}
+            </div>
           </div>
-          <div className="row">
-            <button
-              type="button"
-              className="primary"
+        );
+      case "unsure":
+        return (
+          <form
+            className="notice confirm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (state.text.trim()) ask(state.text);
+            }}
+          >
+            <label htmlFor="heard">
+              <b>Is this what you asked?</b>
+            </label>
+            <input
+              id="heard"
               autoFocus
-              disabled={state.kind === "opening"}
-              onClick={() => void finish()}
-            >
-              Done
-            </button>
-            {button("Cancel", () => leave())}
+              maxLength={1000}
+              value={state.text}
+              onChange={(event) =>
+                setState({ kind: "unsure", text: event.target.value })
+              }
+            />
+            <div className="row">
+              <button className="primary" disabled={!state.text.trim()}>
+                Ask this
+              </button>
+              {button("Try again", again)}
+              {button("Cancel", () => leave())}
+            </div>
+          </form>
+        );
+      default:
+        return (
+          <div className="notice" role="status">
+            <b>
+              {state.kind === "nothing"
+                ? "We did not hear a question."
+                : "Your question could not be written down."}
+            </b>
+            <div className="row">
+              {button("Try again", again, "primary", true)}
+              {button("Type instead", type)}
+            </div>
           </div>
-          <p className="quiet">
-            Your recording is deleted as soon as it is turned into text.
-          </p>
-        </div>
-      );
-    case "writing":
-      return (
-        <div className="notice" role="status">
-          <b>Writing down your question</b>
-          <div className="row">{button("Cancel", () => leave())}</div>
-        </div>
-      );
-    case "unsure":
-      return (
-        <form
-          className="notice confirm"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (state.text.trim()) ask(state.text);
-          }}
-        >
-          <label htmlFor="heard">
-            <b>Is this what you asked?</b>
-          </label>
-          <input
-            id="heard"
-            autoFocus
-            maxLength={1000}
-            value={state.text}
-            onChange={(event) =>
-              setState({ kind: "unsure", text: event.target.value })
-            }
-          />
-          <div className="row">
-            <button className="primary" disabled={!state.text.trim()}>
-              Ask this
-            </button>
-            {button("Try again", again)}
-            {button("Cancel", () => leave())}
-          </div>
-        </form>
-      );
-    default:
-      return (
-        <div className="notice" role="status">
-          <b>
-            {state.kind === "nothing"
-              ? "We did not hear a question."
-              : "Your question could not be written down."}
-          </b>
-          <div className="row">
-            {button("Try again", again, "primary")}
-            {button("Type instead", type)}
-          </div>
-        </div>
-      );
-  }
+        );
+    }
+  };
+  return (
+    <div ref={box} style={{ display: "contents" }}>
+      {view()}
+    </div>
+  );
 }

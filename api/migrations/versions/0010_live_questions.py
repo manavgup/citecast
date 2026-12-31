@@ -12,6 +12,8 @@ alter table question add column step text
   check (step in ('finding', 'answering', 'checking', 'speaking'));
 -- The checked answer, so that a restart does not write it again.
 alter table question add column work jsonb;
+-- Each try counts for the limit of an hour.
+alter table question add column retries int not null default 0;
 
 create table voice_clip (
   id          uuid primary key,
@@ -31,4 +33,4 @@ grant select, insert, update, delete on voice_clip to citecast_app;
 
 def downgrade() -> None:
     op.execute("drop table voice_clip")
-    op.execute("alter table question drop column work, drop column step")
+    op.execute("alter table question drop column work, drop column step, drop column retries")
