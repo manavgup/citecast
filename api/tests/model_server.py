@@ -1,6 +1,8 @@
 """A small web server that answers like a chat-completions service, and keeps what it was sent."""
 
+import contextlib
 import json
+import socket
 import ssl
 import threading
 from collections.abc import Callable, Generator
@@ -22,6 +24,10 @@ class Sent:
 class Server:
     port: int = 0
     sent: list[Sent] = field(default_factory=list[Sent])
+    # What it was asked to connect to, when it is used as a proxy.
+    tunnels: list[str] = field(default_factory=list[str])
+    passes_on: bool = False
+    closed: threading.Event = field(default_factory=threading.Event)
     # The status, more headers and the body, for each request.
     answer: Callable[[Sent], tuple[int, dict[str, str], bytes]] = lambda _: reply("{}")
 
@@ -29,6 +35,13 @@ class Server:
 def reply(text: str, **choice: Any) -> tuple[int, dict[str, str], bytes]:
     one = {"message": {"role": "assistant", "content": text}, "finish_reason": "stop"} | choice
     return 200, {}, json.dumps({"choices": [one]}).encode()
+
+
+def _pass_on(one: socket.socket, other: socket.socket) -> None:
+    with contextlib.suppress(OSError):
+        while data := one.recv(65_536):
+            other.sendall(data)
+        other.shutdown(socket.SHUT_WR)
 
 
 @contextmanager
@@ -48,6 +61,20 @@ def serve(certificate: Path | None = None) -> Generator[Server]:
             self.end_headers()
             self.wfile.write(content)
 
+        def do_CONNECT(self) -> None:
+            """As a company proxy does: it passes on what it cannot read."""
+            server.tunnels.append(self.path)
+            host, port = self.path.split(":")
+            if not server.passes_on:
+                self.send_error(403)
+                return
+            with socket.create_connection((host, int(port))) as far:
+                self.send_response(200)
+                self.end_headers()
+                for one, other in ((far, self.connection), (self.connection, far)):
+                    threading.Thread(target=_pass_on, args=(one, other), daemon=True).start()
+                server.closed.wait(10)
+
         def log_message(self, format: str, *args: Any) -> None:
             pass
 
@@ -66,6 +93,7 @@ def serve(certificate: Path | None = None) -> Generator[Server]:
     try:
         yield server
     finally:
+        server.closed.set()
         http.shutdown()
         thread.join()
         http.server_close()

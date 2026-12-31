@@ -10,7 +10,7 @@ from sqlalchemy import Engine, text
 from api.models import settings
 from api.models.contract import ModelRequest, NoModelError, UnreachableError
 from api.models.fake import REPLIES, FakeModel
-from api.tests import handbook
+from api.tests import files, handbook
 from api.tests.api_client import client
 from api.tests.desk import Desk
 from api.tests.listening import drain
@@ -76,6 +76,34 @@ def test_every_claim_is_read_once_with_a_quote_that_is_in_the_text(
     # A second podcast reads nothing again.
     assert start(studio, version) is True
     assert drain(studio, "background") == 0
+
+
+def test_a_quote_opens_its_page_with_the_exact_words_marked(desk: Desk, studio: Engine) -> None:
+    pages = [
+        [f"The {team} team answers", f"the “{team} phone” – always – within {n} hours."]
+        for n, team in enumerate(("night", "payments", "platform"), 1)
+    ]
+    version = add(desk, files.pdf(pages), "rules.pdf")
+    start(studio, version)
+    drain(studio, "background")
+    found = stored(studio, version)
+    assert len(found) == 3
+    for one in found:
+        shown = desk.http.get(f"/quotes/{one.quote_id}").json()
+        (passage,) = [p for p in shown["passages"] if p["id"] == shown["passage_id"]]
+        assert passage["text"][slice(*shown["mark"])] == one.quote
+        assert (shown["page"], shown["document"], shown["version"]) == (one.page, "rules.pdf", 1)
+        assert desk.http.get(shown["original"]).content.startswith(b"%PDF-")
+        assert client("ben").get(f"/quotes/{one.quote_id}").status_code == 404
+    handbook_version = add(desk, handbook.markdown())
+    start(studio, handbook_version)
+    drain(studio, "background")
+    one = stored(studio, handbook_version)[0]
+    shown = desk.http.get(f"/quotes/{one.quote_id}").json()
+    assert (shown["page"], len(shown["passages"])) == (None, 6)
+    # Only a PDF opens in the browser.
+    original = desk.http.get(shown["original"])
+    assert original.headers["content-disposition"].startswith("attachment")
 
 
 def test_a_quote_that_is_not_on_the_page_is_thrown_away_and_counted(

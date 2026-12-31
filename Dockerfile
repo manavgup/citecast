@@ -4,7 +4,10 @@ FROM ghcr.io/astral-sh/uv:0.11 AS uv
 FROM python:3.13-slim
 COPY --from=uv /uv /bin/uv
 WORKDIR /app
-ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+# A company's own certificate, if one was put there (docs/try-your-own-document.md).
+COPY certificates /usr/local/share/ca-certificates/company
+RUN update-ca-certificates
+ENV UV_SYSTEM_CERTS=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 COPY pyproject.toml uv.lock ./
 # ffmpeg sets the loudness and makes the files that browsers play.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*

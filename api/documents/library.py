@@ -87,6 +87,40 @@ def _give_up_stuck(connection: Connection, collection: UUID) -> None:
     )
 
 
+def quoted(connection: Connection, quote: UUID, owner: UUID) -> dict[str, Any]:
+    """The page that a quote is on, with the range to mark (DOC-011)."""
+    query = """
+        select q.passage_id, q.first, q.past, p.document_version_id, p.page, p.position, v.number,
+          v.kind, v.file_ref, v.created_at, d.name
+        from quote q join passage p on p.id = q.passage_id
+        join document_version v on v.id = p.document_version_id
+        join document d on d.id = v.document_id where q.id = :id and d.owner_id = :owner
+    """
+    row = connection.execute(text(query), {"id": quote, "owner": owner}).one_or_none()
+    if row is None:
+        raise NotFoundError
+    # A file without pages shows the passages around the quote.
+    where = "page = :page" if row.page else "position between :position - 5 and :position + 5"
+    passages = connection.execute(
+        text(f"""
+            select id, heading, kind, text from passage
+            where document_version_id = :version and {where} order by position
+        """),  # noqa: S608 - one of two fixed conditions
+        {"version": row.document_version_id, "page": row.page, "position": row.position},
+    ).mappings()
+    return {
+        "document": row.name,
+        "kind": row.kind,
+        "version": row.number,
+        "added": row.created_at,
+        "page": row.page,
+        "passage_id": row.passage_id,
+        "mark": [row.first, row.past],
+        "passages": [dict(one) for one in passages],
+        "file_ref": row.file_ref,
+    }
+
+
 def usable_versions(connection: Connection, collection: UUID, owner: UUID) -> list[UUID]:
     """The newest version that can be used, of each document in the collection."""
     _own(connection, "collection", collection, owner)

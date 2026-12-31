@@ -79,6 +79,7 @@ def say(seconds: float = 5) -> str:
     return ask("test", "Our rules.", {"text": TEXT}, Word, seconds).word
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 def test_the_rules_and_the_document_travel_apart(server: Server) -> None:
     assert say() == "ready"
     sent = server.sent[0]
@@ -122,6 +123,7 @@ def test_a_bad_reply_gets_one_more_try_that_shows_the_error(server: Server) -> N
     assert "word: Field required" in second[3]["content"]
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 @pytest.mark.parametrize("text", ["Sorry, no.", '{"word": 5}', '{"word": "a"} and more', ""])
 def test_two_bad_replies_are_an_error(server: Server, text: str) -> None:
     server.answer = lambda _: reply(text)
@@ -130,6 +132,7 @@ def test_two_bad_replies_are_an_error(server: Server, text: str) -> None:
     assert len(server.sent) == 2
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 @pytest.mark.parametrize(
     ("status", "body", "expected"),
     [
@@ -163,6 +166,7 @@ def test_a_cut_off_reply_is_not_used(server: Server) -> None:
         say()
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 def test_a_redirect_is_not_followed(server: Server) -> None:
     with serve() as other:
         there = {"Location": f"http://localhost:{other.port}/"}
@@ -173,6 +177,7 @@ def test_a_redirect_is_not_followed(server: Server) -> None:
         assert other.sent == []
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 def test_a_silent_service_does_not_hold_us(server: Server) -> None:
     release = threading.Event()
 
@@ -204,6 +209,7 @@ def test_nothing_is_listening(monkeypatch: pytest.MonkeyPatch, server: Server) -
         say()
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 def test_the_key_and_the_text_are_in_no_error_and_no_log(
     server: Server, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -256,6 +262,7 @@ def test_a_wrong_setting_is_named(
     assert server.sent == []
 
 
+@pytest.mark.proves("T-GRD-09", "M8.23")
 def test_no_model_is_the_default_and_a_key_alone_changes_nothing(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -312,16 +319,36 @@ def test_a_company_certificate_works_only_when_it_is_given(
             say()
 
 
-def test_the_proxy_variables_are_used(
+def test_a_proxy_that_refuses_is_named(
     server: Server, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The test server knows no CONNECT, so it refuses. That is enough to see it was asked."""
     monkeypatch.setenv("https_proxy", f"http://localhost:{server.port}")
     use(monkeypatch, ADDRESS="https://models.example/v1")
     with pytest.raises(UnreachableError, match="proxy refused to connect"):
         say()
+    assert server.tunnels == ["models.example:443"]
     assert check.main() == 1
     assert "The language model does not work. The proxy refused" in capsys.readouterr().out
+
+
+def test_a_call_goes_through_the_proxy_unless_no_proxy_names_the_host(
+    server: Server, certificates: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with serve() as proxy, serve(certificates / "s.pem") as secure:
+        proxy.passes_on, secure.answer = True, server.answer
+        monkeypatch.setenv("https_proxy", f"http://localhost:{proxy.port}")
+        use(
+            monkeypatch,
+            ADDRESS=f"https://localhost:{secure.port}/v1",
+            CA_FILE=str(certificates / "ca.pem"),
+        )
+        assert say() == "ready"
+        assert proxy.tunnels == [f"localhost:{secure.port}"]
+        # The proxy never sees the key or the text, only the host.
+        assert proxy.sent == [] and len(secure.sent) == 1
+        monkeypatch.setenv("no_proxy", "localhost")
+        assert say() == "ready"
+        assert len(proxy.tunnels) == 1 and len(secure.sent) == 2
 
 
 # --- embeddings, and make model-check

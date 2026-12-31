@@ -136,3 +136,14 @@ def find(collection: UUID, body: Search, listener: Listener) -> dict[str, Any]:
             return {"passages": search.find(connection, versions, body.text, 20)}
     except NotFoundError:
         raise NOT_FOUND from None
+
+
+@router.get("/quotes/{quote}")
+def get_quote(quote: UUID, listener: Listener) -> dict[str, Any]:
+    """The source viewer's page, with a short-lived address of the original file."""
+    try:
+        with engine().connect() as connection:
+            found = library.quoted(connection, quote, listener)
+    except NotFoundError:
+        raise NOT_FOUND from None
+    return found | {"original": store().address(found.pop("file_ref"), listener)}

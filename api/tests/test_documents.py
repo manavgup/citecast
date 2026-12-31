@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DatabaseError
 
-from api.documents import reader, search
+from api.documents import jobs, reader, search
 from api.models import settings
 from api.models.contract import UnreachableError
 from api.models.fake import FakeEmbeddings
@@ -127,6 +127,18 @@ def test_a_job_that_never_finishes_does_not_show_reading_for_ever(
     with studio.begin() as owner:
         owner.execute(text("update job set state = 'failed', finished_at = now()"))
     assert desk.documents()[0]["problem"] == "took_too_long"
+
+
+@pytest.mark.proves("T-DOC-11")
+def test_a_reader_that_hangs_ends_that_job_only(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(jobs, "read", lambda kind, data: reader.read(kind, data, seconds=0.01))  # pyright: ignore[reportUnknownArgumentType, reportUnknownLambdaType]
+    desk.add("slow.txt", POLICY)
+    assert desk.read()[0]["problem"] == "took_too_long"
+    monkeypatch.undo()
+    desk.add("next.txt", POLICY + b" It is read as usual.")
+    assert [one["state"] for one in desk.read()] == ["not_added", "ready"]
 
 
 def test_a_newer_file_is_a_new_version_and_the_old_text_stays(desk: Desk, studio: Engine) -> None:
