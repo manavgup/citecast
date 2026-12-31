@@ -4,10 +4,14 @@ export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/cit
 # Real voices if they have been fetched, or else test tones.
 export SPEECH_PROVIDER ?= $(if $(wildcard speech-files/kokoro-v1.0-lengths.onnx),kokoro,fake)
 
-.PHONY: voices start stop verify-start evidence setup check
+.PHONY: voices model-check start stop verify-start evidence setup check
 # About 350 MB, once.
 voices:
 	uv run --with onnx==1.24.0 python -m tools.get_voices
+
+# One tiny request to the model that .env names. Says in plain words what is wrong.
+model-check:
+	docker compose run --build --rm --no-deps -T api python -m api.models.check
 
 start:
 	mkdir -p speech-files
