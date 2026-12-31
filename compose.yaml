@@ -13,7 +13,29 @@ x-python: &python
     # "fake" plays tones. "make voices" fetches the real ones, and "make start" then uses them.
     SPEECH_PROVIDER: ${SPEECH_PROVIDER:-fake}
     SPEECH_FILES: /speech
-  volumes: ["files:/files", "./speech-files:/speech:ro"]
+    # The models, from .env (see .env.example). Without them, no text leaves this machine.
+    MODEL_PROVIDER: ${MODEL_PROVIDER:-}
+    MODEL_ADDRESS: ${MODEL_ADDRESS:-}
+    MODEL_NAME: ${MODEL_NAME:-}
+    MODEL_KEY: ${MODEL_KEY:-}
+    MODEL_KEY_HEADER: ${MODEL_KEY_HEADER:-}
+    MODEL_KEY_PREFIX: ${MODEL_KEY_PREFIX-Bearer}
+    MODEL_HEADERS: ${MODEL_HEADERS:-}
+    MODEL_QUERY: ${MODEL_QUERY:-}
+    MODEL_JSON: ${MODEL_JSON:-}
+    MODEL_TIMEOUT: ${MODEL_TIMEOUT:-}
+    MODEL_CA_FILE: ${MODEL_CA_FILE:-}
+    EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-}
+    EMBEDDING_ADDRESS: ${EMBEDDING_ADDRESS:-}
+    EMBEDDING_NAME: ${EMBEDDING_NAME:-}
+    EMBEDDING_KEY: ${EMBEDDING_KEY:-}
+    EMBEDDING_KEY_HEADER: ${EMBEDDING_KEY_HEADER:-}
+    EMBEDDING_KEY_PREFIX: ${EMBEDDING_KEY_PREFIX-Bearer}
+    EMBEDDING_HEADERS: ${EMBEDDING_HEADERS:-}
+    EMBEDDING_QUERY: ${EMBEDDING_QUERY:-}
+    EMBEDDING_TIMEOUT: ${EMBEDDING_TIMEOUT:-}
+    EMBEDDING_CA_FILE: ${EMBEDDING_CA_FILE:-}
+  volumes: ["files:/files", "./speech-files:/speech:ro", "./certificates:/certificates:ro"]
 
 services:
   db:
