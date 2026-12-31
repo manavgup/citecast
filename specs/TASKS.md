@@ -159,7 +159,15 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
 - [ ] **M8.3** Collection view with document states. *Check:* T-DOC-12.
 - [ ] **M8.4** Search by meaning and keyword. *Check:* known passages are found for 30 test questions, T-DOC-06.
 - [ ] **M8.5** Claims with quotes, conditions and must-keep marks. *Check:* every quote exists in its source.
+  - [ ] **M8.23** The model contract, the fake model, the one adapter and `make model-check`. *Check:* T-GRD-09.
+  - [ ] **M8.24** Find and store exact quotes. *Check:* T-GRD-01.
+  - [ ] **M8.25** Read claims in batches, with the rules for conditions and must-keep. *Check:* T-GRD-02.
+  - [ ] **M8.26** The same claim twice, and conflicts. *Check:* T-GRD-07.
 - [ ] **M8.6** Checks in code, then by model, then for dropped conditions. *Check:* 30 rules with exceptions.
+  - [ ] **M8.27** Checks in code: numbers, names, addresses and connecting sentences. *Check:* T-GRD-03.
+  - [ ] **M8.28** The judge, one repair, then cut or ask. *Check:* T-GRD-04 and T-GRD-06.
+  - [ ] **M8.29** Hidden conditions. *Check:* T-GRD-05.
+  - [ ] **M8.30** Hostile text, and the test model label. *Check:* T-GRD-08 and T-GRD-10.
 - [ ] **M8.7** Length limits by persona. *Check:* the worked examples in the product spec, and D-4.
 - [ ] **M8.8** Create flow: goal and persona.
 - [ ] **M8.9** Create flow: format, length and voices.
@@ -170,6 +178,7 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
 - [ ] **M8.14** Publication view and versions.
 - [ ] **M8.15** Source viewer with the passage marked. *Check:* T-DOC-10.
 - [ ] **M8.22** Measure with real documents and a real search model. *Check:* T-DOC-07 and T-DOC-13. Needs the owner's model.
+- [ ] **M8.31** Measure the owner's model on claims, checks and hostile text, and record the numbers. *Check:* T-GRD-11, T-GRD-12, T-GRD-13 and T-GRD-14. Needs D2 and M2.11.
 - [ ] **M8.16** Gate: a 10-minute and a 45-minute episode; 100 sampled lines, none unsupported; no dropped exception.
 
 ## M9. Live questions (phase 3)
