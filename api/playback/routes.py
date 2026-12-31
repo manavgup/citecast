@@ -281,6 +281,8 @@ def playlist_of(connection: Connection, row: Any, listener: UUID) -> dict[str, A
         "title": episode.title,
         "about": episode.sample.get("about", ""),
         "label": label(connection, row.episode_version_id),
+        "made_from_documents": "sources" not in episode.sample,
+        "test_model": sources.by_test_model(connection, row.episode_version_id),
         "chapters": [
             {
                 "number": chapter.number,

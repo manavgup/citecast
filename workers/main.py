@@ -17,7 +17,7 @@ from api.documents.jobs import embed_passages, read_document
 from api.playback.answers import answer
 from api.review.lines import check_edited
 from api.speech.audio_jobs import answer_audio, use_fallback, voice_audio
-from api.speech.catalogue import catalogue_audio
+from api.speech.catalogue import catalogue_audio, say_word
 from api.writing.claims import extract_claims
 from api.writing.making import fails_at_once
 from api.writing.plan import plan_episode
@@ -26,7 +26,7 @@ from api.writing.speak import chapter_audio, finish_episode
 from workers.queue import Handler, Pool, work
 
 HANDLERS: dict[Pool, dict[str, Handler]] = {
-    "live": {"answer": answer},
+    "live": {"answer": answer, "say_word": say_word},
     "background": {
         "answer_audio": answer_audio,
         "catalogue_audio": catalogue_audio,

@@ -138,6 +138,11 @@ def save(
     )
 
 
+def approve_shorter(connection: Connection, episode: Open) -> None:
+    content = outline_hash(connection, episode.version)
+    save(connection, episode.version, "outline", episode.person, content)
+
+
 def _copy_outline_approval(connection: Connection, version: UUID, first: UUID) -> None:
     """One approval counts for every part of a series, with the same person and time."""
     connection.execute(

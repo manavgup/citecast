@@ -83,7 +83,7 @@ class Task:
 
     row: Any
     number: int
-    titles: list[str]
+    titles: dict[int, str]  # by chapter number. A removed chapter leaves a gap
     own: dict[str, Idea]  # by the short names that the model sees
     recap: dict[str, Idea]
     disagree: dict[str, str]
@@ -147,7 +147,7 @@ def read_task(connection: Connection, version: UUID, number: int) -> Task:
     ideas = read_ledger(connection, version)
     own = {f"c{n}": i for n, i in enumerate((i for i in ideas if i.chapter == number), 1)}
     recap: list[Idea] = []
-    if number > 1 and number == len(chapters):
+    if number > 1 and number == chapters[-1].number:
         # One from each of the earlier chapters, spread over the episode. Rules come first.
         earlier = [
             max((i for i in ideas if i.chapter == n), key=lambda i: i.must_keep)
@@ -174,7 +174,7 @@ def read_task(connection: Connection, version: UUID, number: int) -> Task:
     return Task(
         row,
         number,
-        [one.title for one in chapters],
+        {one.number: one.title for one in chapters},
         own,
         {f"r{n}": idea for n, idea in enumerate(recap, 1)},
         disagree,
@@ -221,7 +221,7 @@ def _ask(
     persona = chosen.personas[row.persona]
     before = [{"speaker": one.speaker, "text": " ".join(s.text for s in one.line)} for one in after]
     data = {
-        "title": task.titles[task.number - 1],
+        "title": task.titles[task.number],
         "goal": row.goal,
         "format": chosen.formats[row.template].shape,
         "tone": chosen.tones[row.tone].words,
@@ -231,10 +231,10 @@ def _ask(
         "words": words,
         "claims": [_shown(task, name) for name in (only or task.own)],
         "recap": [_shown(task, name) for name in (() if only else task.recap)],
-        "chapters": task.titles,
+        "chapters": list(task.titles.values()),
         "number": task.number,
         "first": task.number == 1,
-        "last": task.number == len(task.titles),
+        "last": task.number == max(task.titles),
         "before": [*task.before, *before][-LINES_BEFORE:],
         "only": list(only),
     }

@@ -15,6 +15,7 @@ from api.models.fake import REPLIES
 from api.review.access import uses, withdraw_uses
 from api.speech.contract import SpeechRequest, SpeechResult
 from api.speech.fake import FakeProvider
+from api.speech.catalogue import queue_catalogue
 from api.tests.api_client import client
 from api.tests.making import Maker, count, manual, planting
 from api.tests.misbehaving import stubborn
@@ -115,6 +116,9 @@ def test_an_old_page_cannot_approve(ready: Maker) -> None:
     )
     branch = ready.http.post(f"{ready.path}/branch").json()["branch_id"]
     voices = {"host_a": "calm", "host_b": "clear"}
+    with ready.engine.begin() as connection:
+        queue_catalogue(connection)  # a voice is offered once its preview is there
+    ready.work()
     changed = ready.http.put(
         f"/branches/{branch}/voices", json={"branch_version": 1, "voices": voices}
     )

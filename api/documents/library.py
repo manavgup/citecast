@@ -87,35 +87,73 @@ def _give_up_stuck(connection: Connection, collection: UUID) -> None:
     )
 
 
-def quoted(connection: Connection, quote: UUID, owner: UUID) -> dict[str, Any]:
+def own_document(connection: Connection, document: UUID, owner: UUID) -> None:
+    _own(connection, "document", document, owner)
+
+
+# Its owner, and whoever may open an episode that uses it, before or after publication (DOC-009).
+MAY_READ = """
+    (d.owner_id = :person or exists (
+       select 1 from episode_document u join episode_version o on o.id = u.episode_version_id
+       join episode e on e.id = o.episode_id
+       where u.document_version_id = v.id and (may_hear(o.id, :person)
+         or e.withdrawn_at is null and exists (
+           select 1 from episode_person p where p.episode_id = e.id
+             and p.listener_id = :person and p.role = 'reviewer'))))
+"""
+PASSAGES_IN_A_PART = 10  # of a file without pages
+
+
+def quoted(connection: Connection, quote: UUID, person: UUID) -> dict[str, Any]:
     """The page that a quote is on, with the range to mark (DOC-011)."""
-    query = """
-        select q.passage_id, q.first, q.past, p.document_version_id, p.page, p.position, v.number,
-          v.kind, v.file_ref, v.created_at, d.name
+    query = f"""
+        select q.passage_id, q.first, q.past, p.document_version_id, p.page, p.position
         from quote q join passage p on p.id = q.passage_id
         join document_version v on v.id = p.document_version_id
-        join document d on d.id = v.document_id where q.id = :id and d.owner_id = :owner
-    """
-    row = connection.execute(text(query), {"id": quote, "owner": owner}).one_or_none()
+        join document d on d.id = v.document_id where q.id = :id and {MAY_READ}
+    """  # noqa: S608 - a fixed condition
+    row = connection.execute(text(query), {"id": quote, "person": person}).one_or_none()
     if row is None:
         raise NotFoundError
-    # A file without pages shows the passages around the quote.
-    where = "page = :page" if row.page else "position between :position - 5 and :position + 5"
+    part = row.page or row.position // PASSAGES_IN_A_PART + 1
+    return text_of(connection, row.document_version_id, part, person) | {
+        "passage_id": row.passage_id,
+        "mark": [row.first, row.past],
+    }
+
+
+def text_of(connection: Connection, version: UUID, part: int, person: UUID) -> dict[str, Any]:
+    """One page of a document version. A file without pages is shown in parts."""
+    query = f"""
+        select v.id, v.number, v.kind, v.file_ref, v.created_at, d.name,
+          (select max(page) from passage where document_version_id = v.id) as last_page,
+          (select max(position) from passage where document_version_id = v.id) as last,
+          v.pages
+        from document_version v join document d on d.id = v.document_id
+        where v.id = :id and {MAY_READ}
+    """  # noqa: S608 - a fixed condition
+    row = connection.execute(text(query), {"id": version, "person": person}).one_or_none()
+    if row is None:
+        raise NotFoundError
+    where = "page = :part" if row.last_page else "position / :size = :part - 1"
     passages = connection.execute(
         text(f"""
-            select id, heading, kind, text from passage
+            select id, heading, kind, text, left_out from passage
             where document_version_id = :version and {where} order by position
         """),  # noqa: S608 - one of two fixed conditions
-        {"version": row.document_version_id, "page": row.page, "position": row.position},
+        {"version": version, "part": part, "size": PASSAGES_IN_A_PART},
     ).mappings()
     return {
         "document": row.name,
+        "document_version_id": row.id,
         "kind": row.kind,
         "version": row.number,
         "added": row.created_at,
-        "page": row.page,
-        "passage_id": row.passage_id,
-        "mark": [row.first, row.past],
+        "page": part if row.last_page else None,
+        "part": part,
+        "parts": max(row.pages or 0, row.last_page)
+        if row.last_page
+        else (row.last or 0) // PASSAGES_IN_A_PART + 1,
         "passages": [dict(one) for one in passages],
         "file_ref": row.file_ref,
     }
