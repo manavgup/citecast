@@ -32,7 +32,7 @@ D1 to D24 were approved by Manav Gupta on 2026-12-30. Later entries are approved
 | D24 | Every pull request shows a proof table and gets an independent AI review. A finished task needs a passing test, or a dated record if only a person or a real device can check it | Green checks prove only what the tests cover, and one author could misread a requirement in both code and tests |
 | D25 | Every pull request has an evidence page with pictures of the app, logs and test results from its own run | Manav can see what changed without running it |
 | D26 | The first real episode is made from RBC's public Q4 2026 strategic update (https://www.rbc.com/investor-relations/_assets-custom/pdf/2026q4strategicupdate.pdf). The PDF is linked, not copied into this repository | A real document, with charts, footnotes and forward-looking statements that the hosts must handle correctly |
-| D27 | Follow-ups to one question play in the order they were asked, each followed by its own follow-ups. Where two chapters meet, the earlier chapter's question goes first, even if it was asked later | ES-02 leaves both open. Without a rule, the order would depend on which answer finished first |
+| D27 | Follow-ups to one question play in the order they were asked, each followed by its own follow-ups. Where two chapters meet, the earlier chapter's question goes first, even if it was asked later | Changes ES-02 7.3, which put the earlier question first everywhere. That would let one chapter's answer play inside the next chapter |
 
 ## Open
 

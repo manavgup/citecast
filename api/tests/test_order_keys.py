@@ -36,8 +36,8 @@ def test_several_keys_fit_in_the_smallest_gap() -> None:
     assert keys_between(None, None, 0) == []
 
 
-@pytest.mark.parametrize(("before", "after"), [("b", "a"), ("a", "a")])
-def test_keys_out_of_order_are_refused(before: str, after: str) -> None:
+@pytest.mark.parametrize(("before", "after"), [("b", "a"), ("a", "a"), ("a", "a0"), (None, "0")])
+def test_keys_with_no_room_between_are_refused(before: str | None, after: str) -> None:
     with pytest.raises(ValueError):
         key_between(before, after)
 

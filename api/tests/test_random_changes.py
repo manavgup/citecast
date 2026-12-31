@@ -1,4 +1,7 @@
-"""M3.5: after any sequence of changes, the rules in ES-02 section 5 still hold.
+"""M3.5: after any sequence of inserts and removals, rules 1, 3 and 5 of ES-02 section 5 hold.
+
+Rule 2 (audio), rule 4 (versions and events) and voice changes need the database, so they are not
+checked here. They come with T-BRN-02 and T-BRN-13 in M3.8.
 
 The expected playlist is built here from the list of questions, in a different way from the code
 under test: every question is sorted into its place from scratch, instead of being inserted.
@@ -10,12 +13,12 @@ from collections.abc import Iterator
 import pytest
 
 from api.playback.model import Item, Playlist, Position, Question, Segment
-from api.playback.operations import Answer, change_voices, insert, remove
+from api.playback.operations import Answer, insert, remove
 from api.playback.order_keys import DIGITS
 from api.playback.positions import word_at
 from api.tests.playlists import answer, ask, script
 
-SEQUENCES = 1000
+SEQUENCES = 2000
 STEPS = 12
 
 
@@ -108,15 +111,14 @@ def threads(playlist: Playlist) -> list[list[Item]]:
     return runs
 
 
-def one_sequence(seed: int, speakers: int) -> int:
+def one_sequence(seed: int) -> int:
     pick = random.Random(seed)  # noqa: S311
     chapters = [
         [pick.randint(1, 5) for _ in range(pick.randint(1, 3))] for _ in range(pick.randint(1, 3))
     ]
-    original = script(*chapters, speakers=speakers)
+    original = script(*chapters, speakers=4)
     playlist, expected = original, Expected(original)
     words = list(original.words())
-    voices = {f"host_{n}": f"voice_{n}" for n in range(speakers)}
     saved: dict[Position, str] = dict(pick.sample(words, min(5, len(words))))
     minutes = pick.sample(range(1000), STEPS)  # answers finish in any order
     changes = 0
@@ -136,16 +138,10 @@ def one_sequence(seed: int, speakers: int) -> int:
             expected.add(question, said)
             new = said.answer[0]
             saved[Position(new.id, "s1", 1)] = new.sentences[0].words[1]
-        elif action < 0.9:
+        else:
             question = pick.choice(asked)
             playlist = remove(playlist, question.id, include_followups=True)
             expected.drop(question)
-        else:
-            before = playlist
-            names = list(voices.values())
-            pick.shuffle(names)
-            voices = change_voices(voices, dict(zip(voices, names, strict=True)))
-            assert playlist == before
         changes += 1
         check(playlist, expected, original)
         present = {(s.id, s.sentences[n].id) for s, n in expected.lines()}
@@ -155,25 +151,6 @@ def one_sequence(seed: int, speakers: int) -> int:
     return changes
 
 
-@pytest.mark.proves("T-BRN-02", "M3.5")
-def test_a_thousand_random_sequences() -> None:
-    assert sum(one_sequence(seed, speakers=2) for seed in range(SEQUENCES)) == SEQUENCES * STEPS
-
-
-@pytest.mark.proves("T-BRN-13", "M3.5")
-def test_a_thousand_random_sequences_with_four_speakers() -> None:
-    total = sum(one_sequence(seed, speakers=4) for seed in range(SEQUENCES, 2 * SEQUENCES))
-    assert total == SEQUENCES * STEPS
-
-
-@pytest.mark.proves("T-BRN-13", "M3.5")
-def test_one_to_four_speakers_each_with_their_own_voice() -> None:
-    two = {"a": "warm", "b": "bright"}
-    assert change_voices(two, {"a": "bright", "b": "warm"}) == {"a": "bright", "b": "warm"}
-    for wrong in ({"a": "warm"}, {"a": "warm", "b": "warm"}, two | {"c": "calm"}):
-        with pytest.raises(ValueError):
-            change_voices(two, wrong)
-    five = {f"s{n}": f"v{n}" for n in range(5)}
-    for wrong in ({}, five):
-        with pytest.raises(ValueError):
-            change_voices(wrong, wrong)
+@pytest.mark.proves("M3.5")
+def test_two_thousand_random_sequences() -> None:
+    assert sum(one_sequence(seed) for seed in range(SEQUENCES)) == SEQUENCES * STEPS

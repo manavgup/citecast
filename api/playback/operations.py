@@ -184,7 +184,8 @@ def remove(
         if item.question_id in gone:
             continue
         last = items[-1] if items else None
-        if last and last.segment.id == item.segment.id and last.end == item.first:
+        touches = last and last.segment.id == item.segment.id and last.end == item.first
+        if last and touches and last.chapter == item.chapter:
             items[-1] = replace(last, id=new_id(), end=item.end)
         else:
             items.append(item)
@@ -196,12 +197,3 @@ def _shorten(items: list[Item]) -> tuple[Item, ...]:
         return tuple(items)
     keys = first_keys(len(items))
     return tuple(replace(i, order_key=key) for i, key in zip(items, keys, strict=True))
-
-
-def change_voices(voices: dict[str, str], wanted: dict[str, str]) -> dict[str, str]:
-    """The new voice for each speaker. Items do not change (ES-02 section 7.5)."""
-    if wanted.keys() != voices.keys():
-        raise ValueError("Give a voice to every speaker, and to nobody else.")
-    if not 1 <= len(wanted) <= 4 or len(set(wanted.values())) != len(wanted):
-        raise ValueError("One to four speakers, each with their own voice.")
-    return dict(wanted)

@@ -120,6 +120,7 @@ jobs:
           path: reports
           merge-multiple: true
       - name: Every finished task has a test that passed
+        id: table
         env:
           PR_TEXT: "${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}"
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -143,11 +144,12 @@ jobs:
           PYTHON_JOB: ${{ needs.python.result }}
           WEB_JOB: ${{ needs.web.result }}
           START_JOB: ${{ needs.start.result }}
+          TABLE: ${{ steps.table.outcome }}
         run: |
           python3 -m tools.evidence --folder reports/evidence --proof proof.md \
             --python reports/python.xml --web reports/web.xml \
             --job "Python=$PYTHON_JOB" --job "Web=$WEB_JOB" \
-            --job "Starts with one command=$START_JOB" --out evidence.html
+            --job "Starts with one command=$START_JOB" --job "Proof table=$TABLE" --out evidence.html
       - if: always()
         id: evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -159,7 +161,8 @@ jobs:
         if: always() && steps.evidence.outputs.artifact-url
         env:
           ADDRESS: ${{ steps.evidence.outputs.artifact-url }}
-        run: printf '\n[Evidence page: pictures, logs and every test](%s)\n' "$ADDRESS" >> proof.md
+        run: |
+          printf '\n[Evidence page: pictures, logs and every test](%s)\n' "$ADDRESS" >> proof.md
       - if: always()
         run: cat proof.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()

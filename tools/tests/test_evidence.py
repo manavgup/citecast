@@ -14,7 +14,7 @@ def make(folder: Path, *, leave_out: str = "", python: str = GOOD, job: str = "s
     files = {
         "parts/screens/01 Start page, phone.png": b"picture",
         "parts/logs/01 Checks.log": b"ready <script>alert(1)</script>",
-        "proof.md": b"<!-- proof -->\n## Proof\n\n| A | B |\n| --- | --- |\n",
+        "proof.md": b"<!-- proof -->\n## Proof\n\n| A | B |\n| --- | --- |\n| c | d |\n",
         "python.xml": python.encode(),
         "web.xml": GOOD.encode(),
     }
@@ -35,7 +35,7 @@ def test_a_complete_page_holds_everything_in_one_file(
     assert make(tmp_path) == 0
     page = (tmp_path / "evidence.html").read_text(encoding="utf-8")
     assert base64.b64encode(b"picture").decode() in page
-    assert "All 2 tests and 1 GitHub jobs passed" in page
+    assert "All 2 tests passed, and so did these GitHub checks: Python." in page
     assert "&lt;script&gt;" in page and "<script" not in page
     assert "Fix &lt;b&gt;" in page and "<b>bold" not in page
 
@@ -47,12 +47,18 @@ def test_a_complete_page_holds_everything_in_one_file(
 def test_a_missing_part_fails_and_is_said_on_the_page(tmp_path: Path, leave_out: str) -> None:
     assert make(tmp_path, leave_out=leave_out) == 1
     page = (tmp_path / "evidence.html").read_text(encoding="utf-8")
-    assert 'class="bad"' in page and "jobs passed" not in page
+    assert 'class="bad"' in page and "tests passed, and" not in page
 
 
 @pytest.mark.parametrize("change", [{"python": BAD}, {"python": SKIPPED}, {"job": "failure"}])
 def test_anything_that_did_not_pass_fails_the_page(tmp_path: Path, change: dict[str, str]) -> None:
     assert make(tmp_path, **change) == 1
+
+
+def test_a_proof_table_that_stopped_half_way_fails_the_page(tmp_path: Path) -> None:
+    make(tmp_path)
+    (tmp_path / "proof.md").write_text("<!-- proof -->\n## Proof\n", encoding="utf-8")
+    assert make(tmp_path, leave_out="proof.md") == 1
 
 
 def test_a_long_log_says_what_was_left_out(tmp_path: Path) -> None:

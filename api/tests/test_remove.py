@@ -6,6 +6,7 @@ import pytest
 
 from api.playback.model import Playlist
 from api.playback.operations import HasFollowupsError, insert, remove
+from api.playback.order_keys import keys_between
 from api.tests.playlists import answer, ask, at, script
 
 
@@ -80,3 +81,18 @@ def test_ranges_that_do_not_touch_are_not_joined() -> None:
     gap = replace(parted.items[-1], first=3)
     after = remove(replace(parted, items=(*parted.items[:-1], gap)), question.id)
     assert [(i.first, i.end) for i in after.items] == [(0, 2), (3, 4)]
+
+
+@pytest.mark.proves("M3.4")
+def test_one_line_across_two_chapters_stays_in_both() -> None:
+    playlist = script([4], [2])
+    line, later = playlist.items
+    keys = keys_between(line.order_key, later.order_key, 1)
+    halves = (
+        replace(line, end=2),
+        replace(line, id=later.segment.id, first=2, chapter=2, order_key=keys[0]),
+    )
+    original = replace(playlist, items=(*halves, later))
+    question = ask(at(later, 1), 1)
+    after = remove(insert(original, question, answer()), question.id)
+    assert content(after) == content(original)

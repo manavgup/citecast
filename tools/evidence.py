@@ -125,23 +125,24 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
     web, web_count, web_bad = tests(options.web, "Web")
     proof = options.proof.read_text(encoding="utf-8") if options.proof.is_file() else ""
 
+    jobs = [job.partition("=") for job in options.job]
     problems = [
-        f"GitHub job “{name}”: {result or 'no result'}"
-        for name, _, result in (job.partition("=") for job in options.job)
+        f"GitHub check “{name}”: {result or 'no result'}"
+        for name, _, result in jobs
         if result != "success"
     ]
     problems += [] if shown else ["There is no picture of the app."]
     problems += [] if written else ["There is no log from the running app."]
     problems += ["Some tests did not pass or did not run."] if python_bad or web_bad else []
-    problems += ["The proof table is missing."] if not proof else []
+    problems += ["The proof table is missing."] if "<td>" not in proof_table(proof) else []
     problems += ["The proof table shows something not proved."] if "**❌" in proof else []
 
     if problems:
         verdict = "".join(f'<p class="bad">{escape(problem)}</p>' for problem in problems)
     else:
         verdict = (
-            f'<p class="good">All {python_count + web_count} tests and '
-            f"{len(options.job)} GitHub jobs passed.</p>"
+            f'<p class="good">All {python_count + web_count} tests passed, and so did these '
+            f"GitHub checks: {escape(', '.join(name for name, _, _ in jobs))}.</p>"
         )
     made = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     where = f'<a href="{escape(run, quote=True)}">GitHub run</a>' if run else "Not made on GitHub"
@@ -153,6 +154,7 @@ def build(options: argparse.Namespace, *, title: str, commit: str, run: str) -> 
 <p class="quiet">Citecast evidence</p><h1>{escape(title)}</h1>
 <p class="quiet">Commit {escape(commit[:7] or "unknown")} · {made} · {where}</p>
 {verdict}
+<p class="quiet">The other checks, such as security, are shown on the pull request.</p>
 <h2>The app, as it looked in this run</h2>{"".join(shown) or none}
 <h2>What it did</h2>{"".join(written) or none}
 <h2>What this change proves</h2>{proof_table(proof) or none}
@@ -168,7 +170,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser()
     for name in ("folder", "proof", "python", "web", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--job", action="append", default=[], metavar="NAME=RESULT")
+    parser.add_argument("--job", action="append", required=True, metavar="NAME=RESULT")
     options = parser.parse_args(arguments)
     page, good = build(
         options,

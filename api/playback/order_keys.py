@@ -25,6 +25,8 @@ def key_between(before: str | None, after: str | None) -> str:
     low, high = before or "", after
     if high is not None and low >= high:
         raise ValueError("The keys are not in order.")
+    if high is not None and high.endswith(DIGITS[0]):
+        raise ValueError("There may be no room before a key that ends in the lowest digit.")
     key = ""
     while True:
         place = len(key)

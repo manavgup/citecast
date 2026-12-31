@@ -1,10 +1,12 @@
 // Photographs every screen of the running app, for a pull request's evidence page.
 // node evidence/screens.mjs ../reports/evidence/screens
-// Add a line to SCREENS with each new screen. "open" can sign in or click before the picture.
+// Add a line to SCREENS with each new screen. "shows" is text that must be visible. "open" can sign in or click before the picture.
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
-const SCREENS = [{ name: "Start page", path: "/" }];
+const SCREENS = [
+  { name: "Start page", path: "/", shows: "Nothing to play yet." },
+];
 const SIZES = [
   { name: "phone", viewport: { width: 390, height: 844 }, isMobile: true },
   { name: "desktop", viewport: { width: 1280, height: 800 } },
@@ -38,6 +40,8 @@ for (const screen of SCREENS) {
     });
     if (!answer?.ok()) problems.push(`${label}: status ${answer?.status()}`);
     await screen.open?.(page);
+    const visible = await page.getByText(screen.shows).first().isVisible();
+    if (!visible) problems.push(`${label}: "${screen.shows}" is not visible`);
     number += 1;
     const file = `${String(number).padStart(2, "0")} ${label}.png`;
     await page.screenshot({ path: `${folder}/${file}` });
