@@ -4,7 +4,7 @@ Add new decisions at the end. To change one, add a new entry that names the old 
 
 ## Approved
 
-All approved by Manav Gupta on 2026-12-30.
+D1 to D24 were approved by Manav Gupta on 2026-12-30. Later entries are approved when he merges the pull request that adds them.
 
 | ID | Decision | Reason |
 | --- | --- | --- |
@@ -30,6 +30,9 @@ All approved by Manav Gupta on 2026-12-30.
 | D22 | A host says the listener's question aloud before answering it. The host may paraphrase, with no word limit. This replaces the earlier rule that the question is only shown as text | A listener who is not looking at the screen knows what is being answered, live and on replay |
 | D23 | The proofs are accepted on 2026-12-30 with some checks not run. Audio is joined with one file for each chapter | Live insertion works, and speech is accurate. The checks not run move into the build, listed in `specs/TASKS.md` |
 | D24 | Every pull request shows a proof table and gets an independent AI review. A finished task needs a passing test, or a dated record if only a person or a real device can check it | Green checks prove only what the tests cover, and one author could misread a requirement in both code and tests |
+| D25 | Every pull request has an evidence page with pictures of the app, logs and test results from its own run | Manav can see what changed without running it |
+| D26 | The first real episode is made from RBC's public Q4 2026 strategic update (https://www.rbc.com/investor-relations/_assets-custom/pdf/2026q4strategicupdate.pdf). The PDF is linked, not copied into this repository | A real document, with charts, footnotes and forward-looking statements that the hosts must handle correctly |
+| D27 | Follow-ups to one question play in the order they were asked, each followed by its own follow-ups. Where two chapters meet, the earlier chapter's question goes first, even if it was asked later | Changes ES-02 7.3, which put the earlier question first everywhere. That would let one chapter's answer play inside the next chapter |
 
 ## Open
 

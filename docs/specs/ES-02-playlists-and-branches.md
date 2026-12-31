@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.4, 2026-12-30. Stores the episode title and chapters and returns them with the playlist. Section 8 gave each item a chapter that nothing stored |
+| Version | 0.5, 2026-12-31. Section 7.3 gives the order of follow-ups and of questions where chapters meet (D27), and says that each question has its own segment versions |
 | Requirement prefix | BRN |
 | Phase | 1 |
 | Depends on | Nothing |
@@ -247,7 +247,9 @@ The server runs this when an answer is ready. It takes the question and an order
 
 **After commit**, send the event to connected players.
 
-The insert does not compare branch versions, because the anchor is stable. Two answers that finish at the same time wait for the lock and both succeed. If two questions share an insertion point, the earlier `created_at` goes first.
+The insert does not compare branch versions, because the anchor is stable. Two answers that finish at the same time wait for the lock and both succeed. If two questions share an insertion point, the earlier `created_at` goes first. Where that point is between two chapters, the earlier chapter's questions go before the later chapter's. Follow-ups to one question play in `created_at` order, each followed by its own follow-ups.
+
+Every question gets new segment versions, also for ready-made opening and bridge lines. Those may share one audio file (ES-03). A segment version used twice in a playlist would make a position mean two places.
 
 **Example.** The segment has sentences `s1` to `s4`. The listener types a question during `s2`.
 
