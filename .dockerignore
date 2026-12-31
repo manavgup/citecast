@@ -4,5 +4,6 @@
 !alembic.ini
 !api
 !workers
+!samples
 **/__pycache__
 **/tests

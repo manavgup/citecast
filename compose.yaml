@@ -46,9 +46,9 @@ services:
     depends_on:
       roles: { condition: service_completed_successfully }
 
-  test-users:
+  test-data:
     <<: *python
-    command: ["python", "-m", "api.access.test_users"]
+    command: ["sh", "-c", "python -m api.access.test_users && python -m api.episodes.sample"]
     environment:
       <<: *app
       TEST_USER_PASSWORD: citecast
@@ -59,7 +59,7 @@ services:
     <<: *python
     ports: ["127.0.0.1:8000:8000"]
     depends_on: &after_migrate
-      test-users: { condition: service_completed_successfully }
+      test-data: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready')"]
       interval: 3s

@@ -1,9 +1,10 @@
-"""A worker process. It starts, connects and stops cleanly; the job queue arrives in M2.10.
+"""A worker process for one pool of jobs.
 
 python -m workers.main live          questions only
 python -m workers.main background    parsing, scripts and bulk audio
 """
 
+import logging
 import signal
 import sys
 import threading
@@ -12,22 +13,13 @@ from types import FrameType
 from sqlalchemy import text
 
 from api.database import engine
+from workers.queue import Handler, Pool, work
 
-POOLS = ("live", "background")
-
-
-def run(pool: str, stop: threading.Event) -> None:
-    with engine().connect() as connection:
-        connection.execute(text("select 1"))
-    print(f"The {pool} worker is ready. It has no jobs to run yet.", flush=True)
-    stop.wait()
-    print(f"The {pool} worker has stopped.", flush=True)
+# Each kind of job is added with the feature that needs it. The first is speech, in M4.
+HANDLERS: dict[Pool, dict[str, Handler]] = {"live": {}, "background": {}}
 
 
-def main(arguments: list[str]) -> int:
-    if len(arguments) != 1 or arguments[0] not in POOLS:
-        print(f"Name one pool: {' or '.join(POOLS)}", file=sys.stderr)
-        return 2
+def run(pool: Pool, handlers: dict[str, Handler], hold: float | None = None) -> None:
     stop = threading.Event()
 
     def finish(_number: int, _frame: FrameType | None) -> None:
@@ -35,8 +27,22 @@ def main(arguments: list[str]) -> int:
 
     signal.signal(signal.SIGTERM, finish)
     signal.signal(signal.SIGINT, finish)
-    run(arguments[0], stop)
-    return 0
+    with engine().connect() as connection:
+        connection.execute(text("select 1 from job limit 1"))
+    print(f"The {pool} worker is ready.", flush=True)
+    work(engine(), pool, handlers, stop, hold)
+    print(f"The {pool} worker has stopped.", flush=True)
+
+
+def main(arguments: list[str]) -> int:
+    logging.basicConfig(level=logging.INFO)
+    match arguments:
+        case ["live" | "background" as pool]:
+            run(pool, HANDLERS[pool])
+            return 0
+        case _:
+            print("Name one pool: live or background", file=sys.stderr)
+            return 2
 
 
 if __name__ == "__main__":

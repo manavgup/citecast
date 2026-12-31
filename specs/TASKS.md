@@ -64,8 +64,8 @@ First run, 2026-12-30: see the [results](../docs/proofs/2026-12-30-first-run.md)
 - [x] **M2.6** Block changes to published versions in the database. *Check:* T-BRN-01.
 - [x] **M2.7** Store files behind an interface, with short-lived addresses. *Check:* an expired address is refused.
 - [x] **M2.8** Add basic sign-in with two test users. *Check:* a signed-out request to any endpoint is refused.
-- [ ] **M2.9** Load a hand-written sample episode: 3 chapters, two hosts, citations, one link. *Check:* its master playlist reads back in order.
-- [ ] **M2.10** Add the job queue with two worker pools. *Check:* stopping a worker mid-job lets another finish it once.
+- [x] **M2.9** Load a hand-written sample episode: 3 chapters, two hosts, citations, one link. *Check:* its master playlist reads back in order.
+- [x] **M2.10** Add the job queue with two worker pools. *Check:* stopping a worker mid-job lets another finish it once.
 - [ ] **M2.11** Start the evaluation set: public documents with planted exceptions, conflicts, false facts and hostile text. *Check:* a second person agrees with the expected results. Can run alongside M3 to M6.
 
 ## M3. Playlist engine and API

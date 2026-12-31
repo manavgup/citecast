@@ -19,6 +19,6 @@ def test_a_worker_starts_and_stops_cleanly(pool: str) -> None:
     command = [sys.executable, "-m", "workers.main", pool]
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as worker:
         assert worker.stdout
-        assert "ready" in worker.stdout.readline()
+        assert f"The {pool} worker is ready." in worker.stdout.readline()
         worker.send_signal(signal.SIGTERM)
         assert worker.wait(timeout=10) == 0
