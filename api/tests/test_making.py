@@ -1,5 +1,7 @@
 """From choices to a finished podcast, through the API, with canned replies and test tones."""
 
+import json
+import re
 from typing import Any
 from uuid import uuid4
 
@@ -365,6 +367,11 @@ def until(maker: Maker, kind: str) -> None:
     pytest.fail(f"There was no {kind}.")
 
 
+def unsigned(script: dict[str, Any]) -> str:
+    """The chapters, without the signatures in addresses. Those change every second."""
+    return re.sub(r"\?[^\"]*signature=[^\"]*", "", json.dumps(script["chapters"]))
+
+
 @pytest.mark.proves("T-EPI-07", "M8.38")
 @pytest.mark.parametrize("kind", KINDS)
 def test_stopping_during_each_step(maker: Maker, kind: str) -> None:
@@ -394,7 +401,7 @@ def test_stopping_during_each_step(maker: Maker, kind: str) -> None:
                 {"id": job.id},
             )
         assert maker.making | {"hashes": 0} == stopped | {"hashes": 0}
-        assert maker.script["chapters"] == saved["chapters"] or kind == "chapter_audio"
+        assert unsigned(maker.script) == unsigned(saved) or kind == "chapter_audio"
         maker.work()
         assert maker.making["status"] == "stopped", "Older jobs start nothing new."
     else:
