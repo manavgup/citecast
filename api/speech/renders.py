@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 from collections.abc import Iterable
 from typing import Any
 from uuid import UUID, uuid4
@@ -11,9 +12,29 @@ from sqlalchemy import Connection, Engine, text
 from api.playback.model import Segment
 from api.speech import audio
 from api.speech import say as rules
-from api.speech.contract import RejectedError, SpeechRequest, check
-from api.speech.settings import provider, settings
+from api.speech.contract import (
+    BadOutputError,
+    RejectedError,
+    SpeechRequest,
+    UnavailableError,
+    check,
+)
+from api.speech.settings import fallback_provider, provider, settings
 from api.storage import FileStore
+
+# The render service retries. An adapter does not (ES-03 sections 3 and 9).
+TRIES = {"live": 2, "bulk": 3}
+RETRY_SECONDS = {"live": 0.0, "bulk": 5.0}
+
+
+def _engine(name: str | None) -> Any:
+    known = settings()
+    if name is None or name == known.provider:
+        return provider()
+    spare = fallback_provider()
+    if spare is None or name != known.fallback:
+        raise UnavailableError("The fallback speech service is not available.")
+    return spare
 
 
 def _spoken(segment: Segment) -> rules.Spoken:
@@ -24,13 +45,20 @@ def _spoken(segment: Segment) -> rules.Spoken:
         raise RejectedError(str(error)) from None
 
 
-def _key(segment: Segment, voice: str, spoken: str) -> str:
-    can = provider().capabilities()
+def _key(segment: Segment, voice: str, spoken: str, engine_name: str | None) -> str:
+    talker = _engine(engine_name)
+    can = talker.capabilities()
     parts = [
         # The script is part of the key, because the times are for its words.
         [[sentence.id, *sentence.words] for sentence in segment.sentences],
         spoken,
-        [can.provider, can.model_version, settings().voice(voice), rules.VERSION, audio.VERSION],
+        [
+            can.provider,
+            can.model_version,
+            settings().voice(voice, engine_name),
+            rules.VERSION,
+            audio.VERSION,
+        ],
     ]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
@@ -70,10 +98,42 @@ def _save(connection: Connection, segment: Segment, row: dict[str, Any]) -> None
     )
 
 
-def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> dict[str, Any]:
+def _speak(request: SpeechRequest, engine_name: str | None, live: bool) -> Any:
+    """Tries again when the spec says another try can help."""
+    kind = "live" if live else "bulk"
+    tries = TRIES[kind]
+    delay = RETRY_SECONDS[kind]
+    unavailable = 0
+    bad = 0
+    talker = _engine(engine_name)
+    while True:
+        try:
+            made = talker.synthesize(request)
+            check(request, made)
+            return made
+        except UnavailableError:
+            unavailable += 1
+            if unavailable >= tries:
+                raise
+            time.sleep(delay * (4 ** (unavailable - 1)))
+        except BadOutputError:
+            bad += 1
+            if bad > 1:
+                raise
+
+
+def render(
+    engine: Engine,
+    store: FileStore,
+    segment: Segment,
+    voice: str,
+    *,
+    live: bool = False,
+    engine_name: str | None = None,
+) -> dict[str, Any]:
     """Makes sure this line has finished audio in this voice, and says what was stored."""
     spoken = _spoken(segment)
-    key = _key(segment, voice, spoken.text)
+    key = _key(segment, voice, spoken.text, engine_name)
     columns = "voice, provider, model_version, cache_key, script_text, spoken_text, file_ref,"
     query = text(f"""
         select {columns} timings_ref, duration_ms, checksum from audio_render
@@ -85,9 +145,8 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
         # The same words in the same voice. Only the voice's name could differ.
         row = dict(found) | {"voice": voice}
     else:
-        request = SpeechRequest(spoken.text, settings().voice(voice))
-        made = provider().synthesize(request)
-        check(request, made)
+        request = SpeechRequest(spoken.text, settings().voice(voice, engine_name))
+        made = _speak(request, engine_name, live)
         done = audio.finish(made.samples, made.words)
         file = store.put(audio.for_player(done.samples), "m4a")
         times = {
@@ -100,7 +159,7 @@ def render(engine: Engine, store: FileStore, segment: Segment, voice: str) -> di
         checksum = hashlib.sha256(store.read(file)).hexdigest()
         if not file.startswith(checksum):
             raise OSError("The stored audio is not what was written.")
-        can = provider().capabilities()
+        can = _engine(engine_name).capabilities()
         row = {
             "voice": voice,
             "provider": can.provider,

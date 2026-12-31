@@ -106,7 +106,11 @@ def _timings(ref: str) -> list[dict[str, Any]]:
 
 
 def _renders(
-    connection: Connection, segments: dict[UUID, str], voices: dict[str, str], listener: UUID
+    connection: Connection,
+    segments: dict[UUID, str],
+    voices: dict[str, str],
+    listener: UUID,
+    providers: dict[UUID, str] | None = None,
 ) -> dict[UUID, dict[str, Any]]:
     """Finished audio for each line: in the chosen voice if it is ready, or else another."""
     rows = connection.execute(
@@ -120,7 +124,8 @@ def _renders(
     best: dict[UUID, Any] = {}
     for row in rows:
         chosen = best.get(row.segment_version_id)
-        wanted = (voices.get(segments[row.segment_version_id]), settings().provider)
+        engine = (providers or {}).get(row.segment_version_id, settings().provider)
+        wanted = (voices.get(segments[row.segment_version_id]), engine)
         if chosen is None or _score(row, wanted) >= _score(chosen, wanted):
             best[row.segment_version_id] = row
     return {
@@ -145,10 +150,13 @@ def episodes(listener: Listener) -> dict[str, Any]:
     query = """
         select distinct on (v.episode_id) v.id, v.title, v.sample ->> 'about' as about,
           (select count(*) from chapter c where c.episode_version_id = v.id) as chapters,
-          (select sum(a.duration_ms) from chapter_audio a join branch m
-             on m.episode_version_id = v.id and m.listener_id is null
-           where a.episode_version_id = v.id and a.voices = m.voices
-             and a.provider = :provider) as duration_ms,
+          (select sum(picked.duration_ms) from (
+             select distinct on (a.chapter) a.duration_ms
+             from chapter_audio a join branch m
+               on m.episode_version_id = v.id and m.listener_id is null
+             where a.episode_version_id = v.id and a.voices = m.voices
+             order by a.chapter, (a.provider = :provider) desc
+           ) picked) as duration_ms,
           (select p.percent from branch b join listening_progress p on p.branch_id = b.id
            where b.episode_version_id = v.id and b.listener_id = :listener
            order by p.saved_at desc limit 1) as percent
@@ -194,10 +202,14 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
     ).one()
     chapters = connection.execute(
         text("""
-            select c.number, c.title, a.file_ref, a.starts from chapter c
-            left join chapter_audio a on a.episode_version_id = c.episode_version_id
-              and a.chapter = c.number and a.voices = cast(:voices as jsonb)
-              and a.provider = :provider
+            select c.number, c.title, a.file_ref, a.starts, a.provider from chapter c
+            left join lateral (
+              select file_ref, starts, provider from chapter_audio
+              where episode_version_id = c.episode_version_id and chapter = c.number
+                and voices = cast(:voices as jsonb)
+              order by (provider = :provider) desc
+              limit 1
+            ) a on true
             where c.episode_version_id = :id order by c.number
         """),
         version | {"voices": json.dumps(row.voices), "provider": settings().provider},
@@ -213,7 +225,12 @@ def _playlist(connection: Connection, branch: UUID, listener: UUID) -> dict[str,
     ).scalar_one_or_none()
     content = branches.read_playlist(connection, branch)
     speakers = {item.segment.id: item.segment.speaker_id for item in content.items}
-    renders = _renders(connection, speakers, row.voices, listener)
+    chapter_engine = {chapter.number: chapter.provider for chapter in chapters if chapter.provider}
+    engines = {
+        item.segment.id: chapter_engine.get(item.chapter, settings().provider)
+        for item in content.items
+    }
+    renders = _renders(connection, speakers, row.voices, listener, engines)
     asked = connection.execute(
         text("select * from question where branch_id = :id order by created_at, id"),
         {"id": branch},

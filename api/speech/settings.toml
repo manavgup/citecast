@@ -1,6 +1,9 @@
 # Voices and pronunciations (ES-03 sections 5 and 7). SPEECH_PROVIDER in the environment
-# overrides the provider. A commercial provider needs more than this file, on purpose.
+# overrides the provider. SPEECH_FALLBACK overrides the fallback. A commercial provider needs
+# more than this file, on purpose.
 provider = "kokoro"
+fallback = ""
+allow_commercial = false
 
 # The app stores the name on the left. "licence" records why we may use the voice.
 [voices.warm]

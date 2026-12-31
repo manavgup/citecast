@@ -17,7 +17,7 @@ from api.playback.operations import AnchorNotFoundError, Answer, ParentNotFoundE
 from api.playback.playlist import read_segments
 from api.playback.questions import insert_answer, move
 from api.speech.audio_jobs import queue_voices
-from api.speech.contract import SpeechError, UnavailableError
+from api.speech.contract import SpeechError
 from api.speech.renders import render
 from api.storage import store
 from workers.queue import Commit, add_job
@@ -86,13 +86,7 @@ def _row(sentence: Sentence) -> dict[str, Any]:
 
 def _make_audio(segments: list[Segment], voices: dict[str, str]) -> None:
     for segment in segments:
-        for last_try in (False, True):
-            try:
-                render(engine(), store(), segment, voices[segment.speaker_id])
-                break
-            except UnavailableError:
-                if last_try:
-                    raise
+        render(engine(), store(), segment, voices[segment.speaker_id], live=True)
 
 
 def answer(payload: dict[str, Any]) -> Commit:

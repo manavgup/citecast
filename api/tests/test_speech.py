@@ -268,7 +268,13 @@ def test_changing_one_pronunciation_renders_only_the_lines_with_that_word(
     assert calls == []
     known = settings.settings()
     changed = settings.Settings(
-        known.provider, known.voices, known.labels, known.pronunciations | {"spec": "speck"}
+        known.provider,
+        known.fallback,
+        known.allow_commercial,
+        known.voices,
+        known.fallback_voices,
+        known.labels,
+        known.pronunciations | {"spec": "speck"},
     )
     monkeypatch.setattr(renders, "settings", lambda: changed)
     render_all(studio, lines, VOICES)

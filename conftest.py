@@ -81,12 +81,12 @@ def studio(people: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     monkeypatch.setenv("SPEECH_PROVIDER", "fake")
     monkeypatch.setenv("FILES_DIR", str(tmp_path))
     monkeypatch.setenv("FILE_SIGNING_KEY", "k" * 32)
-    for cached in (storage.store, speech.settings, speech.provider):
+    for cached in (storage.store, speech.settings, speech.provider, speech.fallback_provider):
         cached.cache_clear()
     listening.empty(people)
     yield people
     listening.empty(people)
-    for cached in (storage.store, speech.settings, speech.provider):
+    for cached in (storage.store, speech.settings, speech.provider, speech.fallback_provider):
         cached.cache_clear()
 
 

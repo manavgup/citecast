@@ -1,6 +1,7 @@
 """Audio made in the background: whole chapters, prepared answers, and a change of voice."""
 
 import json
+import logging
 from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
@@ -11,14 +12,16 @@ from api.database import engine
 from api.playback.model import Segment
 from api.playback.playlist import read_items, read_segments
 from api.speech import audio
-from api.speech.contract import SAMPLE_RATE
+from api.speech.contract import SAMPLE_RATE, SpeechError
 from api.speech.renders import render, without_audio
-from api.speech.settings import settings
+from api.speech.settings import fallback_provider, settings
 from api.storage import store
 from workers.queue import Commit, add_job, key_after_failures
 
 # A new speaker answers after a short breath. Each line already ends with 150 ms of silence.
 BREATH_MS = 120
+
+log = logging.getLogger(__name__)
 
 
 def queue_episode(connection: Connection, version: UUID) -> None:
@@ -67,22 +70,51 @@ def join(parts: Sequence[tuple[Segment, bytes]]) -> tuple[bytes, dict[str, int]]
     return bytes(sound), starts
 
 
+def _lines(
+    lines: Sequence[Segment], voices: dict[str, str], engine_name: str | None
+) -> list[tuple[Segment, bytes]]:
+    parts: list[tuple[Segment, bytes]] = []
+    for line in lines:
+        row = render(engine(), store(), line, voices[line.speaker_id], engine_name=engine_name)
+        times = json.loads(store().read(row["timings_ref"]))
+        parts.append((line, audio.from_wav(store().read(times["master_ref"]))))
+    return parts
+
+
+def _fallback_name() -> str | None:
+    spare = fallback_provider()
+    if spare is None:
+        return None
+    return settings().fallback
+
+
 def chapter_audio(payload: dict[str, Any]) -> Commit:
     version, chapter = UUID(payload["episode_version_id"]), payload["chapter"]
     with engine().connect() as connection:
         master = _master(connection, version)
         lines = [i.segment for i in read_items(connection, master.id) if i.chapter == chapter]
-    parts: list[tuple[Segment, bytes]] = []
-    for line in lines:
-        row = render(engine(), store(), line, master.voices[line.speaker_id])
-        times = json.loads(store().read(row["timings_ref"]))
-        parts.append((line, audio.from_wav(store().read(times["master_ref"]))))
+    used = settings().provider
+    try:
+        parts = _lines(lines, master.voices, used)
+    except SpeechError as error:
+        spare = _fallback_name()
+        if spare is None:
+            log.error(
+                "Chapter %s Needs you: the speech service failed (%s) and no fallback is set.",
+                chapter,
+                type(error).__name__,
+            )
+            raise
+        # Keep finished chapters. This unfinished one is made again from its start, every speaker.
+        log.warning("Chapter %s moves to the fallback together.", chapter)
+        used = spare
+        parts = _lines(lines, master.voices, used)
     sound, starts = join(parts)
     row = {
         "version": version,
         "chapter": chapter,
         "voices": json.dumps(master.voices),
-        "provider": settings().provider,
+        "provider": used,
         "file": store().put(audio.for_player(sound), "m4a"),
         "duration": len(sound) // 2 * 1000 // SAMPLE_RATE,
         "starts": json.dumps(starts),
@@ -110,8 +142,18 @@ def answer_audio(payload: dict[str, Any]) -> Commit:
     with engine().connect() as connection:
         voices = _master(connection, version).voices
         lines = _prepared(connection, version)
-    for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+    try:
+        _lines(lines, voices, settings().provider)
+    except SpeechError as error:
+        spare = _fallback_name()
+        if spare is None:
+            log.error(
+                "Prepared answers Need you: the speech service failed (%s) and no fallback is set.",
+                type(error).__name__,
+            )
+            raise
+        log.warning("Prepared answers move to the fallback together.")
+        _lines(lines, voices, spare)
 
     def commit(connection: Connection) -> None:
         _lock(connection, version)
@@ -126,8 +168,15 @@ def voice_audio(payload: dict[str, Any]) -> Commit:
         query = "select voices from branch where id = :id"
         voices = connection.execute(text(query), {"id": branch}).scalar_one()
         lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
-    for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+    try:
+        _lines(lines, voices, settings().provider)
+    except SpeechError:
+        spare = _fallback_name()
+        if spare is None:
+            log.error("A voice change Needs you: the speech service failed and no fallback is set.")
+            raise
+        log.warning("A voice change moves to the fallback together.")
+        _lines(lines, voices, spare)
     return lambda _: None
 
 
@@ -144,14 +193,9 @@ def publish_if_ready(connection: Connection, version: UUID) -> bool:
         text("""
             select count(*) from chapter c where c.episode_version_id = :id and not exists (
               select 1 from chapter_audio a where a.episode_version_id = c.episode_version_id
-                and a.chapter = c.number and a.voices = cast(:voices as jsonb)
-                and a.provider = :provider)
+                and a.chapter = c.number and a.voices = cast(:voices as jsonb))
         """),
-        {
-            "id": version,
-            "voices": json.dumps(master.voices),
-            "provider": settings().provider,
-        },
+        {"id": version, "voices": json.dumps(master.voices)},
     ).scalar_one()
     if missing or without_audio(connection, [s.id for s in _prepared(connection, version)]):
         return False
