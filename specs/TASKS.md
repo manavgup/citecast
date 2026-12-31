@@ -147,7 +147,9 @@ Each view is one pull request, tested at 1280 and 390 pixels wide, by keyboard, 
 
 ## M8. Grounded episodes (phase 2)
 
-Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 are written.
+Building needs neither D2 nor D3: it uses the `fake` model, and D38 gives a default for who approves. Measuring needs both.
+
+An indented task is one step of the task above it. The task above is ticked when its own check passes and all its steps are done. New steps have new numbers, so the old numbers keep their meaning. Tables and jobs are in the [data model](../docs/specs/data-model.md). Build in this order: M8.23, M8.17 to M8.21, M8.24 to M8.30, M8.32 to M8.38, M8.40 to M8.46, with each screen after its calls.
 
 - [ ] **M8.1** Write and approve ES-04 Documents, ES-05 Grounding, ES-06 Episodes and ES-07 Review. Draw B1 to B4, B12 (empty states), B14 and B18. Cover C8 in ES-06.
 - [ ] **M8.2** Upload and parse, with ready, part read and failed states. *Check:* a scanned PDF, a table, speaker notes and a damaged file.
@@ -199,15 +201,25 @@ Needs decisions D2 and D3. Split these into smaller tasks when ES-04 to ES-07 ar
 ## M9. Live questions (phase 3)
 
 - [ ] **M9.1** Write and approve ES-10, and extend ES-03 for speech-to-text. Draw B10 and B11.
-- [ ] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage.
+- [ ] **M9.2** Find evidence for a typed question, using recent transcript. *Check:* "What does that mean?" finds the right passage, T-ASK-05.
 - [ ] **M9.3** Decide: answerable, partly covered, covered later or not covered. *Check:* 20 outside questions, no invented answer.
+  - [ ] **M9.11** The four results in code, with planted replies. *Check:* T-ASK-06.
+  - [ ] **M9.12** Covered later, with a jump and a way back. *Check:* T-ASK-07.
 - [ ] **M9.4** Write and check the answer, then use the existing insert. *Check:* 27 of 30 expert questions correct.
-- [ ] **M9.5** Replace canned answers in the player.
-- [ ] **M9.6** Record, transcribe, confirm and delete the clip. *Check:* no clip remains after the text is accepted.
-- [ ] **M9.7** Recording and "Is this what you asked?" views, desktop and phone.
-- [ ] **M9.8** Follow-ups and a waiting second question with real answers.
-- [ ] **M9.9** Hostile documents and questions. *Check:* no rule changes, and no outside call.
-- [ ] **M9.10** Gate: answer times within target while a 45-minute episode is being made.
+  - [ ] **M9.13** The `answer` job in four steps, with checks and one repair. *Check:* T-ASK-01.
+  - [ ] **M9.14** Restart and failure at each step. *Check:* T-ASK-02.
+  - [ ] **M9.15** The question said aloud, without personal details. *Check:* T-ASK-09.
+- [ ] **M9.5** Replace canned answers in the player. *Check:* T-ASK-04.
+  - [ ] **M9.16** Switch questions off, and the screens for off and no model. *Check:* T-ASK-11.
+- [ ] **M9.6** Record, transcribe, confirm and delete the clip. *Check:* no clip remains after the text is accepted, T-ASK-12.
+  - [ ] **M9.17** Speech-to-text contract, its fake and one local adapter. *Check:* T-SPK-13.
+- [ ] **M9.7** Recording and "Is this what you asked?" views, desktop and phone. *Check:* T-ASK-13.
+- [ ] **M9.8** Follow-ups and a waiting second question with real answers. *Check:* T-ASK-03.
+- [ ] **M9.9** Hostile documents and questions. *Check:* no rule changes, and no outside call, T-ASK-08.
+- [ ] **M9.18** Questions never wait behind episode work. *Check:* T-ASK-10.
+- [ ] **M9.19** Measure real answers with the owner's model. *Check:* T-ASK-14 and T-ASK-15. Needs D2. M9.3 and M9.4 are ticked with it.
+- [ ] **M9.20** Try spoken questions on real phones. *Check:* T-ASK-17.
+- [ ] **M9.10** Gate: answer times within target while a 45-minute episode is being made. *Check:* T-ASK-16.
 
 ## M10. AIDLC pilot (phase 4)
 
