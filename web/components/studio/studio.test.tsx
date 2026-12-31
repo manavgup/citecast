@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,7 +11,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Making, Script, ScriptLine } from "@/lib/studio";
 import { Create } from "./create";
+import { Documents } from "./documents";
 import { Making as MakingPage } from "./making";
+import { useLoaded } from "./parts";
+import { Publish } from "./publish";
 import { ScriptReview } from "./script";
 
 const push = vi.fn();
@@ -23,6 +27,9 @@ type Answer = { status?: number; body?: unknown };
 /** By "METHOD /path". Everything sent is kept, to be looked at. */
 let answers: Record<string, Answer>;
 let sent: { call: string; body: unknown }[];
+/** The width of the screen, and what listens to it. */
+let wide = true;
+let turned = () => {};
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
 const calls = () => sent.filter(({ call }) => !call.startsWith("GET"));
@@ -40,6 +47,7 @@ const file = (id: string, more = {}) => ({
   usable_words: 4000,
   confirmed: false,
   usable: true,
+  newer: null,
   ...more,
 });
 const limits = {
@@ -62,9 +70,12 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  wide = true;
   window.matchMedia = (() => ({
-    matches: true,
-    addEventListener() {},
+    get matches() {
+      return wide;
+    },
+    addEventListener: (_: string, changed: () => void) => (turned = changed),
     removeEventListener() {},
   })) as never;
   answers = {
@@ -335,6 +346,7 @@ test("an outline is settled, changed and then approved as it was seen [M8.10]", 
 
 const line = (id: string, more: Partial<ScriptLine> = {}): ScriptLine => ({
   id,
+  segment: `s-${id}`,
   speaker_id: "host_a",
   sentences: [{ id: "s1", text: `Line ${id}.`, citations: ["q"] }],
   factual: true,
@@ -421,4 +433,290 @@ test("a line is approved, edited, cut, or takes the suggestion [M8.13]", async (
       name: "Approve the script",
     }).disabled,
   ).toBe(true);
+});
+
+const scriptOf = (lines: ScriptLine[]): Script => ({
+  chapters: [{ number: 1, title: "One", cut: [], lines }],
+  claims: {},
+  passages: { q: passage("q") },
+  hashes: { script: "h", publication_me: "p" },
+  approvals: {},
+});
+const SCRIPT = "GET /episode-versions/v/script";
+const MAKING = "GET /episode-versions/v/making";
+const openScript = async (lines: ScriptLine[], more: Partial<Making> = {}) => {
+  answers[SCRIPT] = { body: scriptOf(lines) };
+  answers[MAKING] = {
+    body: now({ status: "ready", step: "done", outline: null, ...more }),
+  };
+  render(<ScriptReview version="v" />);
+  await screen.findByText(`Line ${lines[0]!.id}.`);
+};
+const box = () => screen.getByLabelText<HTMLTextAreaElement>("Sentence 1");
+const type = (value: string) => fireEvent.change(box(), { target: { value } });
+const failedEdit = {
+  id: "e1",
+  state: "failed" as const,
+  sentences: [{ text: "Wrong.", citations: ["q"] }],
+  problems: [],
+  suggestion: null,
+};
+
+test("only lines on the screen are approved together", async () => {
+  await openScript([
+    line("a"),
+    line("b"),
+    line("c", { state: "needs_you" }),
+    line("d", { edit: failedEdit }),
+  ]);
+  const rest = () =>
+    screen.queryByRole("button", { name: "Approve the rest of this chapter" });
+  press("Needs you 2");
+  expect(rest()).toBeNull();
+  press("All");
+  fireEvent.click(rest()!);
+  await waitFor(() =>
+    expect(calls()).toEqual([
+      {
+        call: "POST /episode-versions/v/chapters/1/approve",
+        body: { lines: ["a", "b"] },
+      },
+    ]),
+  );
+});
+
+test("the key A does only what the button could do", async () => {
+  await openScript([line("a", { edit: failedEdit }), line("b")]);
+  fireEvent.click(screen.getByText("Line a."));
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  fireEvent.keyDown(document.body, { key: "a" });
+  fireEvent.click(screen.getByText("Line b."));
+  press("Edit");
+  fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), {
+    key: "a",
+  });
+  expect(calls()).toEqual([]);
+  press("Cancel");
+  fireEvent.keyDown(document.body, { key: "a" });
+  await waitFor(() => expect(calls()).toHaveLength(1));
+});
+
+test("what is typed in a line stays, whatever else happens", async () => {
+  const checking = { ...failedEdit, state: "checking" as const };
+  await openScript([line("a"), line("b"), line("c", { edit: checking })]);
+  fireEvent.click(screen.getByText("Line a."));
+  press("Edit");
+  type("My words.");
+  // The arrow keys do nothing on a button of the form.
+  fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), {
+    key: "ArrowDown",
+  });
+  expect(box().value).toBe("My words.");
+  // The phone is turned.
+  act(() => {
+    wide = false;
+    turned();
+  });
+  expect(box().value).toBe("My words.");
+  // Another line, and back.
+  fireEvent.click(screen.getByText("Line b."));
+  expect(screen.queryByLabelText("Sentence 1")).toBeNull();
+  fireEvent.click(screen.getByText("Line a."));
+  expect(box().value).toBe("My words.");
+  // An older edit of this line passes, so the line gets another ID.
+  answers[SCRIPT] = {
+    body: scriptOf([line("a2", { segment: "s-a" }), line("b")]),
+  };
+  await screen.findByText("Line a2.", {}, { timeout: 4000 });
+  expect(box().value).toBe("My words.");
+});
+
+test("slow answers are used, and never pile up", async () => {
+  vi.useFakeTimers();
+  try {
+    let asked = 0;
+    function Slow() {
+      const { value } = useLoaded(
+        async () => {
+          const mine = ++asked;
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          return mine;
+        },
+        () => true,
+      );
+      return <p>Answer {value}</p>;
+    }
+    render(<Slow />);
+    await act(() => vi.advanceTimersByTimeAsync(5100));
+    screen.getByText("Answer 1");
+    await act(() => vi.advanceTimersByTimeAsync(7100));
+    screen.getByText("Answer 2");
+    expect(asked).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the page is loaded again when someone else changed it", async () => {
+  await openScript([line("a"), line("b")]);
+  answers["POST /episode-versions/v/chapters/1/approve"] = {
+    status: 409,
+    body: { detail: { code: "changed" } },
+  };
+  answers[SCRIPT] = { body: scriptOf([line("new"), line("b")]) };
+  press("Approve all and listen");
+  await screen.findByText("Line new.");
+  screen.getByText(/Someone changed this meanwhile/);
+  expect(push).not.toHaveBeenCalled();
+});
+
+test("settling a disagreement keeps the titles that were typed", async () => {
+  answers[MAKING] = { body: now() };
+  render(<MakingPage version="v" />);
+  const title = await screen.findByLabelText<HTMLInputElement>("Title");
+  fireEvent.change(title, { target: { value: "Changes " } });
+  // A space at the end is not a change.
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  fireEvent.change(title, { target: { value: "Better" } });
+  press("Rename chapter 1");
+  fireEvent.change(screen.getByLabelText("Title of chapter 1"), {
+    target: { value: "First" },
+  });
+  const settled = now({ hashes: { outline: "settled" } });
+  settled.outline!.conflicts[0]!.settled = "a";
+  answers[MAKING] = { body: settled };
+  press("Use this one, from a.pdf");
+  await screen.findByText("This one is used");
+  expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Better");
+  expect(
+    screen.getByLabelText<HTMLInputElement>("Title of chapter 1").value,
+  ).toBe("First");
+});
+
+test("a pronunciation stays typed when another need is solved", async () => {
+  const word = { kind: "words", chapter: 2, words: ["OIDC"] };
+  const at = (needs: Making["needs"]) => ({
+    body: now({ step: "chapters", outline: null, needs }),
+  });
+  answers[MAKING] = at([{ kind: "line", count: 1 }, word]);
+  render(<MakingPage version="v" />);
+  const field = await screen.findByLabelText<HTMLInputElement>(/say it as/);
+  fireEvent.change(field, { target: { value: "O I D C" } });
+  answers[MAKING] = at([word]);
+  await waitFor(() => expect(screen.queryByText(/1 line needs/)).toBeNull(), {
+    timeout: 4000,
+  });
+  expect(screen.getByLabelText<HTMLInputElement>(/say it as/).value).toBe(
+    "O I D C",
+  );
+});
+
+test("two quick presses make one podcast", async () => {
+  await secondStep();
+  const plan = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Plan the podcast",
+  });
+  act(() => {
+    plan.click();
+    plan.click();
+  });
+  await waitFor(() => expect(push).toHaveBeenCalled());
+  // The next page is not open yet.
+  fireEvent.click(plan);
+  await act(() => Promise.resolve());
+  expect(calls().filter(({ call }) => call === "POST /episodes")).toHaveLength(
+    1,
+  );
+});
+
+const openPublication = async (more: Partial<Making>) => {
+  answers[SCRIPT] = { body: scriptOf([line("a")]) };
+  answers[MAKING] = {
+    body: now({ status: "ready", step: "done", outline: null, ...more }),
+  };
+  render(<Publish version="v" />);
+  await screen.findByText("Who can hear it", { selector: "legend" });
+};
+const ben = [{ name: "ben", role: "reviewer" as const }];
+
+test("a refusal is shown in the open dialog", async () => {
+  await openPublication({ published: true });
+  answers["POST /episodes/e/withdraw"] = { status: 500, body: {} };
+  press("Withdraw");
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" }));
+  await within(dialog).findByText("That did not work. Try again.");
+});
+
+test("the only reviewer can be removed", async () => {
+  await openPublication({ people: ben });
+  fireEvent.change(screen.getByLabelText(/Who reviews it/), {
+    target: { value: "" },
+  });
+  press("Save the names");
+  await waitFor(() => expect(calls().at(-1)?.body).toEqual({ people: {} }));
+});
+
+test("only me means that nobody else has a role", async () => {
+  await openPublication({
+    people: ben,
+    approvals: { script: { by: "ana", at: "2026-12-31", audience: null } },
+    hashes: { publication_me: "p" },
+  });
+  fireEvent.click(screen.getByRole("radio", { name: /Only me/ }));
+  screen.getByText(/ben can still open it/);
+  press("Publish");
+  await waitFor(() =>
+    expect(calls()).toEqual([
+      { call: "PUT /episodes/e/people", body: { people: {} } },
+      {
+        call: "POST /episode-versions/v/approvals",
+        body: { kind: "publication", hash: "p", audience: "me" },
+      },
+    ]),
+  );
+});
+
+test("a bad newer file is told, and another file replaces the same document", async () => {
+  const [, two] = [1, 2].map((number) => ({ ...file("one"), number }));
+  answers["GET /collections/c"] = {
+    body: {
+      id: "c",
+      name: "Mine",
+      documents: [
+        file("one", {
+          newer: { ...two, state: "not_added", problem: "damaged" },
+        }),
+      ],
+    },
+  };
+  answers["GET /studio/episodes"] = { body: { episodes: [] } };
+  const opened: string[] = [];
+  class Request {
+    upload = {};
+    status = 422;
+    responseText = JSON.stringify({ detail: { code: "unknown_kind" } });
+    onload = () => {};
+    open = (_: string, url: string) => opened.push(url);
+    setRequestHeader() {}
+    abort() {}
+    send = () => queueMicrotask(() => this.onload());
+  }
+  vi.stubGlobal("XMLHttpRequest", Request);
+  render(<Documents />);
+  await screen.findByText(/The newer file was not added. This file is damaged/);
+  screen.getByText("Ready");
+  const choose = () =>
+    fireEvent.change(screen.getByLabelText("Files to add"), {
+      target: { files: [new File(["x"], "x.png")] },
+    });
+  press("Replace");
+  choose();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Try another file" }),
+  );
+  choose();
+  await waitFor(() =>
+    expect(opened).toEqual(Array(2).fill("/api/documents/one/versions")),
+  );
 });

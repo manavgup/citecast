@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Draft: approved when the pull request that adds it is merged |
-| Version | 0.2, 2026-12-31. 0.2: an edit may cite a passage, and must still state its rules |
+| Version | 0.3, 2026-12-31. 0.3: the rest of a chapter names its lines. 0.2: an edit may cite a passage, and must still state its rules |
 | Requirement prefix | REV |
 | Phase | 2 |
 | Depends on | ES-05 Grounding, ES-06 Episodes. Tables are in the [data model](data-model.md) |
@@ -165,7 +165,7 @@ Listeners keep their copy and are offered the new version (ES-02 7.1). A reviewe
 | `GET /episode-versions/{id}/script` | Lines with state, sources, conditions, warnings, suggestion and audio, cut lines, and the present hashes |
 | `POST /episode-versions/{id}/lines/{line}/approve`, `.../cut`, `.../overrule` | Section 5 |
 | `PUT /episode-versions/{id}/lines/{line}` | `{sentences: [{text, citations}]}`. A citation is a quote ID, or the ID of a passage, which is then cited as a whole. Returns the new line's ID. `409 changed` if someone else edited it first |
-| `POST /episode-versions/{id}/chapters/{number}/approve` | The rest of a chapter |
+| `POST /episode-versions/{id}/chapters/{number}/approve` | The rest of a chapter: `{lines}`, the IDs that were on the screen. `409 changed` if others wait now |
 | `POST /conflicts/{id}` | `{settled: "a"}` |
 | `PUT /episodes/{id}/people` | Names, each with the role reviewer or listener |
 | `POST /episodes/{id}/versions` | `{why: "correct"}` or `{why: "documents"}` |

@@ -112,7 +112,7 @@ def journey(maker: Maker, sentences: int, minutes: int, log: Log, *, kill: bool 
     log(f"Ready to review: {total:.1f} minutes, {len(lines)} lines.")
     approved = 0
     for one in now["chapters"]:
-        approved += maker.do(f"chapters/{one['number']}/approve", status=200)["approved"]
+        approved += maker.approve_rest(one["number"])
     log(f"Reviewed: {approved} factual lines approved, {len(lines) - approved} links need none")
     maker.approve("script")
     maker.approve("publication", "me")

@@ -63,12 +63,7 @@ export function Making({ version }: { version: string }) {
         />
       )}
       {planned ? (
-        <OutlineReview
-          // A new plan starts from its own titles, and drops what was changed here.
-          key={now.hashes.outline}
-          now={now}
-          onChange={found.reload}
-        />
+        <OutlineReview now={now} onChange={found.reload} />
       ) : (
         <Progress now={now} onChange={found.reload} />
       )}
@@ -195,9 +190,10 @@ function Progress({
       )}
       {now.needs
         .filter((need) => need.kind !== "failed")
-        .map((need, number) => (
+        .map((need) => (
           <NeedCard
-            key={number}
+            // By what it is about, so that typed text stays when another need is solved.
+            key={`${need.kind} ${need.chapter} ${need.line}`}
             need={need}
             now={now}
             busy={busy}
@@ -205,7 +201,7 @@ function Progress({
             onChange={onChange}
           />
         ))}
-      <Alert>{problem}</Alert>
+      {!deleting && <Alert>{problem}</Alert>}
       {now.chapters.length > 0 && (
         <ol className="card chapter-steps" aria-label="Chapters">
           {now.chapters.map((one) => {
@@ -251,6 +247,7 @@ function Progress({
       {deleting && (
         <Dialog title="Delete this podcast?" onClose={() => setDeleting(false)}>
           <p>It leaves Studio, and nobody can open it. Your documents stay.</p>
+          <Alert>{problem}</Alert>
           <div className="row">
             <button
               type="button"

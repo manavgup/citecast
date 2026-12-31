@@ -1,5 +1,6 @@
 """Collections, documents and their versions. Everything here is private to its owner (ES-04)."""
 
+from itertools import groupby
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -54,22 +55,30 @@ def own_version(connection: Connection, version: UUID, owner: UUID) -> Any:
 
 
 def own_collection(connection: Connection, collection: UUID, owner: UUID) -> dict[str, Any]:
-    """A collection with its documents, each with its newest version."""
+    """A collection with its documents, each with the newest version that can be used.
+
+    `newer` is a version after that one, which is still read, not confirmed or not added. If no
+    version can be used, the newest one is shown.
+    """
     row = _own(connection, "collection", collection, owner)
     _give_up_stuck(connection, collection)
-    documents = connection.execute(
+    versions = connection.execute(
         text(f"""
-            select distinct on (d.id) d.id, d.name, d.created_at, v.id as version_id, v.number,
+            select d.id, d.name, d.created_at, v.id as version_id, v.number,
               v.kind, v.state, v.problem, v.missing, v.pages, v.words, v.usable_words,
               v.confirmed_at is not null as confirmed, {USABLE} as usable
             from collection_document c join document d on d.id = c.document_id
             join document_version v on v.document_id = d.id
-            where c.collection_id = :id order by d.id, v.number desc
+            where c.collection_id = :id order by d.created_at, d.id, v.number desc
         """),  # noqa: S608 - a fixed condition
         {"id": collection},
     ).mappings()
-    ordered = sorted(documents, key=lambda one: (one["created_at"], one["id"]))
-    return {"id": row.id, "name": row.name, "documents": [dict(one) for one in ordered]}
+    documents: list[dict[str, Any]] = []
+    for _, group in groupby(versions, key=lambda one: one["id"]):
+        every = [dict(one) for one in group]
+        shown = next((one for one in every if one["usable"]), every[0])
+        documents.append(shown | {"newer": None if shown is every[0] else every[0]})
+    return {"id": row.id, "name": row.name, "documents": documents}
 
 
 def _give_up_stuck(connection: Connection, collection: UUID) -> None:
@@ -210,12 +219,26 @@ def add_document(
 
 
 def add_version(
-    connection: Connection, store: FileStore, owner: UUID, document: UUID, kind: Kind, data: bytes
+    connection: Connection,
+    store: FileStore,
+    owner: UUID,
+    document: UUID,
+    name: str,
+    kind: Kind,
+    data: bytes,
 ) -> Any:
-    """A newer file for the same document. What was made from the older one stays as it is."""
+    """A newer file for the same document. What was made from the older one stays as it is.
+
+    The document keeps its name, unless nothing of it could be read before.
+    """
     _own(connection, "document", document, owner)
     ref = _lock_file(connection, data, kind)
     connection.execute(text("select 1 from document where id = :id for update"), {"id": document})
+    query = """
+        update document set name = :name where id = :id and not exists (
+          select 1 from document_version where document_id = :id and state <> 'not_added')
+    """
+    connection.execute(text(query), {"id": document, "name": name})
     query = "select id from document_version where document_id = :id and file_ref = :ref"
     same = connection.execute(text(query), {"id": document, "ref": ref}).scalar_one_or_none()
     made = same or _new_version(connection, store, document, kind, data).id

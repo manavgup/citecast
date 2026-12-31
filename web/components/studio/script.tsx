@@ -56,6 +56,16 @@ const said = (sentences: Sentence[]) =>
   sentences.map((one) => one.text).join(" ");
 const waits = (line: ScriptLine) => line.factual && line.state !== "approved";
 
+/** One rule for the button and for the key A. */
+const canApprove = (line: ScriptLine) =>
+  waits(line) && line.state !== "needs_you" && !line.edit;
+/** And one for "Edit" and the key E. A line that is being checked waits for its result. */
+const canEdit = (line: ScriptLine, now: Making) =>
+  !line.fixed && !now.published && line.edit?.state !== "checking";
+/** What "the rest" of a chapter means here and in the API. */
+const isRest = (line: ScriptLine) =>
+  line.factual && line.state === "checked" && !line.edit;
+
 function tagOf(line: ScriptLine): [string, string] {
   if (line.edit?.state === "checking") return ["Checking", "blue"];
   if (line.state === "needs_you" || line.edit) return ["Needs you", "amber"];
@@ -113,8 +123,10 @@ function Review({
   const [filter, setFilter] = useState<Filter>(
     asked in FILTERS ? (asked as Filter) : "all",
   );
+  /** By segment, which stays the same when the words of a line change. */
   const [chosen, setChosen] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  /** What is typed, by segment. It is here, so that nothing on the page can lose it. */
+  const [drafts, setDrafts] = useState<Partial<Record<string, Sentence[]>>>({});
   const [source, setSource] = useState<string | null>(null);
   const { busy, problem, act } = useAct(onChange);
   const sound = useSound();
@@ -139,8 +151,10 @@ function Review({
     (by === "open" && waits(line)) ||
     (by === "cuts" && cuts.includes(line.id));
   const shown = (line: ScriptLine) =>
-    inFilter(line, filter) || line.id === chosen;
-  const line = lines.find((one) => one.id === chosen);
+    inFilter(line, filter) || line.segment === chosen;
+  const line = lines.find((one) => one.segment === chosen);
+  const setDraft = (segment: string, text?: Sentence[]) =>
+    setDrafts((all) => ({ ...all, [segment]: text }));
   const words = now.needs.flatMap((need) =>
     need.kind === "words" ? (need.words ?? []) : [],
   );
@@ -160,6 +174,7 @@ function Review({
     const press = (event: KeyboardEvent) => {
       const on = event.target as HTMLElement;
       if (
+        (line && drafts[line.segment]) ||
         on.closest("input, textarea, select, dialog, [data-keys]") ||
         event.ctrlKey ||
         event.metaKey ||
@@ -174,14 +189,13 @@ function Review({
         if (!next) return;
         event.preventDefault();
         setChosen(next.dataset.line ?? null);
-        setEditing(false);
         next.querySelector("button")?.focus({ preventScroll: true });
         next.scrollIntoView({ block: "center" });
-      } else if (event.key === "a" && line && waits(line)) {
-        if (line.state !== "needs_you" && !busy) approve(line);
-      } else if (event.key === "e" && line && !line.fixed && !now.published) {
+      } else if (event.key === "a" && line && canApprove(line)) {
+        if (!busy) approve(line);
+      } else if (event.key === "e" && line && canEdit(line, now)) {
         event.preventDefault();
-        setEditing(true);
+        setDraft(line.segment, line.edit?.sentences ?? line.sentences);
       }
     };
     window.addEventListener("keydown", press);
@@ -190,8 +204,10 @@ function Review({
 
   const allAndListen = () =>
     act(async () => {
-      for (const one of script.chapters)
-        await studio.approveChapter(id, one.number);
+      for (const one of script.chapters) {
+        const rest = one.lines.filter(isRest).map((line) => line.id);
+        if (rest.length) await studio.approveChapter(id, one.number, rest);
+      }
       await studio.approve(id, "script", script.hashes.script!);
       await studio.publish(id, "me", script.hashes.publication_me!);
       router.push(`/listen/${id}`);
@@ -199,13 +215,21 @@ function Review({
 
   const panel = line && (
     <LinePanel
-      key={`${line.id}:${line.edit?.id}:${line.edit?.state}:${editing}`}
+      key={line.segment}
       line={line}
       now={now}
       script={script}
       busy={busy}
-      editing={editing}
-      onEditing={setEditing}
+      draft={drafts[line.segment]}
+      onDraft={(text) => setDraft(line.segment, text)}
+      onSaved={(text) =>
+        // Unless more was typed meanwhile.
+        setDrafts((all) =>
+          all[line.segment] === text
+            ? { ...all, [line.segment]: undefined }
+            : all,
+        )
+      }
       act={act}
       onSource={setSource}
       onApprove={() => approve(line)}
@@ -248,7 +272,7 @@ function Review({
           onSaved={onChange}
         />
       )}
-      {ready && alone && clean && !done && (
+      {ready && alone && clean && !done && filter === "all" && (
         <section className="card stack tight">
           <p>
             You approve the script and publish it for yourself. Nobody else has
@@ -272,9 +296,9 @@ function Review({
           {script.chapters.map((chapter) => {
             const some = chapter.lines.filter(shown);
             if (filter !== "all" && !some.length) return null;
-            const rest = chapter.lines.filter(
-              (one) => one.factual && one.state === "checked" && !one.edit,
-            );
+            const rest = chapter.lines.filter(isRest);
+            // Nobody approves a line that the filter hides.
+            const allSeen = rest.every((one) => some.includes(one));
             return (
               <section
                 key={chapter.number}
@@ -292,20 +316,21 @@ function Review({
                   const { render } = one;
                   return (
                     <div
-                      key={one.id}
+                      key={one.segment}
                       className={
-                        one.id === chosen ? "script-line on" : "script-line"
+                        one.segment === chosen
+                          ? "script-line on"
+                          : "script-line"
                       }
-                      data-line={one.id}
+                      data-line={one.segment}
                     >
                       <button
                         type="button"
                         className="open-line"
-                        aria-expanded={one.id === chosen}
-                        onClick={() => {
-                          setChosen(one.id === chosen ? null : one.id);
-                          setEditing(false);
-                        }}
+                        aria-expanded={one.segment === chosen}
+                        onClick={() =>
+                          setChosen(one.segment === chosen ? null : one.segment)
+                        }
                       >
                         <span className="quiet">
                           {SPEAKERS[one.speaker_id] ?? one.speaker_id}
@@ -329,11 +354,11 @@ function Review({
                           </button>
                         )}
                       </div>
-                      {!wide && one.id === chosen && panel}
+                      {!wide && one.segment === chosen && panel}
                     </div>
                   );
                 })}
-                {rest.length > 1 && filter !== "cuts" && (
+                {rest.length > 1 && allSeen && (
                   <div className="row">
                     <button
                       type="button"
@@ -341,7 +366,11 @@ function Review({
                       disabled={busy}
                       onClick={() =>
                         void act(() =>
-                          studio.approveChapter(id, chapter.number),
+                          studio.approveChapter(
+                            id,
+                            chapter.number,
+                            rest.map((one) => one.id),
+                          ),
                         )
                       }
                     >
@@ -425,8 +454,9 @@ function LinePanel({
   now,
   script,
   busy,
-  editing,
-  onEditing,
+  draft,
+  onDraft,
+  onSaved,
   act,
   onSource,
   onApprove,
@@ -437,8 +467,10 @@ function LinePanel({
   now: Making;
   script: Script;
   busy: boolean;
-  editing: boolean;
-  onEditing: (on: boolean) => void;
+  /** What is typed. Without it, the line is only shown. */
+  draft: Sentence[] | undefined;
+  onDraft: (text?: Sentence[]) => void;
+  onSaved: (text?: Sentence[]) => void;
   act: (what: () => Promise<unknown>) => Promise<boolean>;
   onSource: (quote: string) => void;
   onApprove: () => void;
@@ -447,7 +479,8 @@ function LinePanel({
 }) {
   const id = now.episode_version_id;
   const { edit } = line;
-  const [text, setText] = useState(edit?.sentences ?? line.sentences);
+  const text = draft ?? [];
+  const editing = !!draft;
   const [changing, setChanging] = useState<number | null>(null);
   const [asking, setAsking] = useState<"cut" | "overrule" | null>(null);
   const [why, setWhy] = useState("");
@@ -467,7 +500,7 @@ function LinePanel({
   const save = (sentences: Sentence[]) =>
     void act(async () => {
       await studio.edit(id, newest, sentences);
-      onEditing(false);
+      onSaved(draft);
     });
   const checking = edit?.state === "checking";
 
@@ -543,7 +576,7 @@ function LinePanel({
                   maxLength={1000}
                   value={one.text}
                   onChange={(event) =>
-                    setText(
+                    onDraft(
                       text.map((other) =>
                         other === one
                           ? { ...one, text: event.target.value }
@@ -571,7 +604,7 @@ function LinePanel({
                   version={id}
                   start={one.text}
                   onPick={(passage) => {
-                    setText(
+                    onDraft(
                       text.map((other) =>
                         other === one
                           ? { ...one, citations: [passage] }
@@ -603,11 +636,7 @@ function LinePanel({
             >
               Save and check
             </button>
-            <button
-              type="button"
-              className="button"
-              onClick={() => onEditing(false)}
-            >
+            <button type="button" className="button" onClick={() => onDraft()}>
               Cancel
             </button>
           </div>
@@ -651,7 +680,7 @@ function LinePanel({
           <Alert>{problem}</Alert>
           {!checking && (
             <div className="row">
-              {waits(line) && line.state !== "needs_you" && !edit && (
+              {canApprove(line) && (
                 <button
                   type="button"
                   className="primary"
@@ -668,7 +697,7 @@ function LinePanel({
                     className={
                       line.state === "needs_you" ? "primary" : "button"
                     }
-                    onClick={() => onEditing(true)}
+                    onClick={() => onDraft(edit?.sentences ?? line.sentences)}
                   >
                     Edit
                   </button>

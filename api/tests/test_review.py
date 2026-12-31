@@ -197,8 +197,7 @@ def test_the_script_shows_what_each_line_rests_on(
 
     # The rest of a chapter leaves out what somebody has to look at.
     factual = [one for one in maker.lines if one["factual"]]
-    answer = maker.do("chapters/1/approve", status=200)
-    assert answer == {"approved": len(factual) - 1}
+    assert maker.approve_rest(1) == len(factual) - 1
     states = {one["id"]: one["state"] for one in maker.lines}
     assert states.pop(warned["id"]) == "look_at_this"
     assert all(states[one["id"]] == "approved" for one in factual if one["id"] in states)
@@ -511,7 +510,7 @@ def addresses(version: str, line: str) -> list[tuple[str, str, Any]]:
         ("POST", f"{path}/lines/{line}/cut", None),
         ("POST", f"{path}/lines/{line}/overrule", {"why": "x"}),
         ("PUT", f"{path}/lines/{line}", words),
-        ("POST", f"{path}/chapters/9/approve", None),
+        ("POST", f"{path}/chapters/9/approve", {"lines": []}),
     ]
 
 

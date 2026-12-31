@@ -83,9 +83,11 @@ async def add_version(
     data = await _whole(request)
 
     def add() -> dict[str, Any]:
-        kind = kind_of(_plain_name(name), data)
+        title = _plain_name(name)
+        kind = kind_of(title, data)
         with engine().begin() as connection:
-            return _shown(library.add_version(connection, store(), listener, document, kind, data))
+            row = library.add_version(connection, store(), listener, document, title, kind, data)
+            return _shown(row)
 
     return await _refusing(add)
 
