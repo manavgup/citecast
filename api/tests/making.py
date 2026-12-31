@@ -32,7 +32,7 @@ RULES = [
 
 def manual(sentences: int, rules: int = 3) -> str:
     """An invented harbour manual. Every sentence is different, and holds one claim."""
-    wanted = itertools.islice(itertools.product(WHERE, WHAT, DOES, WHO), 0, None, 7)
+    wanted = itertools.islice(itertools.product(WHERE, WHAT, DOES, WHO), 0, None, 4)
     lines = RULES[:rules] + [
         f"The {who} {does} the {what} at the {where}, {WHY[n % 3]}."
         for n, (where, what, does, who) in zip(range(sentences), wanted, strict=False)

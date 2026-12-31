@@ -274,7 +274,9 @@ def queue(
     connection: Connection, kind: str, version: UUID, run: int, key: str, **more: Any
 ) -> None:
     payload = {"episode_version_id": str(version), "run": run} | more
-    add_job(connection, "background", kind, payload, key=key)
+    # Just after the others, so that a chapter is voiced before the next one is written (EPI-013).
+    delay = 0.001 if kind == "write_chapter" else 0
+    add_job(connection, "background", kind, payload, key=key, delay=delay)
 
 
 def go_on(connection: Connection, version: UUID) -> None:
