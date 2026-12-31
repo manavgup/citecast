@@ -156,7 +156,7 @@ def _made_once(maker: Maker, log: Log) -> None:
     chapters = len(maker.making["chapters"])
     twice = {
         "claims": "select count(*) - count(distinct (extraction_id, position)) from claim",
-        "claims explained twice": """
+        "planned claims that no line states": """
             select count(*) from planned_claim where chapter is not null and used_in is null""",
         "lines": "select count(*) - count(distinct segment_version_id) from line_check",
         "sounds": "select count(*) - count(distinct segment_version_id) from audio_render",
