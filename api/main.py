@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api import storage
 from api.access import sign_in
 from api.database import engine
+from api.documents import routes as documents
 from api.playback import routes
 
 app = FastAPI(title="Citecast")
@@ -16,6 +17,7 @@ app.add_middleware(sign_in.SignInRequired)
 app.include_router(sign_in.router)
 app.include_router(storage.router)
 app.include_router(routes.router)
+app.include_router(documents.router)
 
 
 @app.exception_handler(RequestValidationError)
