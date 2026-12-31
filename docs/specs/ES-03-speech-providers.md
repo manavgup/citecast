@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | Approved by Manav Gupta. The version on `main` is the approved one |
-| Version | 0.6, 2026-12-31. How a second engine is set up, how good estimated word times are (section 4), and exactly when a chapter moves to the fallback or needs a person (section 9) |
+| Version | 0.6, 2026-12-31. How a second engine is set up, how good estimated word times are (section 4), and exactly when a chapter moves to the fallback or needs a person (section 9), and how finished lines are checked by listening (section 10) |
 | Requirement prefix | SPK |
 | Phase | 1 for speech; section 11 is a placeholder for speech-to-text in phase 3 |
 | Depends on | Nothing |
@@ -266,11 +266,13 @@ A `Rejected` line never moves to the fallback, because the fault is in the line,
 | Loudness, peak and silence are in range | Every render |
 | Transcribe and compare with the spoken text | Every live answer in phase 3 if time allows; 5% of bulk lines; every line with a number or a must-keep rule |
 
-A mismatch in a number, a name or a negative such as "not" or "unless" fails the line. Other small differences are only recorded, because the transcriber makes mistakes too.
+A mismatch in a number, a name or a negative such as "not" or "unless" fails the line. Other small differences are only recorded, because the transcriber makes mistakes too. A missing word that carries meaning, or one replaced by a quite different word, fails too.
+
+`python -m tools.listen_back` makes this check on the finished lines and names those that need a person. It is run by hand, and the worker does not hold a line back yet. The transcriber is Whisper small.en through sherpa-onnx (Apache-2.0). It runs on this machine and is an optional development dependency, because it adds about 640 MB to download. `make listener` fetches it. Must-keep rules are added when scripts have them (phase 2).
 
 ## 11. Speech-to-text (phase 3, placeholder)
 
-ES-03 will be extended before phase 3 with a second contract: audio clip in; text, confidence and language out; glossary hints accepted; clip deleted after use. Faster-Whisper is the first candidate. In phase 1 it is used only for the check in section 10.
+ES-03 will be extended before phase 3 with a second contract: audio clip in; text, confidence and language out; glossary hints accepted; clip deleted after use. Faster-Whisper is the first candidate. The check in section 10 uses Whisper through sherpa-onnx.
 
 ## 12. Tests
 

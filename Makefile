@@ -4,10 +4,14 @@ export DATABASE_URL ?= postgresql+psycopg://citecast:citecast@localhost:5432/cit
 # Real voices if they have been fetched, or else test tones.
 export SPEECH_PROVIDER ?= $(if $(wildcard speech-files/kokoro-v1.0-lengths.onnx),kokoro,fake)
 
-.PHONY: voices start stop verify-start evidence setup check
+.PHONY: voices listener start stop verify-start evidence setup check
 # About 350 MB, once.
 voices:
 	uv run --with onnx==1.24.0 python -m tools.get_voices
+
+# About 640 MB, once. Only needed to check finished audio with tools/listen_back.py.
+listener:
+	uv run python -m tools.get_listener
 
 start:
 	mkdir -p speech-files
@@ -56,7 +60,7 @@ check:
 	uv run ruff check .
 	uv run pyright
 	uv run pytest -m "not voices" --junitxml=reports/python.xml
-	uv run pytest -m voices --junitxml=reports/voices.xml
+	uv run --group listen pytest -m voices --junitxml=reports/voices.xml
 	python3 -m tools.check_specs
 	uv run pip-audit
 	npm --prefix web audit --audit-level=moderate
