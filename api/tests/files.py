@@ -41,7 +41,7 @@ def pdf(pages: Sequence[Sequence[PdfLine | str]], pictures: tuple[int, ...] = ()
         )
         kids.append(f"{len(objects)} 0 R")
     objects[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(kids)} >>".encode()
-    out, places = b"%PDF-1.4\n", []
+    out, places = b"%PDF-1.4\n", list[int]()
     for number, one in enumerate(objects, 1):
         places.append(len(out))
         out += b"%d 0 obj\n%s\nendobj\n" % (number, one)
