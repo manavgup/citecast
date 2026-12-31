@@ -89,10 +89,7 @@ def lying_judge(data: dict[str, Any]) -> Any:
                 "id": one["id"],
                 "supported": "yes",
                 "states_fact": False,
-                "conditions": [
-                    {"id": c["id"], "words": data["line"], "not_needed_because": "It is clear."}
-                    for c in one["conditions"]
-                ],
+                "conditions": [{"id": c["id"], "words": data["line"]} for c in one["conditions"]],
             }
             for one in data["sentences"]
         ]
