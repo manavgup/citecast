@@ -35,9 +35,19 @@ Log = Callable[[str], None]
 
 
 @contextmanager
-def worker() -> Generator[subprocess.Popen[bytes]]:
+def worker(stuck_at: str = "") -> Generator[subprocess.Popen[bytes]]:
+    """With "stuck_at", it never finishes a job of that kind, so a test can stop it there."""
+    code = WORKER
+    if stuck_at:
+        code = WORKER.replace(
+            "run(",
+            f"import time; h = HANDLERS['background'];"
+            f" real = h['{stuck_at}'];"
+            f" h['{stuck_at}'] = lambda p: (real(p), time.sleep(600)); run(",
+            1,
+        )
     process = subprocess.Popen(
-        [sys.executable, "-c", WORKER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        [sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
     try:
         yield process
@@ -62,8 +72,8 @@ def waits(maker: Maker) -> bool:
 def kill_during(maker: Maker, kind: str, log: Log) -> None:
     """Starts a worker and kills it while it does this kind of job."""
     running = "select count(*) from job where kind = :kind and state = 'running'"
-    with worker() as process:
-        wait(maker, lambda: count(maker.engine, running, kind=kind) > 0, f"no {kind}")
+    with worker(kind) as process:
+        wait(maker, lambda: count(maker.engine, running, kind=kind) > 0, f"no {kind}", 120)
         process.send_signal(signal.SIGKILL)
         process.wait()
     log(f"Killed a worker during {kind}. It had saved nothing of that job.")

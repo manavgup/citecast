@@ -96,6 +96,8 @@ def test_what_no_rule_covers_is_refused_and_not_guessed(word: str) -> None:
         "on Dec 3",
         "$5 bn more",
         "between $5 and $10 million",
+        "$3 billion U.S. dollars",
+        "$5 US a share",
         "$5 hundred million",
         "$20 million-a-year",
     ],

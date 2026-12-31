@@ -130,7 +130,7 @@ def test_a_name_that_gets_another_voice_needs_a_new_preview(
     voices = known.voices | {"calm": "new"}
     changed = settings.Settings(known.provider, voices, known.labels, known.pronunciations)
     for module in (catalogue, renders):
-        monkeypatch.setattr(module, "settings", lambda: changed)
+        monkeypatch.setattr(module, "settings", lambda *_: changed)
     assert names(player) == LABELS.keys() - {"calm"}
     with studio.begin() as connection:
         queue_catalogue(connection)
@@ -173,7 +173,7 @@ def test_one_line_that_cannot_be_said_does_not_keep_the_others(
 ) -> None:
     said: list[str] = []
 
-    def picky(_engine: Any, _store: Any, line: Any, voice: str, _say: Any = None) -> None:
+    def picky(_engine: Any, _store: Any, line: Any, voice: str, *_: Any, **__: Any) -> None:
         said.append(voice)
         if len(said) == 2:
             raise RejectedError("No")

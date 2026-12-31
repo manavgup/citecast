@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 # Part of the key that finds stored audio. Change it whenever this file changes what is said.
-VERSION = "4"
+VERSION = "5"
 
 ONES = [
     "zero",
@@ -226,6 +226,9 @@ def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], 
         why = "is a short form of an amount"
     elif before and before[2] in SHORT_MONTHS and _is_day(core):
         why = "follows a short month name"
+    elif core.lower() in ("dollar", "dollars", "u.s", "us") and _ends_money(words, index):
+        # "$3 billion U.S. dollars" would say dollars twice. "$3 billion US" is a kind of dollar.
+        why = "follows an amount that is said with dollars already"
     elif core in ("and", "to", "or") and before and _is_money(words[index - 1]):
         # "Between $5 and $10 million" may start at five dollars or at five million.
         last = parts[index + 2][2].lower() if index + 2 < len(parts) else ""
@@ -237,6 +240,12 @@ def _refuse_what_is_unclear(words: tuple[str, ...], parts: list[re.Match[str]], 
         why = "" if clear else "may be a day or a number"
     if why:
         raise CannotSayError(f"{core!r} {why}. Write it another way.")
+
+
+def _ends_money(words: tuple[str, ...], index: int) -> bool:
+    if index and _is_money(words[index - 1]):
+        return True
+    return index > 1 and words[index - 1].lower() in SCALES and _is_money(words[index - 2])
 
 
 def _is_day(core: str) -> bool:

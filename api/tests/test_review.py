@@ -114,7 +114,7 @@ def test_an_old_page_cannot_approve(ready: Maker) -> None:
         ("outline", "script", "publication"), "ana"
     )
     branch = ready.http.post(f"{ready.path}/branch").json()["branch_id"]
-    voices = {"host_a": "calm", "host_b": "clear"}
+    voices = {"host_a": "bright", "host_b": "warm"}
     changed = ready.http.put(
         f"/branches/{branch}/voices", json={"branch_version": 1, "voices": voices}
     )
