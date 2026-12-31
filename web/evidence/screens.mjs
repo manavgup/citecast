@@ -125,6 +125,12 @@ for (const { name, who, ...size } of SIZES) {
   const script = await sentences();
   const length = await total();
 
+  await button("Talk").click();
+  await page.getByText("Audio paused").waitFor();
+  await picture("Talk pauses, and the question box stays in reach");
+  await button("Cancel").click();
+  await page.getByRole("button", { name: "Pause" }).waitFor();
+
   // The same person, with the episode open somewhere else.
   const other = await context.newPage();
   await other.goto(page.url());

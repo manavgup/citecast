@@ -57,6 +57,10 @@ export type Snapshot = {
   ended: boolean;
   rate: number;
   notice: Notice | null;
+  /** Talk was pressed. Audio is stopped until the question is sent or cancelled. */
+  capturing: boolean;
+  /** Talk was used. The next question is spoken, even after Stop. */
+  spoken: boolean;
 };
 
 type Pending = {
@@ -68,9 +72,25 @@ type Pending = {
   held: boolean;
   // The podcast went on without the answer.
   late: boolean;
+  // Talk was used. The answer is inserted before the interrupted sentence.
+  spoken: boolean;
+  // The sentence that talk interrupted, so cancel can return to its start.
+  interrupted: string | null;
 };
 
-type Asked = { text: string; anchor: Position; request: string };
+type Asked = {
+  text: string;
+  anchor: Position;
+  request: string;
+  input: "text" | "voice";
+};
+
+/** Where talk paused, so cancel or a spoken question can return there. */
+type Capture = {
+  playing: boolean;
+  key: string;
+  start: number;
+};
 
 /** The hosts say something that is not in the copy. */
 export type Speech = { pause: () => void; play: () => void; stop: () => void };
@@ -112,6 +132,8 @@ export class Session {
   private speaking: Speech | null = null;
   private closed = false;
   private unfollow: () => void;
+  /** Talk paused here. Kept after Stop until the question is sent or cancelled. */
+  private capture: Capture | null = null;
 
   constructor(
     private api: Api,
@@ -130,6 +152,8 @@ export class Session {
       ended: false,
       rate: 1,
       notice: null,
+      capturing: false,
+      spoken: false,
     };
     sound.onMove = (heard) => {
       // New lines can move the place in the list without playing anything.
@@ -164,7 +188,15 @@ export class Session {
 
   /** Waits for an answer without stopping the podcast. */
   private expect(id: string, text: string) {
-    this.pending = { id, text, pauseAfter: false, held: true, late: true };
+    this.pending = {
+      id,
+      text,
+      pauseAfter: false,
+      held: true,
+      late: true,
+      spoken: false,
+      interrupted: null,
+    };
     this.set({ notice: { kind: "later", text } });
     this.poll();
   }
@@ -230,6 +262,8 @@ export class Session {
 
   play() {
     this.acts++;
+    // Talk keeps the audio stopped (PLY-009).
+    if (this.capture) return;
     if (this.speaking) {
       this.speaking.play();
       this.set({ playing: true });
@@ -255,6 +289,7 @@ export class Session {
 
   pause() {
     this.acts++;
+    if (this.capture) return;
     const { pending } = this;
     if (this.speaking) this.speaking.pause();
     else if (pending?.held && !pending.late) {
@@ -298,6 +333,8 @@ export class Session {
 
   private goTo(index: number, time: number) {
     this.acts++;
+    const resume = this.capture?.playing ?? false;
+    this.dropCapture();
     const { playing, ended } = this.snapshot;
     // Silent only because an answer was being looked for. Seeking ends that wait (rule 2).
     const { pending } = this;
@@ -308,7 +345,7 @@ export class Session {
     this.setHold(null);
     this.sound.go(index, time);
     this.set({ ended: false });
-    if (waited || ended || (interrupted && playing)) this.start();
+    if (waited || ended || resume || (interrupted && playing)) this.start();
     this.save();
     if (interrupted) this.askNext();
   }
@@ -354,31 +391,101 @@ export class Session {
 
   async ask(text: string) {
     const words = text.trim();
+    const spoken = !!this.capture;
+    if (spoken) this.rewindCapture();
     const line = this.line();
     if (!words || !line) return;
-    const anchor = positionOf(line, this.snapshot.heard.word);
-    const asked = { text: words, anchor, request: this.clock.newId() };
+    const asked = {
+      text: words,
+      anchor: positionOf(line, spoken ? 0 : this.snapshot.heard.word),
+      request: this.clock.newId(),
+      input: spoken ? ("voice" as const) : ("text" as const),
+    };
+    const interrupted = this.capture?.key ?? null;
+    const wasPlaying = spoken
+      ? (this.capture?.playing ?? false)
+      : this.snapshot.playing;
+    this.dropCapture();
     if (this.pending) {
       // Rule 8: one question at a time. It keeps the place where it was asked.
       this.queue.push(() => void this.sendLate(asked));
       this.status({ kind: "waiting", text: words });
       return;
     }
-    const wasPlaying = this.snapshot.playing;
     this.pending = {
       id: null,
       text: words,
       pauseAfter: !wasPlaying,
-      held: !wasPlaying,
+      held: spoken || !wasPlaying,
       late: false,
+      spoken,
+      interrupted,
     };
     const now = this.snapshot.notice;
     if (now?.kind === "ready") this.later.unshift(now);
     this.set({
-      notice: { kind: wasPlaying ? "next" : "checking", text: words },
+      notice: {
+        kind: wasPlaying && !spoken ? "next" : "checking",
+        text: words,
+      },
     });
-    if (wasPlaying) this.setHold(this.holdAt());
+    if (wasPlaying && !spoken) this.setHold(this.holdAt());
+    this.save();
     await this.submit(this.pending, asked);
+  }
+
+  /** Talk pauses at once (PLY-009). Tap again, or Stop, to finish talking. */
+  talk() {
+    this.acts++;
+    if (this.capture && this.snapshot.capturing) {
+      this.stopTalk();
+      return;
+    }
+    if (this.capture || this.pending) return;
+    const line = this.line();
+    if (!line) return;
+    this.capture = {
+      playing: this.snapshot.playing,
+      key: line.key,
+      start: line.start,
+    };
+    if (this.speaking) this.speaking.pause();
+    else this.sound.pause();
+    this.set({ playing: false, capturing: true, spoken: true });
+    this.save();
+  }
+
+  /** Done talking. The question is typed next; phase 1 has no speech recognition. */
+  stopTalk() {
+    if (!this.capture) return;
+    this.set({ capturing: false, spoken: true, playing: false });
+  }
+
+  private dropCapture() {
+    if (!this.capture && !this.snapshot.capturing && !this.snapshot.spoken)
+      return;
+    this.capture = null;
+    this.set({ capturing: false, spoken: false });
+  }
+
+  /** Puts the interrupted sentence back at its first word. */
+  private rewindCapture() {
+    const capture = this.capture;
+    if (!capture) return;
+    const { lines } = this.snapshot.timeline;
+    const index = lines.findIndex((line) => line.key === capture.key);
+    const line = lines[index];
+    if (line) this.sound.go(index, line.start);
+  }
+
+  /** Leaves talk without sending. Resume at the start of the interrupted sentence. */
+  private cancelTalk() {
+    const capture = this.capture;
+    if (!capture) return;
+    this.rewindCapture();
+    this.dropCapture();
+    if (capture.playing) this.start();
+    else this.set({ playing: false });
   }
 
   private async submit(pending: Pending, asked: Asked) {
@@ -419,6 +526,7 @@ export class Session {
         branch_version: version,
         text: asked.text,
         anchor: asked.anchor,
+        input: asked.input,
       };
       try {
         return await this.api.ask(branch_id, body);
@@ -515,6 +623,7 @@ export class Session {
         this.stops.patience?.();
         this.dismissStatus();
         if (pending.late) this.offer(id, text);
+        else if (pending.spoken) this.playSpoken(id, pending);
         else if (pending.pauseAfter) this.playThrough(id);
         else if (pending.held) this.playAnswer(id);
         // Otherwise it follows the sentence that is still playing.
@@ -643,6 +752,13 @@ export class Session {
     this.start();
   }
 
+  /** Spoken: the answer sits before the interrupted sentence, which then plays in full. */
+  private playSpoken(question: string, pending: Pending) {
+    this.playAnswer(question);
+    if (pending.pauseAfter && pending.interrupted)
+      this.setHold(pending.interrupted);
+  }
+
   private offer(question: string, text: string) {
     const { lines } = this.snapshot.timeline;
     const first = lines.findIndex((line) => line.question === question);
@@ -696,6 +812,7 @@ export class Session {
   }
 
   async cancel() {
+    if (this.capture) return this.cancelTalk();
     const pending = this.pending;
     if (!pending) return this.dismiss();
     if (this.interrupt()) this.afterReply(pending);
@@ -738,6 +855,8 @@ export class Session {
       pauseAfter: false,
       held: true,
       late: true,
+      spoken: false,
+      interrupted: null,
     };
     this.pending = pending;
     this.status({ kind: "later", text });
@@ -760,6 +879,8 @@ export class Session {
       pauseAfter: false,
       held: true,
       late: true,
+      spoken: asked.input === "voice",
+      interrupted: null,
     };
     this.pending = pending;
     this.status({ kind: "later", text: asked.text });
@@ -775,6 +896,15 @@ export class Session {
     this.dismissStatus();
     if (notice) this.tell(notice);
     if (!pending || pending.late) return;
+    if (pending.spoken) {
+      const { lines } = this.snapshot.timeline;
+      const index = lines.findIndex((line) => line.key === pending.interrupted);
+      const line = lines[index];
+      if (line) this.sound.go(index, line.start);
+      if (!pending.pauseAfter) this.start();
+      else this.set({ playing: false });
+      return;
+    }
     if (!pending.held) this.setHold(this.returnTo?.end ?? null);
     else if (!pending.pauseAfter) this.carryOn();
   }

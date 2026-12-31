@@ -5,13 +5,14 @@ import { playlist, question, settle, SilentSound, TestClock } from "./samples";
 import { Session, type Speech } from "./session";
 
 // Every state of ES-01 section 4 that the session has, and everything that can happen in it.
-// Loading and Error belong to the page. Waiting comes with M5.6, and Capturing with the talk button.
+// Loading and Error belong to the page. Waiting comes with M5.6.
 const STATES = [
   "ready",
   "playing",
   "paused",
   "finishing",
   "asking",
+  "capturing",
   "reply",
   "ended",
 ] as const;
@@ -41,6 +42,7 @@ const setUp = () => {
     // The notice of a second question covers the one for the first (rule 8).
     if (notice?.kind === "waiting") return playing ? "finishing" : "asking";
     if (notice?.kind === "checking") return "asking";
+    if (session.read().capturing) return "capturing";
     if (ended) return "ended";
     if (notice?.kind === "not_covered" && playing && !sound.playing)
       return "reply";
@@ -75,6 +77,10 @@ const REACH: Record<State, (s: Setup) => Promise<void> | void> = {
     await REACH.finishing(s);
     s.sound.finishLine();
   },
+  capturing: ({ session }) => {
+    session.play();
+    session.talk();
+  },
   reply: async (s) => {
     await REACH.asking(s);
     await s.answer("not_covered");
@@ -90,6 +96,7 @@ const EVENTS: Record<string, (s: Setup) => Promise<void> | void> = {
   pause: ({ session }) => session.pause(),
   seek: ({ session }) => session.seek(4),
   ask: ({ session }) => void session.ask("And why?"),
+  talk: ({ session }) => session.talk(),
   cancel: ({ session }) => session.cancel(),
   "sentence ends": ({ sound }) => sound.finishLine(),
   "answer is ready": (s) => s.answer("inserted"),
@@ -100,18 +107,25 @@ const EVENTS: Record<string, (s: Setup) => Promise<void> | void> = {
 
 // One column for each state, in the order above. "-" means that nothing may change.
 const TABLE: Record<string, string> = {
-  //                 ready    playing   paused   finishing asking   reply    ended
-  play: "            playing  -         playing  -         playing  -        playing",
-  pause: "           -        paused    -        paused    paused   paused   -",
-  seek: "            -        -         -        playing   playing  playing  playing",
-  ask: "             asking   finishing asking   -         -        -        asking",
-  cancel: "          -        -         -        playing   playing  playing  -",
-  "sentence ends": " -        -         -        asking    -        -        -",
+  //                 ready      playing    paused     finishing  asking     capturing  reply      ended
+  play: "            playing    -          playing    -          playing    -          -          playing",
+  pause:
+    "           -          paused     -          paused     paused     -          paused     -",
+  seek: "            -          -          -          playing    playing    playing    playing    playing",
+  ask: "             asking     finishing  asking     -          -          asking     -          asking",
+  talk: "            capturing  capturing  capturing  -          -          paused     -          capturing",
+  cancel:
+    "          -          -          -          playing    playing    playing    playing    -",
+  "sentence ends":
+    " -          -          -          asking     -          -          -          -",
   "answer is ready":
-    "-        -         -        playing   playing  -        -",
-  "not covered": "   -        -         -        -         reply    -        -",
-  "8 seconds pass": "-        -         -        -         playing  -        -",
-  "reply ends": "    -        -         -        -         -        playing  -",
+    "-          -          -          playing    playing    -          -          -",
+  "not covered":
+    "   -          -          -          -          reply      -          -          -",
+  "8 seconds pass":
+    "-          -          -          -          playing    -          -          -",
+  "reply ends":
+    "    -          -          -          -          -          -          playing    -",
 };
 
 describe("player states [M5.3]", () => {
@@ -137,7 +151,10 @@ describe("player states [M5.3]", () => {
           "8 seconds pass",
           "answer is ready",
         ];
-        if (!moves.includes(event))
+        if (
+          !moves.includes(event) &&
+          !(from === "capturing" && event === "cancel")
+        )
           expect(s.session.read().heard).toEqual(before);
       });
     });

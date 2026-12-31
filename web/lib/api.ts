@@ -58,11 +58,12 @@ export const api = {
       branch_version: number;
       text: string;
       anchor: Position;
+      input?: "text" | "voice";
     },
   ) =>
     call<{ question_id: string }>("POST", `/branches/${branch}/questions`, {
       ...body,
-      input: "text",
+      input: body.input ?? "text",
     }).then((r) => r.question_id),
   question: (id: string) => call<Question>("GET", `/questions/${id}`),
   cancel: (id: string) =>

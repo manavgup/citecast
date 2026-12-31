@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Notice, Session, Snapshot } from "@/lib/session";
+import { Button, Field } from "./ui";
 
 export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
   const [draft, setDraft] = useState("");
-  const { notice, playlist } = now;
+  const began = useRef(0);
+  const fromPointer = useRef(false);
+  const wasCapturing = useRef(false);
+  const { notice, playlist, capturing, spoken } = now;
   const ask = (text: string) => {
     if (!text.trim()) return;
     setDraft("");
@@ -29,22 +33,26 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
         {notice && (
           <NoticeView session={session} notice={notice} onEdit={edit} />
         )}
+        {capturing && <Capturing session={session} />}
+        {spoken && !capturing && (
+          <div className="notice">
+            <p>Type the question you asked, then send it.</p>
+            <div className="row">
+              <Button onClick={() => void session.cancel()}>Cancel</Button>
+            </div>
+          </div>
+        )}
       </div>
-      {!notice && ideas.length > 0 && (
+      {!notice && !capturing && ideas.length > 0 && (
         <>
           <p className="quiet">
             This demonstration has prepared answers to a few questions. Try one:
           </p>
           <div className="suggestions">
             {ideas.map((idea) => (
-              <button
-                key={idea}
-                type="button"
-                className="button"
-                onClick={() => ask(idea)}
-              >
+              <Button key={idea} onClick={() => ask(idea)}>
                 {idea}
-              </button>
+              </Button>
             ))}
           </div>
         </>
@@ -55,18 +63,70 @@ export function AskBox({ session, now }: { session: Session; now: Snapshot }) {
           ask(draft);
         }}
       >
-        <input
-          aria-label="Your question"
+        <Field
+          label="Your question"
           placeholder="Ask about this podcast"
           maxLength={1000}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button className="primary" disabled={!draft.trim()}>
+        <Button
+          aria-pressed={capturing}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            fromPointer.current = true;
+            began.current = Date.now();
+            wasCapturing.current = capturing;
+            if (!capturing) session.talk();
+          }}
+          onPointerUp={() => {
+            const hold = Date.now() - began.current >= 400;
+            if (!session.read().capturing) return;
+            // Hold to talk, or tap to stop after a tap that started it.
+            if (hold || wasCapturing.current) session.stopTalk();
+          }}
+          onClick={() => {
+            if (fromPointer.current) {
+              fromPointer.current = false;
+              return;
+            }
+            session.talk();
+          }}
+        >
+          Talk
+        </Button>
+        <Button variant="primary" type="submit" disabled={!draft.trim()}>
           Ask
-        </button>
+        </Button>
       </form>
     </section>
+  );
+}
+
+function Capturing({ session }: { session: Session }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const tick = window.setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      250,
+    );
+    return () => clearInterval(tick);
+  }, []);
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return (
+    <div className="notice capturing">
+      <div className="row">
+        <span className="tag blue">Talking</span>
+        <b>Audio paused</b>
+        <span aria-live="off">{clock}</span>
+      </div>
+      <p className="quiet">Stop, then type the question you asked.</p>
+      <div className="row">
+        <Button onClick={() => session.stopTalk()}>Stop</Button>
+        <Button onClick={() => void session.cancel()}>Cancel</Button>
+      </div>
+    </div>
   );
 }
 
