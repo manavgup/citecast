@@ -266,6 +266,8 @@ main {
 }
 .transport {
   display: grid;
+  /* So that a long question cannot make the page wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 16px 24px 14px;
   border-radius: 14px;
@@ -332,6 +334,7 @@ main {
   outline-offset: 2px;
 }
 .marks {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -489,7 +492,6 @@ main {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 12px;
-  scroll-margin: 360px 0 160px;
 }
 .turn .who {
   color: var(--quiet);
@@ -731,7 +733,6 @@ main {
   .turn {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    scroll-margin: 260px 0 180px;
   }
   .turn .who b {
     display: inline;

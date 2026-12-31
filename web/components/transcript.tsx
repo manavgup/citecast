@@ -44,6 +44,21 @@ function blocks(lines: Line[]): Block[] {
   return result;
 }
 
+/** Brings the spoken word between the play controls and the question box, if it is not there. */
+function follow(box: HTMLElement | null) {
+  const turn = box?.querySelector(".turn.now")?.getBoundingClientRect();
+  const word = box?.querySelector(".turn.now .w.on")?.getBoundingClientRect();
+  if (!turn || !word) return;
+  const top = document.querySelector(".deck")?.getBoundingClientRect().bottom;
+  const ask = document.querySelector(".ask")?.getBoundingClientRect().top;
+  const from = (top ?? 0) + 8;
+  const to = (ask ?? window.innerHeight) - 8;
+  if (word.top >= from && word.bottom <= to) return;
+  // The whole paragraph if the word then fits, or else the word itself.
+  const fits = word.bottom - turn.top <= to - from - 16;
+  window.scrollBy({ top: (fits ? turn.top : word.top) - from - 16 });
+}
+
 export function Transcript({
   session,
   now,
@@ -64,7 +79,11 @@ export function Transcript({
 
   // Follow the voice until the listener scrolls (PLY-015).
   useEffect(() => {
-    const away = () => onScrollAway();
+    const away = (event?: Event) => {
+      // Moving the timeline or the list of ideas is not scrolling the transcript.
+      const on = event?.target as Element | null | undefined;
+      if (!on?.closest(".transport, .ask, .source")) onScrollAway();
+    };
     const keys = (event: globalThis.KeyboardEvent) => {
       if (["PageUp", "PageDown", "Home", "End"].includes(event.key)) away();
     };
@@ -78,11 +97,8 @@ export function Transcript({
     };
   }, [onScrollAway]);
   useEffect(() => {
-    if (!following) return;
-    box.current
-      ?.querySelector(".turn.now")
-      ?.scrollIntoView({ block: "nearest" });
-  }, [following, current]);
+    if (following) follow(box.current);
+  }, [following, current, heard.word, now.notice]);
 
   const turn = (one: Turn) => {
     const inside = heard.index - one.first;
