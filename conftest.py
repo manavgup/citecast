@@ -3,6 +3,7 @@
 import os
 from collections.abc import Iterator
 from functools import cache
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -99,8 +100,14 @@ def player(studio: Engine) -> listening.Player:
 
 @pytest.fixture
 def maker(studio: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[making.Maker]:
-    """Ana in Studio, with canned replies in place of a model."""
+    """Ana in Studio, with canned replies in place of a model.
+
+    Levelling and encoding are left out, because they take most of the time and have their own
+    tests. test_whole_way.py keeps them.
+    """
     monkeypatch.setenv("MODEL_PROVIDER", "fake")
+    monkeypatch.setattr(audio, "finish", audio.Finished)
+    monkeypatch.setattr(audio, "for_player", lambda sound: b"not encoded" + sha256(sound).digest())  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     models.model.cache_clear()
     yield making.Maker(client("ana"), studio)
     models.model.cache_clear()

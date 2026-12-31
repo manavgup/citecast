@@ -502,11 +502,11 @@ def _fake(data: dict[str, Any]) -> dict[str, Any]:
     lines: list[dict[str, Any]] = []
     claims: list[dict[str, Any]] = data["claims"]
     size = data["words"] / max(1, len(claims))
-    link = data["number"]
+    link: int = data["number"]
     for claim in claims:
         said: list[str] = [claim["statement"]]
-        said += [f"This applies too: {c}." for c in claim["conditions"] if c not in said[0]]
-        # Every condition that is not in the statement is said after it.
+        conditions: list[str] = claim["conditions"]
+        said += [f"This applies too: {one}." for one in conditions if one not in said[0]]
         asks: list[str] = []
         while sum(len(one.split()) for one in [*said, *asks]) < size:
             asks.append(LINKS[link % len(LINKS)])
