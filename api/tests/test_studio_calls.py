@@ -12,6 +12,7 @@ from api.tests.api_client import client
 from api.tests.files import pdf
 from api.tests.listening import drain
 from api.tests.making import Maker, manual
+from api.writing.facts import numbers
 
 
 def refusing(monkeypatch: pytest.MonkeyPatch, chapter: int) -> None:
@@ -133,6 +134,18 @@ def test_a_pronunciation_can_be_heard_before_it_is_saved(maker: Maker) -> None:
     assert heard["state"] == "ready" and maker.http.get(heard["url"]).status_code == 200
     bad = maker.http.post("/pronunciations/listen", json=body | {"say": "$5"})
     assert bad.json()["detail"]["code"] == "plain_words"
+
+
+def test_a_range_can_be_written_so_that_a_voice_can_say_it() -> None:
+    """Otherwise a line with "$5-10M" could be neither said nor put right."""
+
+    def said(words: str) -> set[str]:
+        return {fact.value for fact in numbers(words)}
+
+    assert said("It costs $5-10M.") == said("It costs 5 to 10 million dollars.")
+    assert said("From 5-10% now") == said("From 5 to 10 percent now") == {"5%", "10%"}
+    assert said("It costs $5-10M.") != said("It costs 5 to 20 million dollars.")
+    assert said("on 2026-12-31") == {"12/31", "2026"} and said("rooms 5-10") == {"5", "10"}
 
 
 @pytest.mark.proves("M8.30")

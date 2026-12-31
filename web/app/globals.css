@@ -558,6 +558,81 @@ main {
   height: 4px;
 }
 
+/* The source behind a line, and the page it is on (ES-04 section 10) */
+mark {
+  border-radius: 2px;
+  background: #ffd95c;
+  color: inherit;
+}
+.test-model {
+  padding: 10px 14px;
+  border: 1px dashed #d97738;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 14px;
+  font-weight: 500;
+}
+.preview-note {
+  padding: 10px 0;
+  background: var(--page);
+  font-weight: 500;
+}
+/* On a desktop at the right, over the panel of the line. On a phone it covers the screen. */
+.viewer {
+  position: fixed;
+  top: 16px;
+  right: max(32px, calc(50vw - 576px));
+  bottom: 16px;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  width: 440px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 30px #14212b33;
+}
+.viewer h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.viewer .page {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding-right: 6px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.viewer .page p {
+  white-space: pre-line;
+}
+.viewer h3 {
+  margin: 6px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.viewer .cited {
+  padding-left: 12px;
+  border-left: 4px solid #e0ad00;
+}
+.viewer .left-out {
+  color: var(--quiet);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .viewer {
+    inset: 0;
+    width: auto;
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+  }
+}
+
 /* Transcript */
 .transcript {
   display: grid;

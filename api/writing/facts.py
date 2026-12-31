@@ -53,6 +53,19 @@ ITEM = re.compile(
     """,
     re.X,
 )
+# In "$5-10M" and "5 to 10 million dollars", the unit at the end belongs to both numbers.
+RANGE = re.compile(
+    r"""
+    (?P<money>(?:(?:US|CA|C|A)?\$|€|£)?)(?<![\d.,-])(?P<low>\d[\d,]*(?:\.\d+)?)
+    (?:\s?[-\u2013]\s?|\s+to\s+)(?:(?:US|CA|C|A)?\$|€|£)?(?P<high>\d[\d,]*(?:\.\d+)?)
+    (?P<unit>
+      (?:[KkMmBbTt][MmNn]?(?![A-Za-z]))?(?:\s?%)?
+      (?:\s(?:thousand|million|billion|trillion)\b)?
+      (?:\s(?:percent|per\ cent|dollars?|euros?|pounds?)\b)?
+    )
+    """,
+    re.X,
+)
 STARTS = re.compile(r"(?:^|[.!?:]\s+|\n)[\"“‘'(\[]*$")
 
 
@@ -72,7 +85,15 @@ class _Token:
     shown: str = ""
 
 
+def _both(found: re.Match[str]) -> str:
+    money, unit = found["money"], found["unit"]
+    if not money and not unit:
+        return found[0]
+    return f"{money}{found['low']}{unit} to {money}{found['high']}{unit}"
+
+
 def _tokens(text: str) -> Iterator[_Token]:
+    text = RANGE.sub(_both, text)
     for found in ITEM.finditer(text):
         shown = found[0].strip()
         if found["iso"]:
