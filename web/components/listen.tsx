@@ -18,6 +18,7 @@ import { Chapters, MyQuestions } from "./lists";
 import { SourcePanel } from "./source-panel";
 import { Transcript } from "./transcript";
 import { Transport } from "./transport";
+import { VoicesPanel, VoicesProgress } from "./voices-panel";
 
 /** Each browser keeps its own place in an episode (ES-01 section 7). */
 function deviceId(): string {
@@ -35,6 +36,7 @@ function deviceId(): string {
 export function Listen({ version }: { version: string }) {
   const [session, setSession] = useState<Session | null>(null);
   const [problem, setProblem] = useState<"" | "missing" | "failed">("");
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let current: Session | null = null;
@@ -44,7 +46,8 @@ export function Listen({ version }: { version: string }) {
       const device = deviceId();
       const [playlist, place] = await Promise.all([
         api.playlist(branch),
-        api.progress(branch, device).catch(() => null),
+        // Not opened without it. The start would then be saved over the listener's place.
+        api.progress(branch, device),
       ]);
       if (gone) return;
       current = new Session(api, new TwoElements(), playlist, device, place);
@@ -66,7 +69,7 @@ export function Listen({ version }: { version: string }) {
       window.removeEventListener("pagehide", leave);
       current?.close();
     };
-  }, [version]);
+  }, [version, tries]);
 
   if (problem)
     return (
@@ -76,9 +79,23 @@ export function Listen({ version }: { version: string }) {
             ? "This episode does not exist, or you do not have access to it."
             : "This episode could not open. Your place is saved."}
         </p>
-        <Link className="button" href="/">
-          Back to episodes
-        </Link>
+        <div className="row">
+          {problem === "failed" && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setProblem("");
+                setTries(tries + 1);
+              }}
+            >
+              Try again
+            </button>
+          )}
+          <Link className="button" href="/">
+            Back to episodes
+          </Link>
+        </div>
       </div>
     );
   if (!session) return <p role="status">Opening the episode</p>;
@@ -98,6 +115,8 @@ function Player({ session }: { session: Session }) {
   const [following, setFollowing] = useState(true);
   const [cited, setCited] = useState<string | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  const [voices, setVoices] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const line = timeline.lines[heard.index];
   const chapter = timeline.chapters.find((c) => c.number === line?.chapter);
 
@@ -114,6 +133,21 @@ function Player({ session }: { session: Session }) {
   }, [timeline, heard.index]);
   const passage = playlist.passages[cited ?? latest ?? ""];
 
+  /** With the title on a desktop. A phone has it by the play controls, which do not scroll away. */
+  const voicesButton = (look: string) => (
+    <button
+      type="button"
+      className={look}
+      aria-expanded={voices}
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        setVoices(!voices);
+      }}
+    >
+      Voices
+    </button>
+  );
+
   return (
     <>
       <div className="player-head">
@@ -128,11 +162,36 @@ function Player({ session }: { session: Session }) {
         </div>
         <div className="row">
           <span className="tag">AI-generated</span>
-          {timeline.added > 0 && <span className="tag blue">Your copy</span>}
+          {timeline.added > 0 && (
+            <>
+              <span className="tag blue">Your copy</span>
+              <button
+                type="button"
+                className="button"
+                onClick={() => session.hearOriginal(true)}
+              >
+                Hear the original
+              </button>
+            </>
+          )}
+          {now.original && (
+            <>
+              <span className="tag">Original</span>
+              <button
+                type="button"
+                className="button"
+                onClick={() => session.hearOriginal(false)}
+              >
+                Back to my copy
+              </button>
+            </>
+          )}
+          {voicesButton("button voices-head")}
         </div>
       </div>
       <div className="deck">
         <Transport session={session} now={now} />
+        <VoicesProgress session={session} now={now} />
         <div
           className="tabs"
           role="tablist"
@@ -161,6 +220,7 @@ function Player({ session }: { session: Session }) {
               {name}
             </button>
           ))}
+          {voicesButton("plain voices-deck")}
           {tab === "Transcript" && !following && (
             <button
               type="button"
@@ -185,7 +245,10 @@ function Player({ session }: { session: Session }) {
               now={now}
               following={following}
               onScrollAway={() => setFollowing(false)}
-              onCite={setCited}
+              onCite={(id) => {
+                setCited(id);
+                setVoices(false);
+              }}
             />
           )}
           {tab === "Chapters" && (
@@ -201,7 +264,17 @@ function Player({ session }: { session: Session }) {
             <MyQuestions session={session} now={now} />
           )}
         </section>
-        {passage && (
+        {voices && (
+          <VoicesPanel
+            session={session}
+            now={now}
+            onClose={() => {
+              setVoices(false);
+              opener.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+        {passage && !voices && (
           <SourcePanel
             passage={passage}
             chosen={cited !== null}

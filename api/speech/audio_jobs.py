@@ -11,7 +11,7 @@ from api.database import engine
 from api.playback.model import Segment
 from api.playback.playlist import read_items, read_segments
 from api.speech import audio
-from api.speech.contract import SAMPLE_RATE
+from api.speech.contract import SAMPLE_RATE, SpeechError
 from api.speech.renders import render, without_audio
 from api.speech.settings import settings
 from api.storage import store
@@ -126,8 +126,15 @@ def voice_audio(payload: dict[str, Any]) -> Commit:
         query = "select voices from branch where id = :id"
         voices = connection.execute(text(query), {"id": branch}).scalar_one()
         lines = list(dict.fromkeys(i.segment for i in read_items(connection, branch)))
+    failed: SpeechError | None = None
     for line in lines:
-        render(engine(), store(), line, voices[line.speaker_id])
+        # One line that cannot be said must not keep the others in the old voice.
+        try:
+            render(engine(), store(), line, voices[line.speaker_id])
+        except SpeechError as error:
+            failed = error
+    if failed:
+        raise failed
     return lambda _: None
 
 

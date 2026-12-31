@@ -260,10 +260,9 @@ describe("changes from elsewhere [M3.10] [M5.2]", () => {
     expect(session.time()).toBeCloseTo(1.2);
   });
 
-  test("a line in another voice goes on at the same word", async () => {
+  test("a paused line in another voice goes on at the same word", async () => {
     const place = { segment_version_id: "c", sentence_id: "s1", word: 1 };
     start([], place);
-    session.play();
     const other = playlist([], 2);
     const render = other.items.at(-1)?.render;
     if (!render) throw new Error("No audio");
